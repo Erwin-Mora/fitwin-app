@@ -1,0 +1,4786 @@
+/* ==========================================================
+   FITWIN v3 — Lógica principal (JavaScript puro ES6+)
+   Sistema visual "Lima Atlético", cero emojis, 100% offline.
+   ========================================================== */
+(() => {
+  'use strict';
+
+  // -------------------- Constantes globales --------------------
+  const STORAGE_KEY = 'fitwin_data_v1'; // Clave histórica para compatibilidad total
+  const BACKUP_V1_KEY = 'fitwin_backup_v1';
+  const BACKUP_V2_KEY = 'fitwin_backup_v2';
+  const CORRUPT_BACKUP_KEY = 'fitwin_corrupt_backup';
+  const LB_PER_KG = 2.20462;
+  const HISTORY_PAGE_SIZE = 20;
+  const FREE_EX_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
+
+  const MONTHS_ES = [
+    'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+    'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'
+  ];
+  const MONTHS_SHORT_ES = [
+    'ene', 'feb', 'mar', 'abr', 'may', 'jun',
+    'jul', 'ago', 'sep', 'oct', 'nov', 'dic'
+  ];
+  const WEEKDAYS_ES = [
+    'domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'
+  ];
+  const WEEKDAYS_SHORT_ES = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  const WEEKDAYS_MON_SHORT = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+
+  // -------------------- Íconos SVG vectoriales (cero emojis) --------------------
+  const ICONS = {
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/>',
+    plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+    check: '<polyline points="20 6 9 17 4 12"/>',
+    play: '<polygon points="6 4 20 12 6 20 6 4"/>',
+    star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+    close: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+    activity: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+    shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+    dumbbell: '<path d="M6.5 6.5h11M6.5 17.5h11M3 10h2v4H3zM5 8h2.5v8H5zM16.5 8H19v8h-2.5zM19 10h2v4h-2zM7.5 12h9"/>',
+    chevronRight: '<polyline points="9 18 15 12 9 6"/>'
+  };
+
+  function icon(name, size = 16) {
+    const body = ICONS[name] || ICONS.target;
+    return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  }
+
+  // -------------------- Avatares minimalistas SVG + logo FITWIN --------------------
+  const AVATAR_PRESETS = [
+    { id: 'logo', label: 'Logo FITWIN' },
+    { id: 'av_barbell', label: 'Atleta barra', svg: '<svg viewBox="0 0 64 64" fill="none"><rect width="64" height="64" fill="#1F2226"/><rect x="11" y="25" width="6" height="14" rx="2" fill="#C8F53B"/><rect x="17" y="20" width="7" height="24" rx="2" fill="#F5F7FA"/><rect x="24" y="29" width="16" height="6" rx="1.5" fill="#F5F7FA"/><rect x="40" y="20" width="7" height="24" rx="2" fill="#F5F7FA"/><rect x="47" y="25" width="6" height="14" rx="2" fill="#C8F53B"/></svg>' },
+    { id: 'av_runner', label: 'Energía', svg: '<svg viewBox="0 0 64 64" fill="none"><rect width="64" height="64" fill="#1F2226"/><polygon points="35 12 16 35 31 35 28 52 48 29 33 29 35 12" stroke="#C8F53B" stroke-width="3" stroke-linejoin="round" fill="rgba(200,245,59,0.18)"/></svg>' },
+    { id: 'av_shield', label: 'Fuerza', svg: '<svg viewBox="0 0 64 64" fill="none"><rect width="64" height="64" fill="#1F2226"/><path d="M32 13L49 20v12c0 11-7 17-17 20-10-3-17-9-17-20V20l17-7z" stroke="#F5F7FA" stroke-width="3" stroke-linejoin="round"/><circle cx="32" cy="31" r="6" fill="#C8F53B"/></svg>' },
+    { id: 'av_peak', label: 'Cumbre', svg: '<svg viewBox="0 0 64 64" fill="none"><rect width="64" height="64" fill="#1F2226"/><path d="M12 45L26 22l9 13 6-8 11 18H12z" stroke="#C8F53B" stroke-width="3" stroke-linejoin="round" fill="rgba(200,245,59,0.16)"/></svg>' },
+    { id: 'av_user', label: 'Minimal', svg: '<svg viewBox="0 0 64 64" fill="none"><rect width="64" height="64" fill="#1F2226"/><circle cx="32" cy="24" r="9" stroke="#F5F7FA" stroke-width="3"/><path d="M15 51c2-9 9-14 17-14s15 5 17 14" stroke="#C8F53B" stroke-width="3" stroke-linecap="round"/></svg>' }
+  ];
+
+  // -------------------- Grupos musculares e imágenes reales --------------------
+  const MUSCLE_KEYS = [
+    'pecho', 'espalda', 'cuadriceps', 'isquiotibiales', 'gluteos',
+    'hombros', 'biceps', 'triceps', 'antebrazos', 'core', 'pantorrillas'
+  ];
+
+  const MUSCLE_COMPOSITE = {
+    piernas: ['cuadriceps', 'isquiotibiales', 'gluteos', 'pantorrillas'],
+    brazos: ['biceps', 'triceps', 'antebrazos'],
+    torso: ['pecho', 'espalda', 'hombros'],
+    fullbody: [...MUSCLE_KEYS]
+  };
+
+  const MUSCLE_LABELS = {
+    pecho: 'Pecho',
+    espalda: 'Espalda',
+    cuadriceps: 'Cuádriceps',
+    isquiotibiales: 'Isquiotibiales',
+    gluteos: 'Glúteos',
+    hombros: 'Hombros',
+    biceps: 'Bíceps',
+    triceps: 'Tríceps',
+    antebrazos: 'Antebrazos',
+    core: 'Core / Abdomen',
+    pantorrillas: 'Pantorrillas',
+    piernas: 'Piernas',
+    brazos: 'Brazos',
+    torso: 'Torso',
+    fullbody: 'Cuerpo completo'
+  };
+
+  const GROUP_PRESETS = [
+    { name: 'Pecho', muscle: 'pecho' },
+    { name: 'Espalda', muscle: 'espalda' },
+    { name: 'Piernas', muscle: 'piernas' },
+    { name: 'Cuádriceps', muscle: 'cuadriceps' },
+    { name: 'Isquiotibiales', muscle: 'isquiotibiales' },
+    { name: 'Glúteos', muscle: 'gluteos' },
+    { name: 'Hombros', muscle: 'hombros' },
+    { name: 'Bíceps', muscle: 'biceps' },
+    { name: 'Tríceps', muscle: 'triceps' },
+    { name: 'Antebrazos', muscle: 'antebrazos' },
+    { name: 'Core', muscle: 'core' },
+    { name: 'Pantorrillas', muscle: 'pantorrillas' },
+    { name: 'Torso', muscle: 'torso' },
+    { name: 'Brazos', muscle: 'brazos' },
+    { name: 'Full Body', muscle: 'fullbody' }
+  ];
+
+  // -------------------- Metodologías / Guías de rutina --------------------
+  const ROUTINES = {
+    ppl: {
+      id: 'ppl',
+      name: 'Hipertrofia PPL',
+      shortName: 'PPL',
+      summary: 'Divide el entrenamiento en Empuje (pecho, hombros, tríceps), Tirón (espalda, bíceps) y Pierna para maximizar el volumen semanal y la recuperación.',
+      sets: 3,
+      reps: '8-12',
+      rir: '1-2',
+      rest: 90,
+      week: [
+        { day: 'Lun', label: 'Empuje', isRest: false },
+        { day: 'Mar', label: 'Tirón', isRest: false },
+        { day: 'Mié', label: 'Pierna', isRest: false },
+        { day: 'Jue', label: 'Libre', isRest: true },
+        { day: 'Vie', label: 'Empuje', isRest: false },
+        { day: 'Sáb', label: 'Tirón', isRest: false },
+        { day: 'Dom', label: 'Libre', isRest: true }
+      ],
+      days: [
+        { title: 'Día de Empuje', groupMuscle: 'pecho', items: [
+          { name: 'Press de banca', sets: 4, reps: '6-8' },
+          { name: 'Press inclinado con mancuernas', sets: 3, reps: '8-12' },
+          { name: 'Elevaciones laterales', sets: 4, reps: '12-15' },
+          { name: 'Extensión de tríceps', sets: 3, reps: '10-12' }
+        ] },
+        { title: 'Día de Tirón', groupMuscle: 'espalda', items: [
+          { name: 'Jalón al pecho', sets: 4, reps: '8-12' },
+          { name: 'Remo con mancuerna', sets: 3, reps: '10-12' },
+          { name: 'Face pull', sets: 3, reps: '12-15' },
+          { name: 'Curl de bíceps', sets: 3, reps: '10-12' }
+        ] },
+        { title: 'Día de Pierna', groupMuscle: 'piernas', items: [
+          { name: 'Sentadilla con barra', sets: 4, reps: '6-8' },
+          { name: 'Peso muerto rumano', sets: 3, reps: '8-10' },
+          { name: 'Prensa de piernas', sets: 3, reps: '10-12' },
+          { name: 'Elevación de talones de pie', sets: 4, reps: '12-15' }
+        ] }
+      ]
+    },
+    heavy_duty: {
+      id: 'heavy_duty',
+      name: 'Heavy Duty',
+      shortName: 'Heavy Duty',
+      summary: 'Alta intensidad y muy bajo volumen: pocas series efectivas llevadas cerca o al fallo muscular, priorizando días completos de recuperación.',
+      sets: 2,
+      reps: '6-10',
+      rir: '0-1',
+      rest: 180,
+      week: [
+        { day: 'Lun', label: 'Pecho/Esp', isRest: false },
+        { day: 'Mar', label: 'Desc.', isRest: true },
+        { day: 'Mié', label: 'Desc.', isRest: true },
+        { day: 'Jue', label: 'Piernas', isRest: false },
+        { day: 'Vie', label: 'Desc.', isRest: true },
+        { day: 'Sáb', label: 'Hom/Bra', isRest: false },
+        { day: 'Dom', label: 'Desc.', isRest: true }
+      ],
+      days: [
+        { title: 'Pecho y Espalda', groupMuscle: 'pecho', items: [
+          { name: 'Press inclinado con barra', sets: 2, reps: '6-10' },
+          { name: 'Pec deck', sets: 2, reps: '8-10' },
+          { name: 'Jalón agarre estrecho', sets: 2, reps: '6-10' },
+          { name: 'Remo en polea baja', sets: 2, reps: '6-10' }
+        ] },
+        { title: 'Piernas', groupMuscle: 'piernas', items: [
+          { name: 'Extensión de cuádriceps', sets: 2, reps: '8-12' },
+          { name: 'Prensa de piernas', sets: 2, reps: '8-10' },
+          { name: 'Curl femoral sentado', sets: 2, reps: '8-10' }
+        ] },
+        { title: 'Hombros y Brazos', groupMuscle: 'brazos', items: [
+          { name: 'Elevaciones laterales', sets: 2, reps: '8-12' },
+          { name: 'Curl con barra', sets: 2, reps: '6-10' },
+          { name: 'Extensión de tríceps', sets: 2, reps: '6-10' }
+        ] }
+      ]
+    },
+    upper_lower: {
+      id: 'upper_lower',
+      name: 'Upper / Lower',
+      shortName: 'Upper/Lower',
+      summary: 'Alterna sesiones de tren superior y tren inferior 4 días por semana. Equilibrio excelente entre frecuencia, fuerza e hipertrofia.',
+      sets: 3,
+      reps: '8-10',
+      rir: '1-2',
+      rest: 120,
+      week: [
+        { day: 'Lun', label: 'Superior', isRest: false },
+        { day: 'Mar', label: 'Inferior', isRest: false },
+        { day: 'Mié', label: 'Desc.', isRest: true },
+        { day: 'Jue', label: 'Superior', isRest: false },
+        { day: 'Vie', label: 'Inferior', isRest: false },
+        { day: 'Sáb', label: 'Desc.', isRest: true },
+        { day: 'Dom', label: 'Desc.', isRest: true }
+      ],
+      days: [
+        { title: 'Tren Superior', groupMuscle: 'torso', items: [
+          { name: 'Press de banca', sets: 3, reps: '6-10' },
+          { name: 'Remo con barra', sets: 3, reps: '8-10' },
+          { name: 'Press militar con mancuernas', sets: 3, reps: '8-12' },
+          { name: 'Jalón al pecho', sets: 3, reps: '10-12' }
+        ] },
+        { title: 'Tren Inferior', groupMuscle: 'piernas', items: [
+          { name: 'Sentadilla con barra', sets: 4, reps: '6-8' },
+          { name: 'Peso muerto rumano', sets: 3, reps: '8-10' },
+          { name: 'Sentadilla búlgara', sets: 3, reps: '10-12' },
+          { name: 'Plancha abdominal', sets: 3, reps: '45-60s' }
+        ] }
+      ]
+    },
+    fuerza: {
+      id: 'fuerza',
+      name: 'Fuerza / Powerlifting',
+      shortName: 'Fuerza',
+      summary: 'Enfoque en básicos pesados (sentadilla, banca, peso muerto) con bajas repeticiones y descansos largos para progresar en fuerza máxima.',
+      sets: 4,
+      reps: '3-6',
+      rir: '1-2',
+      rest: 180,
+      week: [
+        { day: 'Lun', label: 'Sentad.', isRest: false },
+        { day: 'Mar', label: 'Banca', isRest: false },
+        { day: 'Mié', label: 'Desc.', isRest: true },
+        { day: 'Jue', label: 'P.Muerto', isRest: false },
+        { day: 'Vie', label: 'Desc.', isRest: true },
+        { day: 'Sáb', label: 'Accesor.', isRest: false },
+        { day: 'Dom', label: 'Desc.', isRest: true }
+      ],
+      days: [
+        { title: 'Básicos de fuerza', groupMuscle: 'piernas', items: [
+          { name: 'Sentadilla con barra', sets: 5, reps: '3-5' },
+          { name: 'Press de banca', sets: 5, reps: '3-5' },
+          { name: 'Peso muerto convencional', sets: 4, reps: '3-5' }
+        ] },
+        { title: 'Accesorios', groupMuscle: 'espalda', items: [
+          { name: 'Remo con barra', sets: 4, reps: '6-8' },
+          { name: 'Press militar con barra', sets: 4, reps: '5-8' },
+          { name: 'Dominadas', sets: 3, reps: '6-8' }
+        ] }
+      ]
+    },
+    resistencia: {
+      id: 'resistencia',
+      name: 'Resistencia / Definición',
+      shortName: 'Resistencia',
+      summary: 'Mayor número de repeticiones con descansos cortos para elevar el gasto calórico, mejorar la capacidad muscular y mantener masa en definición.',
+      sets: 3,
+      reps: '12-15',
+      rir: '2-3',
+      rest: 60,
+      week: [
+        { day: 'Lun', label: 'FullBody', isRest: false },
+        { day: 'Mar', label: 'Core/Car', isRest: false },
+        { day: 'Mié', label: 'FullBody', isRest: false },
+        { day: 'Jue', label: 'Desc.', isRest: true },
+        { day: 'Vie', label: 'FullBody', isRest: false },
+        { day: 'Sáb', label: 'Core/Car', isRest: false },
+        { day: 'Dom', label: 'Desc.', isRest: true }
+      ],
+      days: [
+        { title: 'Circuito Full Body', groupMuscle: 'torso', items: [
+          { name: 'Sentadilla goblet', sets: 3, reps: '12-15' },
+          { name: 'Flexiones de pecho', sets: 3, reps: '12-20' },
+          { name: 'Remo en polea baja', sets: 3, reps: '12-15' },
+          { name: 'Zancadas', sets: 3, reps: '12-15' }
+        ] },
+        { title: 'Core y acondicionamiento', groupMuscle: 'core', items: [
+          { name: 'Plancha abdominal', sets: 3, reps: '45-60s' },
+          { name: 'Mountain climbers', sets: 3, reps: '20-30' },
+          { name: 'Saltos a la cuerda', sets: 3, reps: '60s' }
+        ] }
+      ]
+    },
+    personalizado: {
+      id: 'personalizado',
+      name: 'Personalizado',
+      shortName: 'Propia',
+      summary: 'Configura tus propios grupos, ejercicios, series, repeticiones y tiempos de descanso a tu ritmo.',
+      sets: 3,
+      reps: '8-12',
+      rir: '1-2',
+      rest: 90,
+      week: [
+        { day: 'Lun', label: 'Libre', isRest: false },
+        { day: 'Mar', label: 'Libre', isRest: false },
+        { day: 'Mié', label: 'Desc.', isRest: true },
+        { day: 'Jue', label: 'Libre', isRest: false },
+        { day: 'Vie', label: 'Libre', isRest: false },
+        { day: 'Sáb', label: 'Libre', isRest: false },
+        { day: 'Dom', label: 'Desc.', isRest: true }
+      ],
+      days: []
+    }
+  };
+
+  // -------------------- Biblioteca de ejercicios mapeada a free-exercise-db --------------------
+  // Formato: [nombre, posiciónInicial, ejecución, tipSeguridad, dbId|null]
+  const EXERCISE_CATALOG = {
+    pecho: [
+      ['Press de banca', 'Tumbado en banco plano con escápulas retraídas y pies firmes.', 'Baja la barra controlada al pecho medio y empuja sin bloquear de golpe.', 'Evita rebotar la barra en el esternón o despegar los glúteos.', 'Barbell_Bench_Press_-_Medium_Grip'],
+      ['Press inclinado con barra', 'Banco a 30–45 grados, espalda firme y agarre algo mayor al ancho de hombros.', 'Desciende la barra hacia la parte alta del pecho y empuja vertical.', 'No abras demasiado los codos para cuidar el hombro.', 'Barbell_Incline_Bench_Press_-_Medium_Grip'],
+      ['Press inclinado con mancuernas', 'Banco inclinado a 30 grados, mancuernas sobre el pecho con palmas al frente.', 'Baja abriendo los codos a ~45 grados y sube juntando ligeramente arriba.', 'Controla la bajada sin dejar caer los hombros hacia adelante.', 'Incline_Dumbbell_Press'],
+      ['Press declinado', 'Asegura los pies en banco declinado con escápulas juntas.', 'Baja la barra o mancuernas a la zona inferior del pecho y empuja firme.', 'Usa un agarre seguro rodeando siempre la barra con el pulgar.', 'Decline_Barbell_Bench_Press'],
+      ['Press plano con mancuernas', 'Tumbado plano, mancuernas al nivel del pecho con muñecas rectas.', 'Empuja hacia arriba y baja hasta sentir estiramiento controlado.', 'No choques las mancuernas con fuerza arriba para mantener tensión.', 'Dumbbell_Bench_Press'],
+      ['Aperturas con mancuernas', 'Banco plano con ligera flexión fija en los codos.', 'Abre los brazos en arco hasta el nivel del pecho y cierra apretando.', 'Evita bajar demasiado si sientes tirón en la parte frontal del hombro.', 'Dumbbell_Flyes'],
+      ['Aperturas en polea', 'Poleas a altura media, un pie adelantado y torso ligeramente inclinado.', 'Junta las manos frente al pecho manteniendo los codos semiflexionados.', 'No encorves la espalda ni uses impulso con la cadera.', 'Flat_Bench_Cable_Flyes'],
+      ['Cruce de poleas', 'Poleas altas, sujeta los agarres y da un paso al frente.', 'Lleva las manos hacia abajo y al centro apretando 1 segundo.', 'Controla el retorno sin que las placas golpeen de golpe.', 'Cable_Crossover'],
+      ['Fondos para pecho', 'Sujeta las paralelas e inclina el torso unos 20 grados hacia adelante.', 'Baja flexionando codos hasta ~90 grados y empuja firme sin balancearte.', 'Si duele el hombro, recorta ligeramente el rango de bajada.', 'Dips_-_Chest_Version'],
+      ['Flexiones de pecho', 'Manos bajo el pecho algo abiertas y cuerpo en línea recta.', 'Baja el pecho casi al suelo y empuja extendiendo los brazos.', 'Mantén el abdomen contraído para no hundir la zona lumbar.', 'Pushups'],
+      ['Pec deck', 'Ajusta el asiento para que los codos queden a la altura del pecho.', 'Junta los brazos frente al esternón y regresa despacio.', 'Evita encoger los hombros hacia las orejas.', 'Butterfly'],
+      ['Press en máquina', 'Espalda apoyada por completo y agarres alineados con el pecho medio.', 'Empuja hacia adelante sin despegar los omóplatos del respaldo.', 'Regresa con control para aprovechar la fase excéntrica.', 'Machine_Bench_Press']
+    ],
+    espalda: [
+      ['Dominadas', 'Colgado de la barra con agarre prono algo más ancho que hombros.', 'Sube llevando el pecho hacia la barra y baja casi por completo.', 'Evita balancear las piernas para subir.', 'Pullups'],
+      ['Jalón al pecho', 'Rodillas sujetas en el cojín, agarre amplio y torso casi recto.', 'Tira de la barra hacia la clavícula bajando los codos y apretando.', 'No te inclines demasiado atrás para convertirlo en remo.', 'Wide-Grip_Lat_Pulldown'],
+      ['Remo con barra', 'Torso inclinado a ~45 grados, espalda neutra y rodillas semiflexionadas.', 'Lleva la barra hacia el ombligo juntando escápulas al final.', 'No redondees la zona lumbar bajo carga.', 'Bent_Over_Barbell_Row'],
+      ['Remo con mancuerna', 'Apoya una mano y rodilla en banco con la espalda plana.', 'Tira la mancuerna hacia la cadera pegando el codo al torso.', 'Evita rotar el tronco para levantar más peso.', 'One-Arm_Dumbbell_Row'],
+      ['Remo en polea baja', 'Sentado con pies firmes, pecho erguido y espalda neutra.', 'Lleva el agarre al abdomen bajo apretando las escápulas.', 'No uses envión lumbar al iniciar cada repetición.', 'Seated_Cable_Rows'],
+      ['Remo en máquina', 'Pecho firme contra el soporte y agarre cómodo.', 'Tira llevando los codos atrás y controla el regreso.', 'Mantén el cuello alineado mirando al frente.', 'Leverage_Iso_Row'],
+      ['Pullover en polea', 'De pie frente a la polea alta, ligera inclinación y brazos casi rectos.', 'Baja la barra hasta los muslos usando los dorsales.', 'No flexiones mucho los codos para no convertirlo en tríceps.', 'Straight-Arm_Pulldown'],
+      ['Peso muerto convencional', 'Barra sobre el mediopié, espalda recta y caderas algo más altas que rodillas.', 'Empuja el suelo manteniendo la barra pegada a las piernas.', 'No tires con la espalda encorvada ni hiperextiendas arriba.', 'Barbell_Deadlift'],
+      ['Remo T', 'Torso inclinado y espalda firme sujetando el agarre en T.', 'Tira hacia el pecho bajo o abdomen y controla el descenso.', 'Usa discos medianos si los grandes recortan el recorrido.', 'T-Bar_Row_with_Handle'],
+      ['Jalón agarre estrecho', 'Agarre neutro/estrecho sentado bajo la polea alta.', 'Tira hacia la parte alta del pecho sacando el pecho ligeramente.', 'Controla la subida para estirar bien el dorsal.', 'Close-Grip_Front_Lat_Pulldown'],
+      ['Hiperextensiones lumbares', 'Cadera apoyada sobre el cojín y brazos cruzados al pecho.', 'Baja con espalda neutra y sube hasta alinear el cuerpo.', 'No arquees la espalda hacia atrás al subir.', 'Hyperextensions_Back_Extensions']
+    ],
+    cuadriceps: [
+      ['Sentadilla con barra', 'Barra sobre trapecios, pies al ancho de hombros con puntas algo afuera.', 'Baja llevando cadera atrás y abajo, y sube empujando todo el pie.', 'Evita que las rodillas colapsen hacia adentro.', 'Barbell_Squat'],
+      ['Sentadilla frontal', 'Barra apoyada en hombros frontales con codos altos.', 'Baja con el torso lo más vertical posible y sube firme.', 'Mantén el abdomen tenso para no perder los codos.', 'Front_Barbell_Squat'],
+      ['Sentadilla goblet', 'Sujeta una mancuerna o kettlebell pegada al pecho.', 'Baja profundo entre las rodillas manteniendo la espalda recta.', 'No levantes los talones del suelo al bajar.', 'Goblet_Squat'],
+      ['Prensa de piernas', 'Espalda y glúteos pegados al respaldo, pies centrados en la plataforma.', 'Baja controlado hasta ~90 grados en rodillas y empuja sin bloquear.', 'Nunca despegues la cadera del asiento al bajar.', 'Leg_Press'],
+      ['Extensión de cuádriceps', 'Ajusta el rodillo sobre el tobillo y la rodilla alineada con el eje.', 'Extiende las piernas apretando arriba 1 segundo y baja lento.', 'Evita dar tirones bruscos al iniciar la subida.', 'Leg_Extensions'],
+      ['Zancadas', 'De pie con mancuernas a los lados y tronco erguido.', 'Da un paso adelante, baja ambas rodillas a ~90 grados y empuja para volver.', 'Evita que el talón delantero se levante.', 'Dumbbell_Lunges'],
+      ['Sentadilla búlgara', 'Pie trasero elevado en banco y pie delantero bien apoyado.', 'Baja verticalmente manteniendo el equilibrio y empuja firme.', 'Mantén la rodilla alineada con la punta del pie.', 'Split_Squat_with_Dumbbells'],
+      ['Hack squat', 'Hombros y espalda firmes contra el soporte de la máquina.', 'Baja profundo de forma controlada y empuja con el pie completo.', 'No despegues la zona lumbar del respaldo.', 'Hack_Squat'],
+      ['Step-up al banco', 'Un pie apoyado firme sobre un cajón o banco estable.', 'Sube empujando solo con la pierna de arriba y baja lento.', 'Evita impulsarte con la pierna que queda en el suelo.', 'Dumbbell_Step_Ups'],
+      ['Sentadilla en Smith', 'Pies ligeramente adelantados respecto a la barra guiada.', 'Baja hasta paralelo o más y sube sin bloquear fuerte.', 'Asegura el giro de los ganchos antes de soltar.', 'Smith_Machine_Squat']
+    ],
+    isquiotibiales: [
+      ['Peso muerto rumano', 'De pie con barra o mancuernas, rodillas ligeramente flexionadas fijas.', 'Lleva la cadera atrás bajando pegado a las piernas y vuelve apretando.', 'Detente si empiezas a redondear la espalda baja.', 'Romanian_Deadlift'],
+      ['Curl femoral acostado', 'Tumbado boca abajo con caderas pegadas al banco.', 'Flexiona las rodillas llevando el rodillo hacia los glúteos.', 'No levantes la cadera del banco para ayudarte.', 'Lying_Leg_Curls'],
+      ['Curl femoral sentado', 'Muslos bien sujetos con el cojín superior y tobillos cómodos.', 'Tira el rodillo hacia abajo y atrás apretando isquios.', 'Regresa despacio sin soltar la tensión.', 'Seated_Leg_Curl'],
+      ['Buenos días', 'Barra sobre la espalda alta, rodillas con leve flexión.', 'Inclina el torso hacia adelante desde la cadera y vuelve firme.', 'Empieza con poco peso priorizando la espalda neutra.', 'Good_Morning'],
+      ['Peso muerto piernas rígidas', 'Agarre al ancho de hombros y piernas casi extendidas.', 'Baja manteniendo el peso cerca del cuerpo y sube con la cadera.', 'No fuerces la profundidad si pierdes la postura lumbar.', 'Stiff-Legged_Barbell_Deadlift'],
+      ['Curl nórdico', 'Tobillos sujetos, cuerpo alineado de rodillas a cabeza.', 'Desciende lo más lento posible y ayúdate con manos si hace falta.', 'Mantén la cadera extendida sin doblarte en la cintura.', 'Natural_Glute_Ham_Raise'],
+      ['Peso muerto rumano con mancuernas', 'Mancuernas frente a los muslos, hombros firmes.', 'Deslízalas cerca de las piernas llevando la cadera atrás.', 'Mantén la mirada en el suelo frente a ti para alinear el cuello.', 'Stiff-Legged_Dumbbell_Deadlift'],
+      ['Curl femoral con fitball', 'Boca arriba con talones sobre la pelota y cadera elevada.', 'Acerca la pelota flexionando rodillas sin bajar la cadera.', 'Aprieta el abdomen para evitar calambres o arqueo lumbar.', 'Ball_Leg_Curl'],
+      ['Puente de isquios', 'Boca arriba con talones algo alejados del glúteo.', 'Eleva la cadera empujando con los talones y sostén 1 segundo.', 'Controla la bajada sin dejar caer la espalda.', 'Physioball_Hip_Bridge'],
+      ['Swing con kettlebell', 'Pies algo más anchos que caderas, pesa frente a ti.', 'Impulsa con explosividad de cadera llevando la pesa al pecho.', 'No levantes la pesa con los brazos ni encorves la espalda.', 'One-Arm_Kettlebell_Swings']
+    ],
+    gluteos: [
+      ['Hip thrust con barra', 'Espalda alta apoyada en banco y barra con almohadilla en la cadera.', 'Empuja con los talones hasta alinear torso y muslos apretando arriba.', 'Evita arquear la espalda baja al final; mete la pelvis.', 'Barbell_Hip_Thrust'],
+      ['Puente de glúteos', 'Boca arriba en el suelo con pies cerca de los glúteos.', 'Sube la cadera apretando glúteos 1–2 segundos y baja controlado.', 'Empuja con talones y mediopié, no con las puntas.', 'Barbell_Glute_Bridge'],
+      ['Patada de glúteo en polea', 'Tobillera en polea baja, manos apoyadas y torso firme.', 'Lleva la pierna hacia atrás sin arquear la lumbar.', 'Controla el regreso evitando balancear todo el cuerpo.', 'One-Legged_Cable_Kickback'],
+      ['Abducción en máquina', 'Sentado con la espalda apoyada o levemente inclinada.', 'Abre las rodillas hacia afuera con control y sostén 1 segundo.', 'No cierres de golpe dejando chocar las placas.', 'Thigh_Abductor'],
+      ['Sentadilla sumo', 'Pies muy abiertos con puntas rotadas ~45 grados.', 'Baja erguido abriendo rodillas en línea con las puntas.', 'Evita inclinar el pecho demasiado hacia adelante.', 'Plie_Dumbbell_Squat'],
+      ['Peso muerto sumo', 'Postura amplia y agarre estrecho entre las piernas.', 'Empuja el suelo abriendo caderas y sube manteniendo barra pegada.', 'No pierdas la neutralidad lumbar al despegar.', 'Sumo_Deadlift'],
+      ['Zancada reversa', 'De pie con postura firme y abdomen activo.', 'Da un paso atrás, baja controlado y empuja con la pierna delantera.', 'Mantén la rodilla delantera estable sin meterse.', 'Dumbbell_Rear_Lunge'],
+      ['Abducción con banda', 'Banda arriba de rodillas o en tobillos, ligera sentadilla.', 'Da pasos laterales manteniendo siempre tensión en la banda.', 'Evita inclinar los hombros hacia los lados.', 'Monster_Walk'],
+      ['Step-up alto', 'Cajón firme a altura de rodilla o algo superior.', 'Empuja con el talón del pie superior sin impulsarte abajo.', 'Controla el descenso en 2 segundos para más estímulo.', 'Step-up_with_Knee_Raise'],
+      ['Frog pump', 'Boca arriba juntando plantas de pies y abriendo rodillas.', 'Eleva la cadera apretando glúteos con ritmo controlado.', 'Mantén el cuello relajado mirando al techo.', 'Butt_Lift_Bridge']
+    ],
+    hombros: [
+      ['Press militar con barra', 'De pie, barra sobre clavículas y glúteos/abdomen apretados.', 'Empuja vertical pasando cerca de la cara hasta bloquear arriba.', 'Evita hiperextender la espalda baja al empujar.', 'Standing_Military_Press'],
+      ['Press militar con mancuernas', 'Sentado con respaldo firme, mancuernas a la altura de orejas.', 'Empuja hacia arriba sin chocar mancuernas y baja controlado.', 'No encorves la lumbar ni despeges la espalda.', 'Dumbbell_Shoulder_Press'],
+      ['Press Arnold', 'Mancuernas frente a la cara con palmas mirando hacia ti.', 'Empuja girando las palmas al frente y vuelve invirtiendo el giro.', 'Usa un peso moderado para cuidar la articulación.', 'Arnold_Dumbbell_Press'],
+      ['Elevaciones laterales', 'De pie con mancuernas a los lados y codos semiflexionados.', 'Eleva hasta la altura de hombros liderando con los codos.', 'Evita balancear el torso o encoger los trapecios.', 'Side_Lateral_Raise'],
+      ['Elevaciones laterales en polea', 'Polea baja cruzando por delante o detrás del cuerpo.', 'Eleva el brazo con control hasta formar una línea horizontal.', 'Mantén la tensión constante sin dejar caer el peso.', 'Cable_Seated_Lateral_Raise'],
+      ['Elevaciones frontales', 'Mancuernas o disco frente a los muslos.', 'Sube un brazo o ambos hasta el nivel de los ojos y baja lento.', 'No uses impulso con la cadera al elevar.', 'Front_Dumbbell_Raise'],
+      ['Pájaros', 'Torso inclinado hacia adelante con espalda neutra.', 'Abre los brazos hacia los lados apretando el hombro posterior.', 'Evita subir el peso con trapecios encogiendo hombros.', 'Reverse_Flyes'],
+      ['Face pull', 'Polea a la altura de la cara con agarre de cuerda.', 'Tira hacia la frente separando las manos y rotando hacia atrás.', 'Mantén los codos altos y sin inclinarte demasiado.', 'Face_Pull'],
+      ['Remo al mentón', 'Barra o mancuernas frente a los muslos con agarre medio.', 'Sube los codos hasta la altura de hombros y baja despacio.', 'Si molesta el hombro, abre el agarre o cambia a elevaciones.', 'Upright_Barbell_Row'],
+      ['Press de hombro en máquina', 'Asiento ajustado para iniciar con manos a nivel de orejas.', 'Empuja firme hacia arriba y desciende controlado.', 'Mantén la cabeza apoyada sin empujarla hacia adelante.', 'Machine_Shoulder_Military_Press'],
+      ['Reverse pec deck', 'Pecho contra el respaldo sujetando los agarres frontales.', 'Abre los brazos hacia atrás apretando el deltoides posterior.', 'No dejes que el pecho se separe del soporte.', 'Reverse_Machine_Flyes']
+    ],
+    biceps: [
+      ['Curl de bíceps', 'De pie con mancuernas o barra, codos pegados al cuerpo.', 'Flexiona los brazos sin mover los codos hacia adelante y baja lento.', 'Evita balancear la espalda para levantar más peso.', 'Dumbbell_Bicep_Curl'],
+      ['Curl con barra', 'Agarre supino al ancho de hombros y postura firme.', 'Sube la barra contrayendo bíceps y desciende controlado.', 'No inclines el torso atrás en el punto más difícil.', 'Barbell_Curl'],
+      ['Curl con barra Z', 'Agarre cómodo en las curvas de la barra Z.', 'Flexiona hasta arriba manteniendo muñecas alineadas.', 'Controla los últimos grados de la bajada.', 'EZ-Bar_Curl'],
+      ['Curl martillo', 'Mancuernas con palmas enfrentadas (agarre neutro).', 'Sube hacia el hombro manteniendo el codo estable.', 'No gires las muñecas ni balancees el tronco.', 'Hammer_Curls'],
+      ['Curl alterno con mancuernas', 'De pie o sentado, brazos extendidos a los lados.', 'Sube un brazo girando la palma arriba y alterna con control.', 'Mantén quieto el brazo que espera abajo.', 'Dumbbell_Alternate_Bicep_Curl'],
+      ['Curl concentrado', 'Sentado, apoya el codo en la cara interna del muslo.', 'Flexiona apretando 1 segundo arriba y baja despacio.', 'Evita separar el codo del muslo para ayudarte.', 'Concentration_Curls'],
+      ['Curl predicador', 'Axilas bien apoyadas sobre el banco Scott.', 'Sube con control y baja sin extender de golpe.', 'Cuidado con la hiperextensión total del codo bajo peso alto.', 'Preacher_Curl'],
+      ['Curl en polea', 'De pie frente a la polea baja con barra o cuerda.', 'Flexiona manteniendo tensión constante durante todo el rango.', 'No acerques ni alejes el cuerpo del cable al subir.', 'Standing_Biceps_Cable_Curl'],
+      ['Curl inclinado', 'Banco a 45 grados, hombros atrás y brazos colgando rectos.', 'Flexiona sin adelantar los codos para estirar más el bíceps.', 'Usa menos peso que en curl de pie para cuidar el hombro.', 'Incline_Dumbbell_Curl'],
+      ['Curl araña', 'Pecho apoyado en el respaldo de un banco inclinado.', 'Sube las mancuernas frente a ti con brazos perpendiculares al suelo.', 'Mantén la parte superior del brazo totalmente quieta.', 'Spider_Curl']
+    ],
+    triceps: [
+      ['Extensión de tríceps', 'De pie frente a la polea alta con codos pegados a los costados.', 'Extiende hacia abajo separando ligeramente al final y controla subida.', 'No muevas los hombros ni abras mucho los codos.', 'Triceps_Pushdown'],
+      ['Press francés', 'Tumbado en banco plano con barra Z o mancuernas sobre el pecho.', 'Flexiona solo los codos bajando hacia la frente o detrás y extiende.', 'Mantén los codos apuntando arriba sin abrirse demasiado.', 'EZ-Bar_Skullcrusher'],
+      ['Extensión en polea con cuerda', 'Cuerda sujeta arriba y torso levemente inclinado.', 'Extiende abriendo los extremos de la cuerda abajo.', 'Regresa solo hasta ~90 grados sin perder la postura del codo.', 'Triceps_Pushdown_-_Rope_Attachment'],
+      ['Extensión en polea con barra', 'Barra recta o V en polea alta con agarre prono.', 'Empuja abajo hasta extender por completo y vuelve controlado.', 'Evita apoyarte con el peso del cuerpo sobre la barra.', 'Triceps_Pushdown_-_V-Bar_Attachment'],
+      ['Fondos en paralelas', 'Torso lo más vertical posible sujetando las barras.', 'Baja flexionando codos atrás hasta ~90 grados y empuja arriba.', 'Evita encoger los hombros o bajar con dolor articular.', 'Dips_-_Triceps_Version'],
+      ['Fondos en banco', 'Manos apoyadas en el borde de un banco detrás de ti.', 'Baja manteniendo la espalda pegada al banco y empuja.', 'No bajes excesivamente si sientes presión en el hombro.', 'Bench_Dips'],
+      ['Press cerrado', 'Banco plano con manos algo más juntas que los hombros.', 'Baja la barra hacia el pecho bajo pegando codos al torso.', 'Mantén las muñecas firmes para no doblarlas hacia atrás.', 'Close-Grip_Barbell_Bench_Press'],
+      ['Patada de tríceps', 'Torso inclinado y codo alto pegado al costado.', 'Extiende el antebrazo hacia atrás apretando el tríceps.', 'No dejes caer el codo entre repeticiones.', 'Tricep_Dumbbell_Kickback'],
+      ['Extensión sobre la cabeza con mancuerna', 'Sentado o de pie sujetando una mancuerna detrás de la cabeza.', 'Extiende verticalmente manteniendo los codos cerrados.', 'Activa el abdomen para no arquear la espalda baja.', 'Standing_Dumbbell_Triceps_Extension'],
+      ['Flexiones diamante', 'En plancha con manos juntas formando un triángulo.', 'Baja el pecho hacia las manos manteniendo codos cerca y empuja.', 'Apoya rodillas si necesitas reducir la dificultad.', 'Push-Ups_-_Close_Triceps_Position']
+    ],
+    antebrazos: [
+      ['Curl de muñeca', 'Antebrazos apoyados en banco o muslos con palmas arriba.', 'Flexiona las muñecas enrollando el peso y baja lento.', 'Evita usar movimientos bruscos que irriten el tendón.', 'Palms-Up_Dumbbell_Wrist_Curl_Over_A_Bench'],
+      ['Curl de muñeca inverso', 'Antebrazos apoyados con palmas mirando hacia abajo.', 'Eleva el dorso de la mano con peso ligero y controlado.', 'No despegues los antebrazos del apoyo.', 'Palms-Down_Dumbbell_Wrist_Curl_Over_A_Bench'],
+      ['Curl inverso con barra', 'De pie con agarre prono al ancho de hombros.', 'Flexiona manteniendo muñecas firmes y codos pegados.', 'Reduce la carga respecto al curl normal.', 'Reverse_Barbell_Curl'],
+      ['Paseo del granjero', 'Sujeta mancuernas pesadas a los lados con espalda erguida.', 'Camina con pasos cortos manteniendo los hombros firmes.', 'No te inclines de lado ni encorves la lumbar.', 'Farmers_Walk'],
+      ['Colgado en barra', 'Cuelga de una barra fija con agarre completo.', 'Sostén la posición respirando tranquilo hasta el fallo de agarre.', 'Relaja los hombros con control antes de bajar.', null],
+      ['Rodillo de muñeca', 'Sujeta el rodillo al frente con brazos casi extendidos.', 'Enrolla y desenrolla el peso girando solo las muñecas.', 'Evita subir los hombros por fatiga.', 'Wrist_Roller'],
+      ['Pinza con discos', 'Sujeta dos discos lisos juntos usando solo los dedos.', 'Mantén el agarre firme al costado del cuerpo.', 'Coloca colchoneta o mantén cerca del suelo por seguridad.', 'Plate_Pinch'],
+      ['Curl martillo cruzado', 'Mancuernas en agarre neutro frente a los muslos.', 'Sube una mancuerna cruzándola hacia el hombro contrario.', 'Mantén la muñeca rígida durante todo el gesto.', 'Cross_Body_Hammer_Curl'],
+      ['Pronación y supinación con mancuerna', 'Antebrazo apoyado sujetando una mancuerna por un extremo.', 'Gira la mano suavemente de palma arriba a palma abajo.', 'Hazlo con poco peso para fortalecer con seguridad.', 'Dumbbell_Lying_Pronation'],
+      ['Apretón de mano', 'Sujeta un gripper o pelota firme en la palma.', 'Aprieta al máximo 2 segundos y abre con control.', 'No sobreentrenes si sientes molestias en los dedos.', 'Standing_Olympic_Plate_Hand_Squeeze']
+    ],
+    core: [
+      ['Plancha abdominal', 'Antebrazos apoyados bajo hombros y cuerpo recto.', 'Aprieta abdomen y glúteos manteniendo la línea firme.', 'No dejes caer la cadera ni eleves demasiado el glúteo.', 'Plank'],
+      ['Plancha lateral', 'Apoya un antebrazo y el costado del pie alineando el cuerpo.', 'Eleva la cadera y sostén respirando constante.', 'Evita girar el hombro superior hacia adelante.', 'Side_Bridge'],
+      ['Crunch abdominal', 'Boca arriba con rodillas flexionadas y manos detrás de la cabeza.', 'Eleva los hombros enrollando el abdomen sin tirar del cuello.', 'Desciende controlado sin perder tensión.', 'Crunches'],
+      ['Crunch en polea', 'De rodillas frente a polea alta sujetando la cuerda junto a la cabeza.', 'Flexiona el tronco llevando codos hacia las rodillas.', 'No bajes el glúteo hacia los talones; usa solo el abdomen.', 'Cable_Crunch'],
+      ['Elevación de piernas', 'Boca arriba con manos bajo la lumbar o sujetas al banco.', 'Sube las piernas casi rectas y bájalas lento sin tocar el suelo.', 'Mantén la espalda baja pegada al piso al descender.', 'Flat_Bench_Lying_Leg_Raise'],
+      ['Elevación de piernas colgado', 'Colgado de una barra con agarre seguro.', 'Eleva rodillas o piernas enrollando la pelvis arriba.', 'Evita balancearte usando impulso.', 'Hanging_Leg_Raise'],
+      ['Rueda abdominal', 'De rodillas sujetando la rueda bajo los hombros.', 'Rueda al frente manteniendo el abdomen firme y vuelve apretando.', 'Detente antes de que la espalda baja se arquee.', 'Ab_Roller'],
+      ['Russian twist', 'Sentado con torso levemente atrás y pies apoyados o elevados.', 'Gira el tronco lado a lado llevando el peso con control.', 'Rota desde el torso, no solo moviendo los brazos.', 'Russian_Twist'],
+      ['Dead bug', 'Boca arriba con brazos arriba y rodillas a 90 grados.', 'Extiende brazo y pierna opuestos manteniendo la lumbar pegada.', 'No dejes que se haga un hueco bajo tu espalda.', 'Dead_Bug'],
+      ['Mountain climbers', 'Posición de plancha alta con manos bajo hombros.', 'Lleva una rodilla al pecho y alterna con ritmo controlado.', 'Evita saltar la cadera hacia arriba.', 'Mountain_Climbers'],
+      ['Pallof press', 'De lado a la polea media sujetando el agarre al pecho.', 'Extiende los brazos al frente resistiendo la rotación del cable.', 'Mantén las caderas mirando siempre hacia adelante.', 'Pallof_Press']
+    ],
+    pantorrillas: [
+      ['Elevación de talones de pie', 'Puntas de pie en escalón o máquina, talones libres.', 'Sube hasta arriba apretando 1 segundo y baja estirando.', 'Evita rebotar rápido en la parte baja.', 'Standing_Calf_Raises'],
+      ['Elevación de talones sentado', 'Cojín sobre los muslos con pies apoyados en la plataforma.', 'Empuja con las puntas arriba y desciende despacio.', 'Usa rango completo en cada repetición.', 'Seated_Calf_Raise'],
+      ['Elevación de talones en prensa', 'Apoya solo el metatarso en el borde inferior de la plataforma.', 'Extiende tobillos sin flexionar rodillas.', 'Nunca sueltes las puntas para evitar resbalones.', 'Calf_Press_On_The_Leg_Press_Machine'],
+      ['Elevación de talones a una pierna', 'Un pie en el borde del escalón y una mano apoyada.', 'Baja profundo y sube fuerte con una sola pierna.', 'Realiza igual número de series con ambos lados.', 'Dumbbell_Seated_One-Leg_Calf_Raise'],
+      ['Elevación de talones en Smith', 'Puntas sobre un escalón estable bajo la barra guiada.', 'Sube con control y haz pausa corta arriba.', 'Verifica que el escalón no se deslice.', 'Smith_Machine_Calf_Raise'],
+      ['Donkey calf raise', 'Torso inclinado y apoyo firme en la máquina o soporte.', 'Eleva los talones manteniendo rodillas casi rectas.', 'No bloquees la zona lumbar al bajar.', 'Donkey_Calf_Raises'],
+      ['Saltos a la cuerda', 'Cuerpo erguido, codos cerca y saltos cortos.', 'Amortigua siempre sobre las puntas de los pies.', 'Usa calzado adecuado en superficie suave.', 'Rope_Jumping'],
+      ['Elevación de talones con mancuernas', 'Mancuernas a los lados de pie en suelo o escalón.', 'Sube firme y baja contando 2 segundos.', 'Mantén el equilibrio mirando un punto fijo.', 'Standing_Dumbbell_Calf_Raise'],
+      ['Elevación de puntas (tibial)', 'Espalda apoyada en la pared con talones adelantados.', 'Levanta las puntas hacia las espinillas y baja lento.', 'Fortalece la cara frontal para proteger el tobillo.', 'Smith_Machine_Reverse_Calf_Raises'],
+      ['Caminata en puntas', 'Erguido con o sin mancuernas ligeras.', 'Camina manteniendo los talones lo más altos posible.', 'Evita doblar las rodillas al avanzar.', 'Rocking_Standing_Calf_Raise']
+    ],
+    fullbody: [
+      ['Burpees', 'De pie con espacio libre frente a ti.', 'Baja a plancha, haz flexión opcional, recoge pies y salta.', 'Prioriza técnica y respiración antes que velocidad.', null],
+      ['Thruster', 'Barra o mancuernas sobre los hombros en posición frontal.', 'Haz sentadilla y usa el empuje para subir el peso sobre la cabeza.', 'Mantén el abdomen firme durante toda la transición.', 'Kettlebell_Thruster'],
+      ['Cargada (clean)', 'Peso frente a las espinillas con espalda neutra.', 'Extiende cadera explosivo y recibe sobre los hombros.', 'Aprende el patrón con poco peso primero.', 'Clean'],
+      ['Turkish get-up', 'Boca arriba con brazo extendido sosteniendo kettlebell.', 'Incorpórate paso a paso hasta quedar de pie mirando la pesa.', 'Ejecútalo despacio y con total control.', 'Kettlebell_Turkish_Get-Up_Lunge_style'],
+      ['Wall ball', 'Balón medicinal al pecho frente a una pared.', 'Haz sentadilla y lanza el balón al objetivo al subir.', 'Recibe el balón acompañando la sentadilla siguiente.', 'Medicine_Ball_Chest_Pass'],
+      ['Man maker', 'En plancha sujetando dos mancuernas.', 'Haz flexión, remo por lado, salta a cuclillas y empuja arriba.', 'Evita arquear la espalda al remar en plancha.', 'Alternating_Renegade_Row'],
+      ['Snatch con mancuerna', 'Mancuerna entre los pies con cadera baja.', 'Extiende rápido y lleva la mancuerna directa sobre la cabeza.', 'Mantén la pesa muy cerca del cuerpo al subir.', 'One-Arm_Kettlebell_Snatch'],
+      ['Empuje de trineo', 'Manos firmes en las barras altas o medias del trineo.', 'Avanza con pasos cortos e inclinación constante.', 'No encorves la zona lumbar al acelerar.', 'Sled_Push'],
+      ['Kettlebell clean and press', 'Pesa frente a ti entre los pies.', 'Cárgala al hombro en rack y empuja firme sobre la cabeza.', 'Mantén la muñeca recta en la posición de rack.', 'Clean_and_Press'],
+      ['Bear crawl', 'En cuatro apoyos con rodillas a pocos centímetros del suelo.', 'Avanza moviendo mano y pie opuestos sin levantar cadera.', 'Mantén la espalda plana como una mesa.', 'Bear_Crawl_Sled_Drags']
+    ]
+  };
+
+  // -------------------- Base local de alimentos (ES / Latinoamérica) --------------------
+  const FOOD_DB = [
+    { id: 'food_pollo_asado', name: 'Pechuga de pollo asada', base: '100g', unitLabel: 'g', kcal: 165, p: 31, c: 0, f: 3.6 },
+    { id: 'food_pollo_crudo', name: 'Pechuga de pollo cruda', base: '100g', unitLabel: 'g', kcal: 120, p: 22.5, c: 0, f: 2.6 },
+    { id: 'food_muslo_pollo', name: 'Muslo de pollo sin piel cocido', base: '100g', unitLabel: 'g', kcal: 209, p: 26, c: 0, f: 10.9 },
+    { id: 'food_carne_molida', name: 'Carne molida magra cocida', base: '100g', unitLabel: 'g', kcal: 217, p: 26, c: 0, f: 11.7 },
+    { id: 'food_res_lomo', name: 'Carne de res (lomo) cocida', base: '100g', unitLabel: 'g', kcal: 250, p: 26, c: 0, f: 15 },
+    { id: 'food_cerdo_lomo', name: 'Lomo de cerdo cocido', base: '100g', unitLabel: 'g', kcal: 242, p: 27, c: 0, f: 14 },
+    { id: 'food_huevo', name: 'Huevo entero (50 g)', base: 'unidad', unitLabel: 'unidad', kcal: 72, p: 6.3, c: 0.4, f: 4.8 },
+    { id: 'food_clara', name: 'Clara de huevo (33 g)', base: 'unidad', unitLabel: 'unidad', kcal: 17, p: 3.6, c: 0.2, f: 0.1 },
+    { id: 'food_atun_agua', name: 'Atún en agua', base: '100g', unitLabel: 'g', kcal: 116, p: 25.5, c: 0, f: 0.8 },
+    { id: 'food_atun_aceite', name: 'Atún en aceite', base: '100g', unitLabel: 'g', kcal: 198, p: 29, c: 0, f: 8.2 },
+    { id: 'food_tilapia', name: 'Tilapia / pescado blanco cocido', base: '100g', unitLabel: 'g', kcal: 128, p: 26, c: 0, f: 2.7 },
+    { id: 'food_sardina', name: 'Sardina en lata', base: '100g', unitLabel: 'g', kcal: 208, p: 24.6, c: 0, f: 11.5 },
+    { id: 'food_salmon', name: 'Salmón cocido', base: '100g', unitLabel: 'g', kcal: 206, p: 22, c: 0, f: 12.4 },
+    { id: 'food_camaron', name: 'Camarón cocido', base: '100g', unitLabel: 'g', kcal: 99, p: 24, c: 0.2, f: 0.3 },
+    { id: 'food_arroz_blanco', name: 'Arroz blanco cocido', base: '100g', unitLabel: 'g', kcal: 130, p: 2.7, c: 28.2, f: 0.3 },
+    { id: 'food_arroz_integral', name: 'Arroz integral cocido', base: '100g', unitLabel: 'g', kcal: 123, p: 2.7, c: 25.6, f: 1 },
+    { id: 'food_avena', name: 'Avena en hojuelas', base: '100g', unitLabel: 'g', kcal: 389, p: 16.9, c: 66.3, f: 6.9 },
+    { id: 'food_quinua', name: 'Quinua cocida', base: '100g', unitLabel: 'g', kcal: 120, p: 4.4, c: 21.3, f: 1.9 },
+    { id: 'food_pasta', name: 'Pasta cocida', base: '100g', unitLabel: 'g', kcal: 158, p: 5.8, c: 30.9, f: 0.9 },
+    { id: 'food_papa', name: 'Papa cocida', base: '100g', unitLabel: 'g', kcal: 87, p: 1.9, c: 20.1, f: 0.1 },
+    { id: 'food_camote', name: 'Camote cocido', base: '100g', unitLabel: 'g', kcal: 86, p: 1.6, c: 20.1, f: 0.1 },
+    { id: 'food_yuca', name: 'Yuca cocida', base: '100g', unitLabel: 'g', kcal: 125, p: 1.1, c: 30, f: 0.3 },
+    { id: 'food_choclo', name: 'Choclo / maíz cocido', base: '100g', unitLabel: 'g', kcal: 96, p: 3.4, c: 21, f: 1.5 },
+    { id: 'food_platano_verde', name: 'Plátano verde cocido', base: '100g', unitLabel: 'g', kcal: 116, p: 0.8, c: 31, f: 0.2 },
+    { id: 'food_platano_maduro', name: 'Plátano maduro cocido', base: '100g', unitLabel: 'g', kcal: 130, p: 1.3, c: 34, f: 0.4 },
+    { id: 'food_pan_integral', name: 'Pan integral (rebanada)', base: 'unidad', unitLabel: 'rebanada', kcal: 75, p: 3.6, c: 12.6, f: 1 },
+    { id: 'food_pan_blanco', name: 'Pan blanco (rebanada)', base: 'unidad', unitLabel: 'rebanada', kcal: 66, p: 2.2, c: 12.3, f: 0.8 },
+    { id: 'food_tortilla_maiz', name: 'Tortilla de maíz', base: 'unidad', unitLabel: 'unidad', kcal: 65, p: 1.7, c: 13.4, f: 0.9 },
+    { id: 'food_tortilla_trigo', name: 'Tortilla de trigo', base: 'unidad', unitLabel: 'unidad', kcal: 140, p: 3.7, c: 23, f: 3.6 },
+    { id: 'food_guineo', name: 'Guineo / banana', base: 'unidad', unitLabel: 'unidad', kcal: 105, p: 1.3, c: 27, f: 0.4 },
+    { id: 'food_manzana', name: 'Manzana', base: 'unidad', unitLabel: 'unidad', kcal: 95, p: 0.5, c: 25, f: 0.3 },
+    { id: 'food_papaya', name: 'Papaya', base: '100g', unitLabel: 'g', kcal: 43, p: 0.5, c: 10.8, f: 0.3 },
+    { id: 'food_naranja', name: 'Naranja', base: 'unidad', unitLabel: 'unidad', kcal: 62, p: 1.2, c: 15.4, f: 0.2 },
+    { id: 'food_aguacate', name: 'Aguacate / palta', base: '100g', unitLabel: 'g', kcal: 160, p: 2, c: 8.5, f: 14.7 },
+    { id: 'food_lentejas', name: 'Lentejas cocidas', base: '100g', unitLabel: 'g', kcal: 116, p: 9, c: 20.1, f: 0.4 },
+    { id: 'food_frejol', name: 'Fréjol cocido', base: '100g', unitLabel: 'g', kcal: 127, p: 8.7, c: 22.8, f: 0.5 },
+    { id: 'food_garbanzos', name: 'Garbanzos cocidos', base: '100g', unitLabel: 'g', kcal: 164, p: 8.9, c: 27.4, f: 2.6 },
+    { id: 'food_leche_entera', name: 'Leche entera', base: '100g', unitLabel: 'ml', kcal: 61, p: 3.2, c: 4.8, f: 3.3 },
+    { id: 'food_leche_desc', name: 'Leche descremada', base: '100g', unitLabel: 'ml', kcal: 34, p: 3.4, c: 5, f: 0.1 },
+    { id: 'food_yogur_griego', name: 'Yogurt griego natural 0%', base: '100g', unitLabel: 'g', kcal: 59, p: 10.2, c: 3.6, f: 0.4 },
+    { id: 'food_queso_fresco', name: 'Queso fresco', base: '100g', unitLabel: 'g', kcal: 299, p: 18.1, c: 3, f: 23.8 },
+    { id: 'food_whey', name: 'Proteína whey (scoop 30 g)', base: 'unidad', unitLabel: 'scoop', kcal: 120, p: 24, c: 3, f: 1.5 },
+    { id: 'food_mant_mani', name: 'Mantequilla de maní', base: '100g', unitLabel: 'g', kcal: 588, p: 25, c: 20, f: 50 },
+    { id: 'food_almendras', name: 'Almendras', base: '100g', unitLabel: 'g', kcal: 579, p: 21.2, c: 21.6, f: 49.9 },
+    { id: 'food_mani', name: 'Maní tostado', base: '100g', unitLabel: 'g', kcal: 585, p: 23.7, c: 21.5, f: 49.7 },
+    { id: 'food_aceite_oliva', name: 'Aceite de oliva', base: '100g', unitLabel: 'g', kcal: 884, p: 0, c: 0, f: 100 },
+    { id: 'food_brocoli', name: 'Brócoli cocido', base: '100g', unitLabel: 'g', kcal: 35, p: 2.4, c: 7.2, f: 0.4 },
+    { id: 'food_tomate', name: 'Tomate', base: '100g', unitLabel: 'g', kcal: 18, p: 0.9, c: 3.9, f: 0.2 },
+    { id: 'food_pepino', name: 'Pepino', base: '100g', unitLabel: 'g', kcal: 15, p: 0.7, c: 3.6, f: 0.1 },
+    { id: 'food_lechuga', name: 'Lechuga', base: '100g', unitLabel: 'g', kcal: 15, p: 1.4, c: 2.9, f: 0.2 },
+    { id: 'food_zanahoria', name: 'Zanahoria', base: '100g', unitLabel: 'g', kcal: 41, p: 0.9, c: 9.6, f: 0.2 }
+  ];
+
+  // -------------------- Utilidades generales --------------------
+  function uid(prefix = 'id') {
+    return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  }
+
+  function normalizeText(str) {
+    return String(str || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim();
+  }
+
+  function slugify(str) {
+    return normalizeText(str)
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '');
+  }
+
+  function toLocalISODate(date = new Date()) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function parseISODate(str) {
+    if (!str || typeof str !== 'string') return new Date();
+    const parts = str.split('-').map(Number);
+    if (parts.length !== 3 || parts.some(Number.isNaN)) return new Date();
+    return new Date(parts[0], parts[1] - 1, parts[2]);
+  }
+
+  function getMondayWeekDates(refISO = toLocalISODate()) {
+    const d = parseISODate(refISO);
+    const monOffset = (d.getDay() + 6) % 7;
+    const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - monOffset);
+    return Array.from({ length: 7 }, (_, i) => {
+      const cur = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i);
+      return toLocalISODate(cur);
+    });
+  }
+
+  function formatDateLong(iso) {
+    const d = parseISODate(iso);
+    const wd = WEEKDAYS_ES[d.getDay()];
+    return `${wd.charAt(0).toUpperCase()}${wd.slice(1)}, ${d.getDate()} de ${MONTHS_ES[d.getMonth()]} de ${d.getFullYear()}`;
+  }
+
+  function formatDateMedium(iso) {
+    const d = parseISODate(iso);
+    return `${WEEKDAYS_SHORT_ES[d.getDay()]}, ${d.getDate()} ${MONTHS_SHORT_ES[d.getMonth()]} ${d.getFullYear()}`;
+  }
+
+  function formatDateShort(iso) {
+    const d = parseISODate(iso);
+    return `${d.getDate()} ${MONTHS_SHORT_ES[d.getMonth()]}`;
+  }
+
+  function formatMonthYear(iso) {
+    const d = parseISODate(iso);
+    return `${MONTHS_ES[d.getMonth()]} ${d.getFullYear()}`;
+  }
+
+  function getCurrentTimeHHMM() {
+    const now = new Date();
+    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  }
+
+  function parseDecimal(raw) {
+    if (raw === null || raw === undefined) return NaN;
+    const cleaned = String(raw).trim().replace(',', '.');
+    if (cleaned === '') return NaN;
+    const num = Number(cleaned);
+    return Number.isFinite(num) ? num : NaN;
+  }
+
+  // Acepta altura en cm (170, 175.5) o en metros con punto o coma (1.70, 1,70)
+  function parseHeightCm(raw) {
+    const num = parseDecimal(raw);
+    if (!Number.isFinite(num) || num <= 0) return null;
+    if (num >= 0.5 && num <= 2.6) return Math.round(num * 100 * 10) / 10;
+    if (num >= 50 && num <= 260) return Math.round(num * 10) / 10;
+    return null;
+  }
+
+  function fmtNum(val, maxDec = 1) {
+    if (!Number.isFinite(val)) return '0';
+    return String(Number(val.toFixed(maxDec)));
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function clamp(num, min, max) {
+    return Math.min(max, Math.max(min, num));
+  }
+
+  // Detecta y valida enlaces de YouTube, Shorts, TikTok e Instagram Reels
+  function detectVideoPlatform(raw) {
+    if (!raw || typeof raw !== 'string') return null;
+    try {
+      const u = new URL(raw.trim());
+      if (u.protocol !== 'https:') return null;
+      const host = u.hostname.toLowerCase().replace(/^www\./, '').replace(/^m\./, '');
+      if (host === 'youtube.com' || host === 'youtu.be' || host.endsWith('.youtube.com')) {
+        const isShort = u.pathname.includes('/shorts/');
+        return { platform: isShort ? 'YouTube Shorts' : 'YouTube', host, url: u.href };
+      }
+      if (host === 'tiktok.com' || host === 'vm.tiktok.com' || host.endsWith('.tiktok.com')) {
+        return { platform: 'TikTok', host, url: u.href };
+      }
+      if (host === 'instagram.com' || host.endsWith('.instagram.com')) {
+        const isReel = u.pathname.includes('/reel');
+        return { platform: isReel ? 'Instagram Reel' : 'Instagram', host, url: u.href };
+      }
+      return null;
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  // -------------------- Mapeo de ilustraciones anatómicas reales --------------------
+  function getMuscleImage(muscle) {
+    if (muscle === 'pecho' || muscle === 'torso') return 'assets/muscles/pecho.jpeg';
+    if (muscle === 'espalda') return 'assets/muscles/espalda.jpeg';
+    if (['piernas', 'cuadriceps', 'isquiotibiales', 'gluteos', 'pantorrillas'].includes(muscle)) {
+      return 'assets/muscles/piernas.jpeg';
+    }
+    if (['brazos', 'biceps', 'triceps', 'antebrazos'].includes(muscle)) {
+      return 'assets/muscles/brazos.jpeg';
+    }
+    if (muscle === 'hombros') return 'assets/muscles/hombros.jpeg';
+    if (muscle === 'core') return 'assets/muscles/core.jpeg';
+    return 'assets/logo.jpeg';
+  }
+
+  function muscleThumbHtml(muscle, cls = 'group-card-img', alt = '') {
+    const src = getMuscleImage(muscle);
+    return `<img src="${src}" alt="${escapeHtml(alt)}" class="${cls}" loading="lazy" onerror="this.src='icon.png.jpeg';">`;
+  }
+
+  // -------------------- Índice plano del catálogo de ejercicios --------------------
+  const CATALOG_LIST = [];
+  const CATALOG_BY_ID = new Map();
+  const CATALOG_BY_NAME = new Map();
+
+  for (const [muscleKey, items] of Object.entries(EXERCISE_CATALOG)) {
+    for (const [name, setup, execution, tip, dbId] of items) {
+      const normName = normalizeText(name);
+      if (CATALOG_BY_NAME.has(normName)) continue;
+      const id = `cat_${slugify(name)}`;
+      const entry = {
+        id,
+        muscleKey,
+        name,
+        dbId: dbId || null,
+        images: dbId ? [`${FREE_EX_BASE}${dbId}/0.jpg`, `${FREE_EX_BASE}${dbId}/1.jpg`] : null,
+        technique: { setup, execution, tip }
+      };
+      CATALOG_LIST.push(entry);
+      CATALOG_BY_ID.set(id, entry);
+      CATALOG_BY_NAME.set(normName, entry);
+    }
+  }
+
+  function findGroupPresetByName(name) {
+    const norm = normalizeText(name);
+    return GROUP_PRESETS.find((p) => {
+      const pNorm = normalizeText(p.name);
+      if (pNorm === norm) return true;
+      if (norm === 'core/abdomen' && pNorm === 'core') return true;
+      return false;
+    }) || null;
+  }
+
+  function getExerciseCatalogEntry(exercise) {
+    if (!exercise) return null;
+    if (exercise.catalogId && CATALOG_BY_ID.has(exercise.catalogId)) {
+      return CATALOG_BY_ID.get(exercise.catalogId);
+    }
+    return CATALOG_BY_NAME.get(normalizeText(exercise.name)) || null;
+  }
+
+  function getExerciseAnimImages(exercise) {
+    const cat = getExerciseCatalogEntry(exercise);
+    return cat && cat.images ? cat.images : null;
+  }
+
+  function getEffectiveTechnique(exercise) {
+    if (exercise && exercise.technique && (exercise.technique.setup || exercise.technique.execution || exercise.technique.tip)) {
+      return exercise.technique;
+    }
+    const cat = getExerciseCatalogEntry(exercise);
+    if (cat) return cat.technique;
+    return {
+      setup: 'Adopta una postura estable, abdomen activo y rango cómodo antes de iniciar.',
+      execution: 'Ejecuta el movimiento de forma controlada tanto en la subida como en la bajada.',
+      tip: 'Evita compensar con impulso y detente si sientes molestia articular. Puedes editar esta guía.'
+    };
+  }
+
+  // -------------------- Helpers de avatar --------------------
+  function getAvatarMarkup(profileObj = state.profile) {
+    if (profileObj && profileObj.avatarType === 'custom' && profileObj.avatarDataUrl) {
+      return `<img src="${escapeHtml(profileObj.avatarDataUrl)}" alt="Foto de perfil">`;
+    }
+    const avId = (profileObj && profileObj.avatarId) || 'logo';
+    if (avId === 'logo') {
+      return '<img src="icon.png.jpeg" alt="FITWIN" onerror="this.style.display=\'none\';">';
+    }
+    const found = AVATAR_PRESETS.find((a) => a.id === avId);
+    if (found && found.svg) return found.svg;
+    return '<img src="icon.png.jpeg" alt="FITWIN">';
+  }
+
+  function compressAvatarFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('read'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('img'));
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const size = 200;
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          const minSide = Math.min(img.width, img.height);
+          const sx = (img.width - minSide) / 2;
+          const sy = (img.height - minSide) / 2;
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+          resolve(canvas.toDataURL('image/jpeg', 0.82));
+        };
+        img.src = String(reader.result);
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // -------------------- Helpers de unidades (siempre kg interno) --------------------
+  function unitLabel() {
+    return state?.settings?.unit === 'lb' ? 'lb' : 'kg';
+  }
+
+  function toDisplayWeight(kg) {
+    if (kg === null || kg === undefined || !Number.isFinite(Number(kg))) return null;
+    const val = Number(kg);
+    return unitLabel() === 'lb'
+      ? Number((val * LB_PER_KG).toFixed(1))
+      : Number(val.toFixed(2));
+  }
+
+  function fromDisplayWeight(val) {
+    const num = parseDecimal(val);
+    if (!Number.isFinite(num) || num < 0) return null;
+    const kg = unitLabel() === 'lb' ? num / LB_PER_KG : num;
+    return Number(kg.toFixed(3));
+  }
+
+  function formatWeight(kg, withUnit = true) {
+    const d = toDisplayWeight(kg);
+    if (d === null) return '—';
+    const maxDec = unitLabel() === 'lb' ? 1 : 2;
+    return withUnit ? `${fmtNum(d, maxDec)} ${unitLabel()}` : fmtNum(d, maxDec);
+  }
+
+  function formatVolume(volKg) {
+    const d = unitLabel() === 'lb' ? volKg * LB_PER_KG : volKg;
+    return `${fmtNum(d, unitLabel() === 'lb' ? 0 : 1)} ${unitLabel()}`;
+  }
+
+  // -------------------- Cálculo IMC y metas (Mifflin-St Jeor) --------------------
+  const ACTIVITY_FACTORS = {
+    sedentario: 1.2,
+    ligero: 1.375,
+    moderado: 1.55,
+    alto: 1.725,
+    muy_alto: 1.9
+  };
+
+  function calcImcInfo(weightKg, heightCm) {
+    if (!weightKg || !heightCm || weightKg <= 0 || heightCm <= 0) return null;
+    const hM = heightCm / 100;
+    const imc = weightKg / (hM * hM);
+    let cat = 'Normal';
+    let color = '#C8F53B';
+    if (imc < 18.5) { cat = 'Bajo peso'; color = '#38BDF8'; }
+    else if (imc >= 25 && imc < 30) { cat = 'Sobrepeso'; color = '#FBBF24'; }
+    else if (imc >= 30) { cat = 'Obesidad'; color = '#F87171'; }
+    return { imc, cat, color };
+  }
+
+  function calcNutritionPlan({ weightKg, heightCm, age, sex, activity, goalType }) {
+    const imcInfo = calcImcInfo(weightKg, heightCm);
+    if (!imcInfo || !age || age <= 0) return null;
+    const tmb = 10 * weightKg + 6.25 * heightCm - 5 * age + (sex === 'm' ? -161 : 5);
+    const maintenance = Math.round(tmb * (ACTIVITY_FACTORS[activity] || 1.55));
+    let kcal = maintenance;
+    if (goalType === 'definicion') kcal = Math.max(1200, maintenance - 400);
+    if (goalType === 'volumen') kcal = maintenance + 300;
+    if (goalType === 'fuerza') kcal = maintenance + 150;
+    const protein = Math.round(weightKg * (goalType === 'definicion' ? 2.2 : 1.8));
+    const fat = Math.round((kcal * 0.25) / 9);
+    const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
+    return { ...imcInfo, maintenance, goal: { kcal, protein, carbs, fat } };
+  }
+
+  // -------------------- Estado inicial por defecto v3 --------------------
+  function createDefaultState() {
+    const today = toLocalISODate();
+    const makeEx = (id, groupId, name, targetSets, targetReps, targetRir = '1-2') => {
+      const cat = CATALOG_BY_NAME.get(normalizeText(name));
+      return {
+        id,
+        groupId,
+        name,
+        targetSets,
+        targetReps,
+        targetRir,
+        catalogId: cat ? cat.id : null,
+        technique: null,
+        videoUrl: ''
+      };
+    };
+
+    return {
+      version: 3,
+      theme: 'dark',
+      settings: {
+        unit: 'kg',
+        autoRestTimer: false,
+        restPreset: 90,
+        activeRoutine: 'ppl'
+      },
+      profile: {
+        name: '',
+        avatarType: 'preset',
+        avatarId: 'logo',
+        avatarDataUrl: '',
+        weightKg: null,
+        heightCm: null,
+        age: null,
+        sex: 'h',
+        activity: 'moderado',
+        goalType: 'volumen',
+        onboardingDone: false
+      },
+      groups: [
+        { id: 'grp_pecho', name: 'Pecho', muscle: 'pecho' },
+        { id: 'grp_espalda', name: 'Espalda', muscle: 'espalda' },
+        { id: 'grp_piernas', name: 'Piernas', muscle: 'piernas' },
+        { id: 'grp_hombros', name: 'Hombros', muscle: 'hombros' },
+        { id: 'grp_brazos', name: 'Brazos', muscle: 'brazos' },
+        { id: 'grp_core', name: 'Core', muscle: 'core' }
+      ],
+      exercises: [
+        makeEx('ex_press_banca', 'grp_pecho', 'Press de banca', 4, '6-8', '1-2'),
+        makeEx('ex_press_inclinado', 'grp_pecho', 'Press inclinado con mancuernas', 3, '8-12', '1-2'),
+        makeEx('ex_aperturas', 'grp_pecho', 'Aperturas en polea', 3, '12-15', '1-2'),
+        makeEx('ex_dominadas', 'grp_espalda', 'Dominadas', 3, '6-10', '1-2'),
+        makeEx('ex_jalon', 'grp_espalda', 'Jalón al pecho', 3, '10-12', '1-2'),
+        makeEx('ex_remo_polea', 'grp_espalda', 'Remo en polea baja', 3, '10-12', '1-2'),
+        makeEx('ex_sentadilla', 'grp_piernas', 'Sentadilla con barra', 4, '6-8', '1-2'),
+        makeEx('ex_pm_rumano', 'grp_piernas', 'Peso muerto rumano', 3, '8-10', '1-2'),
+        makeEx('ex_prensa', 'grp_piernas', 'Prensa de piernas', 3, '10-12', '1-2'),
+        makeEx('ex_press_militar', 'grp_hombros', 'Press militar con mancuernas', 3, '8-12', '1-2'),
+        makeEx('ex_elevaciones_lat', 'grp_hombros', 'Elevaciones laterales', 4, '12-15', '1-2'),
+        makeEx('ex_face_pull', 'grp_hombros', 'Face pull', 3, '12-15', '2'),
+        makeEx('ex_curl_biceps', 'grp_brazos', 'Curl de bíceps', 3, '10-12', '1-2'),
+        makeEx('ex_ext_triceps', 'grp_brazos', 'Extensión de tríceps', 3, '10-12', '1-2'),
+        makeEx('ex_curl_martillo', 'grp_brazos', 'Curl martillo', 3, '10-12', '1-2'),
+        makeEx('ex_plancha', 'grp_core', 'Plancha abdominal', 3, '45-60s', '2'),
+        makeEx('ex_crunch_polea', 'grp_core', 'Crunch en polea', 3, '12-15', '1-2'),
+        makeEx('ex_elev_piernas', 'grp_core', 'Elevación de piernas', 3, '12-15', '1-2')
+      ],
+      draft: {
+        date: today,
+        activeGroupId: 'grp_pecho',
+        setsByExercise: {}
+      },
+      sessions: [],
+      nutritionGoal: { kcal: 2400, protein: 160, carbs: 260, fat: 75 },
+      mealsByDate: {},
+      favoriteMeals: [
+        { id: 'fav_avena', name: 'Avena con proteína', kcal: 430, protein: 34, carbs: 52, fat: 9 },
+        { id: 'fav_pollo', name: 'Pollo con arroz', kcal: 610, protein: 48, carbs: 68, fat: 14 },
+        { id: 'fav_yogur', name: 'Yogurt griego con fruta', kcal: 260, protein: 20, carbs: 28, fat: 6 }
+      ],
+      customFoods: []
+    };
+  }
+
+  // -------------------- Migración automática v1 / v2 -> v3 --------------------
+  function migrateToV3(raw) {
+    if (!raw || typeof raw !== 'object') return createDefaultState();
+    const m = JSON.parse(JSON.stringify(raw));
+    const version = Number(m.version) || 1;
+
+    if (version < 2) {
+      m.settings = {
+        unit: m.settings?.unit === 'lb' ? 'lb' : 'kg',
+        autoRestTimer: Boolean(m.settings?.autoRestTimer),
+        restPreset: [60, 90, 120, 180].includes(Number(m.settings?.restPreset)) ? Number(m.settings.restPreset) : 90
+      };
+      m.profile = {
+        weightKg: null, heightCm: null, age: null, sex: 'h', activity: 'moderado', goalType: 'volumen'
+      };
+      if (!Array.isArray(m.customFoods)) m.customFoods = [];
+      if (Array.isArray(m.groups)) {
+        m.groups = m.groups.map((g) => {
+          const preset = findGroupPresetByName(g.name);
+          return { id: g.id, name: g.name, muscle: g.muscle || (preset ? preset.muscle : 'fullbody') };
+        });
+      }
+      if (Array.isArray(m.exercises)) {
+        m.exercises = m.exercises.map((e) => {
+          const cat = CATALOG_BY_NAME.get(normalizeText(e.name));
+          return {
+            ...e,
+            catalogId: e.catalogId !== undefined ? e.catalogId : (cat ? cat.id : null),
+            technique: e.technique || null,
+            videoUrl: typeof e.videoUrl === 'string' ? e.videoUrl : ''
+          };
+        });
+      }
+      if (m.draft && m.draft.setsByExercise && typeof m.draft.setsByExercise === 'object') {
+        const nextSets = {};
+        for (const [exId, sets] of Object.entries(m.draft.setsByExercise)) {
+          if (!Array.isArray(sets)) continue;
+          nextSets[exId] = sets.map((s) => {
+            const w = s.weightKg !== undefined ? parseDecimal(s.weightKg) : parseDecimal(s.weight);
+            const r = parseDecimal(s.reps);
+            const rir = parseDecimal(s.rir);
+            return {
+              weightKg: Number.isFinite(w) && w >= 0 ? Number(w.toFixed(3)) : null,
+              reps: Number.isFinite(r) && r >= 0 ? Math.round(r) : null,
+              rir: Number.isFinite(rir) && rir >= 0 ? Math.round(rir) : null,
+              note: String(s.note || ''),
+              done: Boolean(s.done)
+            };
+          });
+        }
+        m.draft.setsByExercise = nextSets;
+      }
+    }
+
+    if (version < 3) {
+      m.settings = {
+        unit: m.settings?.unit === 'lb' ? 'lb' : 'kg',
+        autoRestTimer: Boolean(m.settings?.autoRestTimer),
+        restPreset: [60, 90, 120, 180].includes(Number(m.settings?.restPreset)) ? Number(m.settings.restPreset) : 90,
+        activeRoutine: ROUTINES[m.settings?.activeRoutine] ? m.settings.activeRoutine : 'ppl'
+      };
+      m.profile = {
+        name: typeof m.profile?.name === 'string' ? m.profile.name : '',
+        avatarType: m.profile?.avatarType === 'custom' ? 'custom' : 'preset',
+        avatarId: typeof m.profile?.avatarId === 'string' ? m.profile.avatarId : 'logo',
+        avatarDataUrl: typeof m.profile?.avatarDataUrl === 'string' ? m.profile.avatarDataUrl : '',
+        weightKg: m.profile?.weightKg ?? null,
+        heightCm: m.profile?.heightCm ?? null,
+        age: m.profile?.age ?? null,
+        sex: m.profile?.sex === 'm' ? 'm' : 'h',
+        activity: m.profile?.activity || 'moderado',
+        goalType: m.profile?.goalType || 'volumen',
+        onboardingDone: Boolean(m.profile?.onboardingDone)
+      };
+      if (Array.isArray(m.exercises)) {
+        m.exercises = m.exercises.map((e) => {
+          const cat = e.catalogId ? CATALOG_BY_ID.get(e.catalogId) : CATALOG_BY_NAME.get(normalizeText(e.name));
+          return {
+            ...e,
+            targetRir: typeof e.targetRir === 'string' && e.targetRir.trim() ? e.targetRir : '1-2',
+            catalogId: cat ? cat.id : (e.catalogId || null)
+          };
+        });
+      }
+      m.version = 3;
+    }
+
+    return m;
+  }
+
+  function sanitizeState(raw) {
+    const base = createDefaultState();
+    if (!raw || typeof raw !== 'object') return base;
+
+    const theme = raw.theme === 'light' ? 'light' : 'dark';
+    const settings = {
+      unit: raw.settings?.unit === 'lb' ? 'lb' : 'kg',
+      autoRestTimer: Boolean(raw.settings?.autoRestTimer),
+      restPreset: [60, 90, 120, 180].includes(Number(raw.settings?.restPreset)) ? Number(raw.settings.restPreset) : 90,
+      activeRoutine: ROUTINES[raw.settings?.activeRoutine] ? raw.settings.activeRoutine : 'ppl'
+    };
+
+    const rp = raw.profile || {};
+    const validAct = ['sedentario', 'ligero', 'moderado', 'alto', 'muy_alto'];
+    const validGoals = ['definicion', 'mantenimiento', 'fuerza', 'volumen'];
+    const profile = {
+      name: typeof rp.name === 'string' ? rp.name.trim().slice(0, 32) : '',
+      avatarType: rp.avatarType === 'custom' && typeof rp.avatarDataUrl === 'string' && rp.avatarDataUrl.startsWith('data:image/')
+        ? 'custom'
+        : 'preset',
+      avatarId: AVATAR_PRESETS.some((a) => a.id === rp.avatarId) ? rp.avatarId : 'logo',
+      avatarDataUrl: typeof rp.avatarDataUrl === 'string' && rp.avatarDataUrl.startsWith('data:image/') ? rp.avatarDataUrl : '',
+      weightKg: Number.isFinite(Number(rp.weightKg)) && Number(rp.weightKg) > 0 ? Number(rp.weightKg) : null,
+      heightCm: Number.isFinite(Number(rp.heightCm)) && Number(rp.heightCm) > 0 ? Number(rp.heightCm) : null,
+      age: Number.isFinite(Number(rp.age)) && Number(rp.age) > 0 ? Math.round(Number(rp.age)) : null,
+      sex: rp.sex === 'm' ? 'm' : 'h',
+      activity: validAct.includes(rp.activity) ? rp.activity : 'moderado',
+      goalType: validGoals.includes(rp.goalType) ? rp.goalType : 'volumen',
+      onboardingDone: Boolean(rp.onboardingDone)
+    };
+
+    const groups = Array.isArray(raw.groups)
+      ? raw.groups
+          .filter((g) => g && typeof g.id === 'string' && typeof g.name === 'string')
+          .map((g) => {
+            const preset = findGroupPresetByName(g.name);
+            const validMuscle = (MUSCLE_KEYS.includes(g.muscle) || MUSCLE_COMPOSITE[g.muscle])
+              ? g.muscle
+              : (preset ? preset.muscle : 'fullbody');
+            return {
+              id: g.id,
+              name: g.name.trim().slice(0, 32) || 'Grupo',
+              muscle: validMuscle
+            };
+          })
+      : base.groups;
+
+    const exercises = Array.isArray(raw.exercises)
+      ? raw.exercises
+          .filter((e) => e && typeof e.id === 'string' && typeof e.name === 'string')
+          .map((e) => {
+            const tech = e.technique && typeof e.technique === 'object'
+              ? {
+                  setup: String(e.technique.setup || ''),
+                  execution: String(e.technique.execution || ''),
+                  tip: String(e.technique.tip || '')
+                }
+              : null;
+            const validVideo = detectVideoPlatform(e.videoUrl);
+            return {
+              id: e.id,
+              groupId: typeof e.groupId === 'string' ? e.groupId : (groups[0]?.id || ''),
+              name: e.name.trim().slice(0, 60) || 'Ejercicio',
+              targetSets: clamp(parseInt(e.targetSets, 10) || 3, 1, 15),
+              targetReps: String(e.targetReps || '10-12').trim().slice(0, 16),
+              targetRir: String(e.targetRir || '1-2').trim().slice(0, 10),
+              catalogId: typeof e.catalogId === 'string' ? e.catalogId : null,
+              technique: tech,
+              videoUrl: validVideo ? validVideo.url : ''
+            };
+          })
+      : base.exercises;
+
+    const validExIds = new Set(exercises.map((e) => e.id));
+    const activeGroupId = groups.some((g) => g.id === raw.draft?.activeGroupId)
+      ? raw.draft.activeGroupId
+      : (groups[0]?.id || '');
+
+    const setsByExercise = {};
+    if (raw.draft && raw.draft.setsByExercise && typeof raw.draft.setsByExercise === 'object') {
+      for (const [exId, sets] of Object.entries(raw.draft.setsByExercise)) {
+        if (!validExIds.has(exId) || !Array.isArray(sets)) continue;
+        setsByExercise[exId] = sets.map((s) => {
+          const wRaw = s.weightKg !== undefined ? s.weightKg : s.weight;
+          const w = parseDecimal(wRaw);
+          const r = parseDecimal(s.reps);
+          const rir = parseDecimal(s.rir);
+          return {
+            weightKg: Number.isFinite(w) && w >= 0 ? Number(w.toFixed(3)) : null,
+            reps: Number.isFinite(r) && r >= 0 ? Math.round(r) : null,
+            rir: Number.isFinite(rir) && rir >= 0 ? Math.round(rir) : null,
+            note: String(s.note || '').slice(0, 120),
+            done: Boolean(s.done)
+          };
+        });
+      }
+    }
+
+    const draft = {
+      date: (raw.draft && /^\d{4}-\d{2}-\d{2}$/.test(raw.draft.date)) ? raw.draft.date : toLocalISODate(),
+      activeGroupId,
+      setsByExercise
+    };
+
+    const sessions = Array.isArray(raw.sessions)
+      ? raw.sessions
+          .filter((s) => s && typeof s.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.date) && Array.isArray(s.entries))
+          .map((s) => ({
+            id: s.id,
+            date: s.date,
+            createdAt: Number(s.createdAt) || Date.now(),
+            entries: s.entries
+              .filter((en) => en && typeof en.exerciseId === 'string' && Array.isArray(en.sets))
+              .map((en) => ({
+                exerciseId: en.exerciseId,
+                exerciseName: String(en.exerciseName || 'Ejercicio'),
+                groupId: String(en.groupId || ''),
+                groupName: String(en.groupName || 'General'),
+                sets: en.sets.map((st) => ({
+                  weight: Number.isFinite(Number(st.weight)) && Number(st.weight) >= 0 ? Number(st.weight) : 0,
+                  reps: Number.isFinite(Number(st.reps)) && Number(st.reps) >= 0 ? Math.round(Number(st.reps)) : 0,
+                  rir: (st.rir === '' || st.rir === null || st.rir === undefined || !Number.isFinite(Number(st.rir))) ? '' : Number(st.rir),
+                  note: String(st.note || '').slice(0, 120),
+                  done: st.done !== false
+                }))
+              }))
+          }))
+      : [];
+
+    const g = raw.nutritionGoal || {};
+    const nutritionGoal = {
+      kcal: clamp(Math.round(Number(g.kcal) || base.nutritionGoal.kcal), 500, 10000),
+      protein: clamp(Math.round(Number(g.protein) >= 0 ? Number(g.protein) : base.nutritionGoal.protein), 0, 600),
+      carbs: clamp(Math.round(Number(g.carbs) >= 0 ? Number(g.carbs) : base.nutritionGoal.carbs), 0, 1200),
+      fat: clamp(Math.round(Number(g.fat) >= 0 ? Number(g.fat) : base.nutritionGoal.fat), 0, 400)
+    };
+
+    const mealsByDate = {};
+    if (raw.mealsByDate && typeof raw.mealsByDate === 'object') {
+      for (const [dateKey, list] of Object.entries(raw.mealsByDate)) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !Array.isArray(list)) continue;
+        mealsByDate[dateKey] = list
+          .filter((m) => m && typeof m.id === 'string' && typeof m.name === 'string')
+          .map((m) => ({
+            id: m.id,
+            name: m.name.trim().slice(0, 60) || 'Comida',
+            kcal: Math.max(0, Number(m.kcal) || 0),
+            protein: Math.max(0, Number(m.protein) || 0),
+            carbs: Math.max(0, Number(m.carbs) || 0),
+            fat: Math.max(0, Number(m.fat) || 0),
+            time: String(m.time || ''),
+            foodId: typeof m.foodId === 'string' ? m.foodId : undefined,
+            qty: Number.isFinite(Number(m.qty)) ? Number(m.qty) : undefined,
+            qtyUnit: typeof m.qtyUnit === 'string' ? m.qtyUnit : undefined
+          }));
+      }
+    }
+
+    const favoriteMeals = Array.isArray(raw.favoriteMeals)
+      ? raw.favoriteMeals
+          .filter((m) => m && typeof m.id === 'string' && typeof m.name === 'string')
+          .map((m) => ({
+            id: m.id,
+            name: m.name.trim().slice(0, 60) || 'Favorita',
+            kcal: Math.max(0, Number(m.kcal) || 0),
+            protein: Math.max(0, Number(m.protein) || 0),
+            carbs: Math.max(0, Number(m.carbs) || 0),
+            fat: Math.max(0, Number(m.fat) || 0)
+          }))
+      : base.favoriteMeals;
+
+    const customFoods = Array.isArray(raw.customFoods)
+      ? raw.customFoods
+          .filter((f) => f && typeof f.id === 'string' && typeof f.name === 'string')
+          .map((f) => ({
+            id: f.id,
+            name: f.name.trim().slice(0, 60) || 'Alimento',
+            base: f.base === 'unidad' ? 'unidad' : '100g',
+            unitLabel: String(f.unitLabel || (f.base === 'unidad' ? 'unidad' : 'g')).slice(0, 20),
+            kcal: Math.max(0, Number(f.kcal) || 0),
+            p: Math.max(0, Number(f.p) || 0),
+            c: Math.max(0, Number(f.c) || 0),
+            f: Math.max(0, Number(f.f) || 0)
+          }))
+      : [];
+
+    return {
+      version: 3,
+      theme,
+      settings,
+      profile,
+      groups,
+      exercises,
+      draft,
+      sessions,
+      nutritionGoal,
+      mealsByDate,
+      favoriteMeals,
+      customFoods
+    };
+  }
+
+  function loadState() {
+    let rawText = null;
+    try {
+      rawText = localStorage.getItem(STORAGE_KEY);
+    } catch (_err) {
+      return createDefaultState();
+    }
+    if (!rawText) return createDefaultState();
+
+    let parsed;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch (_err) {
+      try { localStorage.setItem(CORRUPT_BACKUP_KEY, rawText); } catch (_e2) { /* ignorar */ }
+      return createDefaultState();
+    }
+
+    const oldVer = Number(parsed?.version) || 1;
+    if (oldVer < 2) {
+      try {
+        if (!localStorage.getItem(BACKUP_V1_KEY)) localStorage.setItem(BACKUP_V1_KEY, rawText);
+      } catch (_err) { /* ignorar */ }
+    } else if (oldVer < 3) {
+      try {
+        if (!localStorage.getItem(BACKUP_V2_KEY)) localStorage.setItem(BACKUP_V2_KEY, rawText);
+      } catch (_err) { /* ignorar */ }
+    }
+
+    const migrated = sanitizeState(migrateToV3(parsed));
+    if (oldVer < 3) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated)); } catch (_err) { /* ignorar */ }
+    }
+    return migrated;
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (_err) {
+      showToast('No se pudo guardar en el dispositivo', true);
+    }
+  }
+
+  // -------------------- Estado de UI en memoria --------------------
+  let state = loadState();
+  let activeTab = 'inicio';
+  let nutritionDate = toLocalISODate();
+  let selectedCalendarDate = toLocalISODate();
+  const todayObj = new Date();
+  let calYear = todayObj.getFullYear();
+  let calMonth = todayObj.getMonth();
+
+  let selectedProgressExerciseId = state.exercises[0]?.id || '';
+  let progressMetric = 'weight';
+  let progressSearchTerm = '';
+  let historyLimit = HISTORY_PAGE_SIZE;
+
+  let pickerScope = 'group';
+  let activeTechniqueExerciseId = null;
+  let editingSessionCopy = null;
+  let selectedFoodId = null;
+  let mealAutoFoodId = null;
+  let calcGoalType = state.profile.goalType || 'volumen';
+
+  // Onboarding temporal
+  let obStep = 1;
+  let obTemp = {
+    avatarType: state.profile.avatarType,
+    avatarId: state.profile.avatarId,
+    avatarDataUrl: state.profile.avatarDataUrl,
+    goalType: state.profile.goalType || 'volumen',
+    routine: state.settings.activeRoutine || 'ppl'
+  };
+
+  let toastTimeout = null;
+  let pendingConfirmAction = null;
+  let pendingDoubleConfirmAction = null;
+
+  // Cronómetro de descanso
+  const restTimer = {
+    preset: state.settings.restPreset || 90,
+    remaining: state.settings.restPreset || 90,
+    total: state.settings.restPreset || 90,
+    running: false,
+    endAt: null,
+    intervalId: null
+  };
+
+  // Animación global tipo GIF para miniaturas (0.jpg <-> 1.jpg)
+  let thumbPhase = 0;
+  let thumbIntervalId = null;
+
+  // Animación dedicada para el modal Ver técnica
+  const techAnim = {
+    images: null,
+    phase: 0,
+    playing: true,
+    intervalId: null
+  };
+
+  function startGlobalThumbAnimator() {
+    if (thumbIntervalId) return;
+    thumbIntervalId = setInterval(() => {
+      if (activeTab !== 'entrenar') return;
+      thumbPhase = thumbPhase === 0 ? 1 : 0;
+      document.querySelectorAll('.exercise-thumb-img[data-img0][data-img1]').forEach((img) => {
+        if (img.dataset.failed === '1') return;
+        const nextSrc = thumbPhase === 0 ? img.dataset.img0 : img.dataset.img1;
+        if (img.src !== nextSrc) img.src = nextSrc;
+      });
+    }, 1250);
+  }
+
+  function stopTechAnimInterval() {
+    if (techAnim.intervalId) {
+      clearInterval(techAnim.intervalId);
+      techAnim.intervalId = null;
+    }
+  }
+
+  function updateTechAnimFrame() {
+    const img = document.getElementById('tech-anim-img');
+    const pill = document.getElementById('tech-phase-pill');
+    const btn = document.getElementById('btn-tech-play-toggle');
+    if (!techAnim.images) {
+      pill.textContent = 'Vista anatómica';
+      btn.hidden = true;
+      return;
+    }
+    btn.hidden = false;
+    btn.textContent = techAnim.playing ? 'Pausar' : 'Reproducir';
+    pill.textContent = `Posición ${techAnim.phase + 1} / 2`;
+    img.src = techAnim.images[techAnim.phase];
+  }
+
+  function startTechAnim() {
+    stopTechAnimInterval();
+    if (!techAnim.images || !techAnim.playing) return;
+    techAnim.intervalId = setInterval(() => {
+      techAnim.phase = techAnim.phase === 0 ? 1 : 0;
+      updateTechAnimFrame();
+    }, 1100);
+  }
+
+  // -------------------- Toast --------------------
+  const toastEl = document.getElementById('toast');
+
+  function showToast(message, isError = false) {
+    if (!toastEl) return;
+    toastEl.textContent = message;
+    toastEl.classList.toggle('is-error', isError);
+    toastEl.hidden = false;
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => {
+      toastEl.hidden = true;
+    }, 2800);
+  }
+
+  // -------------------- Modales (<dialog>) --------------------
+  function openDialog(id) {
+    const dialog = document.getElementById(id);
+    if (!dialog) return;
+    if (typeof dialog.showModal === 'function') {
+      if (!dialog.open) dialog.showModal();
+    } else {
+      dialog.setAttribute('open', '');
+    }
+  }
+
+  function closeDialog(dialog) {
+    if (!dialog) return;
+    if (dialog.id === 'modal-technique') stopTechAnimInterval();
+    if (typeof dialog.close === 'function') {
+      if (dialog.open) dialog.close();
+    } else {
+      dialog.removeAttribute('open');
+    }
+  }
+
+  function askConfirm(title, message, onConfirm, okLabel = 'Confirmar') {
+    document.getElementById('modal-confirm-title').textContent = title;
+    document.getElementById('modal-confirm-message').textContent = message;
+    document.getElementById('btn-confirm-ok').textContent = okLabel;
+    pendingConfirmAction = onConfirm;
+    openDialog('modal-confirm');
+  }
+
+  function askDoubleConfirm(onConfirmed) {
+    pendingDoubleConfirmAction = onConfirmed;
+    const input = document.getElementById('confirm-type-input');
+    input.value = '';
+    openDialog('modal-confirm-type');
+    setTimeout(() => input.focus(), 60);
+  }
+
+  function setupDialogs() {
+    document.querySelectorAll('dialog.modal').forEach((dialog) => {
+      dialog.addEventListener('click', (e) => {
+        if (e.target === dialog) closeDialog(dialog);
+      });
+      dialog.addEventListener('close', () => {
+        if (dialog.id === 'modal-technique') stopTechAnimInterval();
+      });
+    });
+
+    document.querySelectorAll('[data-close-dialog]').forEach((btn) => {
+      btn.addEventListener('click', () => closeDialog(btn.closest('dialog')));
+    });
+
+    document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+      const action = pendingConfirmAction;
+      pendingConfirmAction = null;
+      closeDialog(document.getElementById('modal-confirm'));
+      if (typeof action === 'function') action();
+    });
+
+    document.getElementById('form-confirm-type').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (document.getElementById('confirm-type-input').value.trim() !== 'BORRAR') {
+        showToast('Escribe exactamente BORRAR para confirmar', true);
+        return;
+      }
+      const action = pendingDoubleConfirmAction;
+      pendingDoubleConfirmAction = null;
+      closeDialog(document.getElementById('modal-confirm-type'));
+      if (typeof action === 'function') action();
+    });
+  }
+
+  // -------------------- Guardas globales de inputs numéricos --------------------
+  function setupNumericGuards() {
+    document.addEventListener('keydown', (e) => {
+      const el = e.target;
+      if (!el || el.tagName !== 'INPUT' || el.type !== 'number') return;
+      const blocked = ['e', 'E', '+', '-'];
+      if (el.hasAttribute('data-int')) blocked.push('.', ',');
+      if (blocked.includes(e.key)) e.preventDefault();
+    });
+
+    document.addEventListener('input', (e) => {
+      const el = e.target;
+      if (!el || el.tagName !== 'INPUT' || el.type !== 'number') return;
+      if (el.validity && el.validity.badInput) {
+        el.value = '';
+        return;
+      }
+      if (el.value !== '') {
+        const n = Number(el.value);
+        if (!Number.isFinite(n) || n < 0) el.value = '';
+      }
+    });
+
+    document.addEventListener('paste', (e) => {
+      const el = e.target;
+      if (!el || el.tagName !== 'INPUT' || el.type !== 'number') return;
+      const text = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+      const cleaned = el.hasAttribute('data-int')
+        ? text.replace(/[^0-9]/g, '')
+        : text.replace(',', '.').replace(/[^0-9.]/g, '');
+      e.preventDefault();
+      el.value = cleaned;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    document.addEventListener('blur', (e) => {
+      const el = e.target;
+      if (!el || el.tagName !== 'INPUT' || el.type !== 'number' || el.value === '') return;
+      const n = Number(el.value);
+      if (Number.isFinite(n) && n >= 0) el.value = String(n);
+    }, true);
+  }
+
+  // -------------------- Tema, avatar, unidades y navegación --------------------
+  function applyTheme(theme) {
+    state.theme = theme === 'light' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', state.theme);
+    const metaTheme = document.getElementById('meta-theme-color');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', state.theme === 'dark' ? '#0C0D0E' : '#F5F6F8');
+    }
+    const optDark = document.getElementById('theme-opt-dark');
+    const optLight = document.getElementById('theme-opt-light');
+    if (optDark && optLight) {
+      optDark.classList.toggle('is-active', state.theme === 'dark');
+      optLight.classList.toggle('is-active', state.theme === 'light');
+    }
+  }
+
+  function renderHeaderAvatar() {
+    const btn = document.getElementById('btn-profile');
+    if (btn) btn.innerHTML = getAvatarMarkup(state.profile);
+  }
+
+  function syncUnitButtonsUI() {
+    const u = unitLabel();
+    document.querySelectorAll('.js-unit-btn').forEach((btn) => {
+      const active = btn.dataset.unit === u;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+    const calcLbl = document.getElementById('calc-weight-label');
+    if (calcLbl) calcLbl.textContent = `Peso (${u})`;
+    const profLbl = document.getElementById('prof-weight-label');
+    if (profLbl) profLbl.textContent = `Peso actual (${u})`;
+    const obLbl = document.getElementById('ob-weight-label');
+    if (obLbl) obLbl.textContent = `Peso (${u})`;
+  }
+
+  function setGlobalUnit(newUnit) {
+    const u = newUnit === 'lb' ? 'lb' : 'kg';
+    if (state.settings.unit === u) return;
+    state.settings.unit = u;
+    saveState();
+    syncUnitButtonsUI();
+    refreshAll();
+    if (document.getElementById('modal-calculator').open) {
+      const wInput = document.getElementById('calc-weight');
+      if (state.profile.weightKg) wInput.value = formatWeight(state.profile.weightKg, false);
+      renderCalculatorResults();
+    }
+    if (document.getElementById('modal-profile').open) {
+      const pw = document.getElementById('prof-weight');
+      if (state.profile.weightKg) pw.value = formatWeight(state.profile.weightKg, false);
+      renderProfileImcBadge();
+    }
+    if (!document.getElementById('onboarding-overlay').hidden) {
+      renderOnboardingImc();
+    }
+    showToast(`Unidad cambiada a ${u}`);
+  }
+
+  function refreshAll() {
+    renderHeaderAvatar();
+    syncUnitButtonsUI();
+    if (activeTab === 'inicio') renderHomeView();
+    if (activeTab === 'entrenar') renderTrainView();
+    if (activeTab === 'progreso') renderProgressView();
+    if (activeTab === 'nutricion') renderNutritionView();
+    if (activeTab === 'calendario') renderCalendarView();
+  }
+
+  function switchTab(tabName) {
+    activeTab = tabName;
+    document.body.dataset.activeTab = tabName;
+    document.querySelectorAll('.nav-item').forEach((btn) => {
+      const isActive = btn.dataset.tab === tabName;
+      btn.classList.toggle('is-active', isActive);
+      btn.setAttribute('aria-selected', String(isActive));
+    });
+    document.querySelectorAll('.tab-view').forEach((section) => {
+      const isActive = section.id === `view-${tabName}`;
+      section.hidden = !isActive;
+      section.classList.toggle('is-active', isActive);
+    });
+    refreshAll();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  // -------------------- Renderizar selector de avatares --------------------
+  function renderAvatarPicker(containerId, selectedType, selectedId, customDataUrl) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    el.innerHTML = AVATAR_PRESETS.map((av) => {
+      const isActive = selectedType !== 'custom' && selectedId === av.id;
+      const inner = av.id === 'logo'
+        ? '<img src="icon.png.jpeg" alt="FITWIN">'
+        : av.svg;
+      return `
+        <button type="button" class="avatar-choice ${isActive ? 'is-active' : ''}" data-avatar-id="${escapeHtml(av.id)}" title="${escapeHtml(av.label)}" aria-label="${escapeHtml(av.label)}">
+          ${inner}
+        </button>
+      `;
+    }).join('');
+    if (selectedType === 'custom' && customDataUrl && containerId === 'profile-avatar-picker') {
+      document.getElementById('profile-avatar-preview').innerHTML = `<img src="${escapeHtml(customDataUrl)}" alt="Foto subida">`;
+    } else if (containerId === 'profile-avatar-picker') {
+      document.getElementById('profile-avatar-preview').innerHTML = getAvatarMarkup({
+        avatarType: selectedType,
+        avatarId: selectedId,
+        avatarDataUrl: customDataUrl
+      });
+    }
+  }
+
+  // ==========================================================
+  // ONBOARDING PASO A PASO (solo primer ingreso)
+  // ==========================================================
+  function showOnboarding() {
+    obStep = 1;
+    obTemp = {
+      avatarType: state.profile.avatarType || 'preset',
+      avatarId: state.profile.avatarId || 'logo',
+      avatarDataUrl: state.profile.avatarDataUrl || '',
+      goalType: state.profile.goalType || 'volumen',
+      routine: state.settings.activeRoutine || 'ppl'
+    };
+
+    document.getElementById('ob-name').value = state.profile.name || '';
+    document.getElementById('ob-age').value = state.profile.age ? String(state.profile.age) : '';
+    document.getElementById('ob-sex').value = state.profile.sex || 'h';
+    document.getElementById('ob-height').value = state.profile.heightCm ? String(state.profile.heightCm) : '';
+    document.getElementById('ob-weight').value = state.profile.weightKg ? formatWeight(state.profile.weightKg, false) : '';
+
+    renderAvatarPicker('ob-avatar-picker', obTemp.avatarType, obTemp.avatarId, obTemp.avatarDataUrl);
+
+    const routineGrid = document.getElementById('ob-routine-grid');
+    routineGrid.innerHTML = Object.values(ROUTINES).map((r) => `
+      <button type="button" class="choice-card ${obTemp.routine === r.id ? 'is-active' : ''}" data-ob-routine="${escapeHtml(r.id)}">
+        <strong>${escapeHtml(r.name)}</strong>
+        <span>${r.sets} series · ${escapeHtml(r.reps)} reps</span>
+      </button>
+    `).join('');
+
+    document.querySelectorAll('[data-ob-goal]').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.obGoal === obTemp.goalType);
+    });
+
+    syncUnitButtonsUI();
+    renderOnboardingImc();
+    updateOnboardingStepUI();
+    document.getElementById('onboarding-overlay').hidden = false;
+  }
+
+  function updateOnboardingStepUI() {
+    document.querySelectorAll('.ob-step').forEach((s) => {
+      s.hidden = Number(s.dataset.obStep) !== obStep;
+    });
+    document.getElementById('ob-progress-bar').style.width = `${obStep * 25}%`;
+    document.getElementById('btn-ob-back').hidden = obStep === 1;
+    document.getElementById('btn-ob-next').textContent = obStep === 4 ? 'Comenzar' : 'Continuar';
+    if (obStep === 4) renderOnboardingSummary();
+  }
+
+  function renderOnboardingImc() {
+    const out = document.getElementById('ob-imc-card');
+    const hCm = parseHeightCm(document.getElementById('ob-height').value);
+    const wKg = fromDisplayWeight(document.getElementById('ob-weight').value);
+    const info = calcImcInfo(wKg, hCm);
+    if (!info) {
+      out.innerHTML = '<p class="muted-text">Ingresa altura y peso para ver tu IMC al instante.</p>';
+      return;
+    }
+    const markerPct = clamp((info.imc / 40) * 100, 3, 97);
+    out.innerHTML = `
+      <div class="card-row-header" style="margin-bottom:2px;">
+        <strong>IMC: ${fmtNum(info.imc, 1)}</strong>
+        <span class="mini-pill" style="color:${info.color}">${escapeHtml(info.cat)}</span>
+      </div>
+      <div class="imc-bar-wrap">
+        <div class="imc-bar">
+          <div class="imc-seg-low"></div>
+          <div class="imc-seg-ok"></div>
+          <div class="imc-seg-over"></div>
+          <div class="imc-seg-obese"></div>
+        </div>
+        <div class="imc-marker" style="left:${markerPct}%"></div>
+      </div>
+      <div class="imc-legend"><span>Bajo</span><span>Normal</span><span>Sobrepeso</span><span>Obesidad</span></div>
+    `;
+  }
+
+  function renderOnboardingSummary() {
+    const hCm = parseHeightCm(document.getElementById('ob-height').value);
+    const wKg = fromDisplayWeight(document.getElementById('ob-weight').value);
+    const age = parseDecimal(document.getElementById('ob-age').value);
+    const sex = document.getElementById('ob-sex').value;
+    const routine = ROUTINES[obTemp.routine] || ROUTINES.ppl;
+    const plan = calcNutritionPlan({
+      weightKg: wKg,
+      heightCm: hCm,
+      age,
+      sex,
+      activity: 'moderado',
+      goalType: obTemp.goalType
+    });
+    const goal = plan ? plan.goal : state.nutritionGoal;
+    const goalNames = {
+      volumen: 'Ganar músculo',
+      definicion: 'Definición',
+      fuerza: 'Ganar fuerza',
+      mantenimiento: 'Mantenimiento'
+    };
+
+    document.getElementById('ob-summary-card').innerHTML = `
+      <div class="profile-avatar-row">
+        <div class="profile-avatar-preview">${getAvatarMarkup(obTemp)}</div>
+        <div>
+          <strong style="font-size:1.1rem;">${escapeHtml(document.getElementById('ob-name').value.trim() || 'Atleta FITWIN')}</strong>
+          <p class="muted-text">${escapeHtml(goalNames[obTemp.goalType] || 'Personalizado')} · ${escapeHtml(routine.name)}</p>
+        </div>
+      </div>
+      <div class="kpi-quad">
+        <div class="pr-box">
+          <span class="pr-box-label">Calorías diarias</span>
+          <strong class="pr-box-value">${goal.kcal} kcal</strong>
+        </div>
+        <div class="pr-box">
+          <span class="pr-box-label">Proteína</span>
+          <strong class="pr-box-value">${goal.protein} g</strong>
+        </div>
+        <div class="pr-box">
+          <span class="pr-box-label">Carbohidratos</span>
+          <strong class="pr-box-value">${goal.carbs} g</strong>
+        </div>
+        <div class="pr-box">
+          <span class="pr-box-label">Grasas</span>
+          <strong class="pr-box-value">${goal.fat} g</strong>
+        </div>
+      </div>
+      <p class="muted-text">Rutina seleccionada: <strong>${escapeHtml(routine.name)}</strong> (${routine.sets} series × ${escapeHtml(routine.reps)} reps · RIR ${escapeHtml(routine.rir)} · descanso ${routine.rest}s).</p>
+    `;
+  }
+
+  function finishOnboarding(skipped = false) {
+    if (!skipped) {
+      const name = document.getElementById('ob-name').value.trim();
+      const age = parseDecimal(document.getElementById('ob-age').value);
+      const sex = document.getElementById('ob-sex').value === 'm' ? 'm' : 'h';
+      const hCm = parseHeightCm(document.getElementById('ob-height').value);
+      const wKg = fromDisplayWeight(document.getElementById('ob-weight').value);
+
+      state.profile = {
+        ...state.profile,
+        name,
+        avatarType: obTemp.avatarType,
+        avatarId: obTemp.avatarId,
+        avatarDataUrl: obTemp.avatarDataUrl,
+        age: Number.isFinite(age) && age > 0 ? Math.round(age) : state.profile.age,
+        sex,
+        heightCm: hCm || state.profile.heightCm,
+        weightKg: wKg || state.profile.weightKg,
+        goalType: obTemp.goalType,
+        onboardingDone: true
+      };
+
+      const routine = ROUTINES[obTemp.routine] || ROUTINES.ppl;
+      state.settings.activeRoutine = routine.id;
+      state.settings.restPreset = routine.rest;
+      restTimer.preset = routine.rest;
+      restTimer.total = routine.rest;
+      restTimer.remaining = routine.rest;
+
+      const plan = calcNutritionPlan({
+        weightKg: state.profile.weightKg,
+        heightCm: state.profile.heightCm,
+        age: state.profile.age,
+        sex: state.profile.sex,
+        activity: state.profile.activity,
+        goalType: state.profile.goalType
+      });
+      if (plan) state.nutritionGoal = { ...plan.goal };
+      showToast('Plan FITWIN guardado');
+    } else {
+      state.profile.onboardingDone = true;
+    }
+
+    saveState();
+    document.getElementById('onboarding-overlay').hidden = true;
+    switchTab('inicio');
+  }
+
+  // ==========================================================
+  // PANEL DE PERFIL Y AJUSTES
+  // ==========================================================
+  function renderProfileImcBadge() {
+    const badge = document.getElementById('prof-imc-badge');
+    const hCm = parseHeightCm(document.getElementById('prof-height').value);
+    const wKg = fromDisplayWeight(document.getElementById('prof-weight').value);
+    const info = calcImcInfo(wKg, hCm);
+    if (!info) {
+      badge.innerHTML = '<span class="muted-text">IMC</span><span class="muted-text">Completa altura y peso</span>';
+      return;
+    }
+    badge.innerHTML = `<span class="muted-text">IMC actual</span><strong style="color:${info.color}">${fmtNum(info.imc, 1)} · ${escapeHtml(info.cat)}</strong>`;
+  }
+
+  function openProfileModal() {
+    renderAvatarPicker('profile-avatar-picker', state.profile.avatarType, state.profile.avatarId, state.profile.avatarDataUrl);
+    document.getElementById('prof-name').value = state.profile.name || '';
+    document.getElementById('prof-age').value = state.profile.age ? String(state.profile.age) : '';
+    document.getElementById('prof-sex').value = state.profile.sex || 'h';
+    document.getElementById('prof-height').value = state.profile.heightCm ? String(state.profile.heightCm) : '';
+    document.getElementById('prof-weight').value = state.profile.weightKg ? formatWeight(state.profile.weightKg, false) : '';
+
+    const prefRoutine = document.getElementById('pref-routine');
+    prefRoutine.innerHTML = Object.values(ROUTINES).map((r) => (
+      `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)}</option>`
+    )).join('');
+    prefRoutine.value = state.settings.activeRoutine || 'ppl';
+
+    document.getElementById('pref-rest').value = String(state.settings.restPreset || 90);
+    document.getElementById('pref-auto-rest').checked = Boolean(state.settings.autoRestTimer);
+
+    const totalMeals = Object.values(state.mealsByDate).reduce((acc, arr) => acc + arr.length, 0);
+    document.getElementById('settings-stats').innerHTML = `
+      <div class="stat-chip"><span>Grupos</span><strong>${state.groups.length}</strong></div>
+      <div class="stat-chip"><span>Ejercicios</span><strong>${state.exercises.length}</strong></div>
+      <div class="stat-chip"><span>Sesiones</span><strong>${state.sessions.length}</strong></div>
+      <div class="stat-chip"><span>Comidas</span><strong>${totalMeals}</strong></div>
+    `;
+
+    syncUnitButtonsUI();
+    applyTheme(state.theme);
+    renderProfileImcBadge();
+    openDialog('modal-profile');
+  }
+
+  // ==========================================================
+  // PESTAÑA 1: INICIO (DASHBOARD DIARIO)
+  // ==========================================================
+  function computeStreakDays() {
+    const activeDates = new Set();
+    for (const s of state.sessions) activeDates.add(s.date);
+    for (const [d, meals] of Object.entries(state.mealsByDate)) {
+      if (Array.isArray(meals) && meals.length > 0) activeDates.add(d);
+    }
+    const today = new Date();
+    let cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    if (!activeDates.has(toLocalISODate(cursor))) {
+      cursor.setDate(cursor.getDate() - 1);
+      if (!activeDates.has(toLocalISODate(cursor))) return 0;
+    }
+    let streak = 0;
+    while (activeDates.has(toLocalISODate(cursor))) {
+      streak += 1;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+    return streak;
+  }
+
+  function renderHomeView() {
+    const now = new Date();
+    const todayISO = toLocalISODate(now);
+    const hr = now.getHours();
+    const greetPrefix = hr < 12 ? 'Buenos días' : (hr < 19 ? 'Buenas tardes' : 'Buenas noches');
+    const name = state.profile.name ? `, ${state.profile.name}` : '';
+    document.getElementById('home-greeting').textContent = `${greetPrefix}${name}`;
+    document.getElementById('home-date-label').textContent = formatDateLong(todayISO);
+
+    const quotes = [
+      'Disciplina diaria, progreso medible.',
+      'Cada serie cuenta hacia tu mejor versión.',
+      'La constancia supera a la perfección.',
+      'Entrena con técnica, descansa con intención.'
+    ];
+    document.getElementById('home-quote').textContent = quotes[now.getDate() % quotes.length];
+
+    // Series de hoy (sesiones guardadas hoy + series completadas en borrador si es hoy)
+    const todaySessions = state.sessions.filter((s) => s.date === todayISO);
+    let setsToday = todaySessions.reduce((acc, s) => acc + s.entries.reduce((ea, e) => ea + e.sets.length, 0), 0);
+    if (state.draft.date === todayISO) {
+      for (const list of Object.values(state.draft.setsByExercise)) {
+        if (Array.isArray(list)) setsToday += list.filter((x) => x.done).length;
+      }
+    }
+
+    const kcalToday = computeDayNutritionTotals(todayISO).kcal;
+    const goalKcal = state.nutritionGoal.kcal || 2400;
+    const weekDates = getMondayWeekDates(todayISO);
+    const weekSet = new Set(weekDates);
+    const workoutsWeek = state.sessions.filter((s) => weekSet.has(s.date)).length;
+    const streak = computeStreakDays();
+
+    document.getElementById('home-kpi-sets').textContent = String(setsToday);
+    document.getElementById('home-kpi-kcal').textContent = fmtNum(kcalToday, 0);
+    document.getElementById('home-kpi-streak').textContent = String(streak);
+    document.getElementById('home-kpi-week').textContent = String(workoutsWeek);
+
+    // Anillo circular de progreso diario (50% entreno + 50% calorías)
+    const trainDone = todaySessions.length > 0 || setsToday >= 3;
+    const trainScore = trainDone ? 50 : clamp((setsToday / 3) * 50, 0, 50);
+    const foodScore = clamp((kcalToday / goalKcal) * 50, 0, 50);
+    const totalPct = Math.round(clamp(trainScore + foodScore, 0, 100));
+
+    const circ = 2 * Math.PI * 50; // 314.16
+    const ring = document.getElementById('home-ring-fill');
+    ring.style.strokeDashoffset = String(circ * (1 - totalPct / 100));
+    document.getElementById('home-ring-pct').textContent = `${totalPct}%`;
+
+    let ringMsg = 'Empieza registrando una serie o tu primera comida del día.';
+    if (totalPct >= 90) ringMsg = 'Día completo. Excelente adherencia a tu plan.';
+    else if (totalPct >= 50) ringMsg = 'Buen avance. Completa lo que falta para cerrar el día.';
+    else if (totalPct > 0) ringMsg = 'Ya estás en marcha. Sigue sumando registros hoy.';
+    document.getElementById('home-ring-msg').textContent = ringMsg;
+
+    document.getElementById('home-pill-train').textContent = trainDone ? 'Entreno completado' : 'Entreno pendiente';
+    document.getElementById('home-pill-food').textContent = `${fmtNum(kcalToday, 0)} / ${goalKcal} kcal`;
+
+    // Actividad de la semana (7 barras Lun–Dom)
+    const scores = weekDates.map((iso) => {
+      const sesSets = state.sessions
+        .filter((s) => s.date === iso)
+        .reduce((a, s) => a + s.entries.reduce((ea, e) => ea + e.sets.length, 0), 0);
+      const mealsCount = getMealsForDate(iso).length;
+      return { iso, total: sesSets + mealsCount * 2, sesSets, mealsCount };
+    });
+    const maxScore = Math.max(4, ...scores.map((x) => x.total));
+    const weekTotalEntries = scores.reduce((a, x) => a + x.sesSets + x.mealsCount, 0);
+    document.getElementById('home-week-total').textContent = `${weekTotalEntries} registros`;
+
+    document.getElementById('home-week-bars').innerHTML = scores.map((s, i) => {
+      const pct = s.total > 0 ? Math.max(14, Math.round((s.total / maxScore) * 100)) : 4;
+      const cls = ['week-bar-col'];
+      if (s.total > 0) cls.push('has-data');
+      if (s.iso === todayISO) cls.push('is-today');
+      return `
+        <div class="${cls.join(' ')}" title="${escapeHtml(formatDateShort(s.iso))}: ${s.sesSets} series, ${s.mealsCount} comidas">
+          <div class="week-bar-track">
+            <div class="week-bar-fill" style="height:${pct}%"></div>
+          </div>
+          <span class="week-bar-label">${WEEKDAYS_MON_SHORT[i]}</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ==========================================================
+  // CRONÓMETRO DE DESCANSO (compacto sticky con -15s / +15s)
+  // ==========================================================
+  function formatMMSS(seconds) {
+    const s = Math.max(0, Math.ceil(seconds));
+    const min = String(Math.floor(s / 60)).padStart(2, '0');
+    const sec = String(s % 60).padStart(2, '0');
+    return `${min}:${sec}`;
+  }
+
+  function playBeep() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      [0, 0.22].forEach((delay, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = i === 0 ? 784 : 988;
+        gain.gain.setValueAtTime(0.001, ctx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + delay + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.18);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + delay);
+        osc.stop(ctx.currentTime + delay + 0.2);
+      });
+    } catch (_err) { /* ignorar */ }
+  }
+
+  function updateTimerUI() {
+    const card = document.getElementById('rest-card');
+    const timeEl = document.getElementById('rest-time');
+    const barEl = document.getElementById('rest-bar');
+    const toggleBtn = document.getElementById('btn-timer-toggle');
+    const autoCheck = document.getElementById('auto-rest');
+
+    if (timeEl) timeEl.textContent = formatMMSS(restTimer.remaining);
+    if (card) card.classList.toggle('is-running', restTimer.running);
+    if (toggleBtn) toggleBtn.textContent = restTimer.running ? 'Pausar' : 'Iniciar';
+    if (autoCheck) autoCheck.checked = Boolean(state.settings.autoRestTimer);
+    if (barEl) {
+      const ratio = restTimer.total > 0 ? clamp(restTimer.remaining / restTimer.total, 0, 1) : 0;
+      barEl.style.width = `${ratio * 100}%`;
+    }
+    document.querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.classList.toggle('is-active', Number(btn.dataset.preset) === restTimer.preset);
+    });
+  }
+
+  function stopTimerInterval() {
+    if (restTimer.intervalId) {
+      clearInterval(restTimer.intervalId);
+      restTimer.intervalId = null;
+    }
+  }
+
+  function pauseRestTimer() {
+    if (restTimer.running && restTimer.endAt) {
+      restTimer.remaining = Math.max(0, (restTimer.endAt - Date.now()) / 1000);
+    }
+    restTimer.running = false;
+    restTimer.endAt = null;
+    stopTimerInterval();
+    updateTimerUI();
+  }
+
+  function startRestTimer(forceSeconds = null) {
+    const card = document.getElementById('rest-card');
+    if (card) card.classList.remove('is-finished');
+
+    if (forceSeconds !== null) {
+      restTimer.preset = forceSeconds;
+      restTimer.total = forceSeconds;
+      restTimer.remaining = forceSeconds;
+    } else if (restTimer.remaining <= 0) {
+      restTimer.remaining = restTimer.preset;
+      restTimer.total = restTimer.preset;
+    }
+
+    restTimer.running = true;
+    restTimer.endAt = Date.now() + restTimer.remaining * 1000;
+    stopTimerInterval();
+
+    restTimer.intervalId = setInterval(() => {
+      const left = (restTimer.endAt - Date.now()) / 1000;
+      if (left <= 0) {
+        restTimer.remaining = 0;
+        restTimer.running = false;
+        restTimer.endAt = null;
+        stopTimerInterval();
+        updateTimerUI();
+        onRestTimerComplete();
+      } else {
+        restTimer.remaining = left;
+        updateTimerUI();
+      }
+    }, 200);
+
+    updateTimerUI();
+  }
+
+  function onRestTimerComplete() {
+    const card = document.getElementById('rest-card');
+    if (card) {
+      card.classList.remove('is-finished');
+      void card.offsetWidth;
+      card.classList.add('is-finished');
+    }
+    if (navigator.vibrate) {
+      try { navigator.vibrate([120, 80, 120]); } catch (_err) { /* ignorar */ }
+    }
+    playBeep();
+    showToast('Descanso terminado');
+  }
+
+  function setTimerPreset(seconds) {
+    pauseRestTimer();
+    document.getElementById('rest-card')?.classList.remove('is-finished');
+    restTimer.preset = seconds;
+    restTimer.total = seconds;
+    restTimer.remaining = seconds;
+    state.settings.restPreset = seconds;
+    saveState();
+    updateTimerUI();
+  }
+
+  function adjustTimerSeconds(delta) {
+    document.getElementById('rest-card')?.classList.remove('is-finished');
+    const next = Math.max(5, restTimer.remaining + delta);
+    restTimer.remaining = next;
+    restTimer.total = Math.max(restTimer.total, next);
+    if (restTimer.running && restTimer.endAt) {
+      restTimer.endAt = Date.now() + next * 1000;
+    }
+    updateTimerUI();
+  }
+
+  // ==========================================================
+  // PESTAÑA 2: ENTRENO
+  // ==========================================================
+  function getGroupById(id) {
+    return state.groups.find((g) => g.id === id) || null;
+  }
+
+  function ensureDraftSets(exercise) {
+    if (!Array.isArray(state.draft.setsByExercise[exercise.id])) {
+      state.draft.setsByExercise[exercise.id] = Array.from({ length: exercise.targetSets }, () => ({
+        weightKg: null,
+        reps: null,
+        rir: null,
+        note: '',
+        done: false
+      }));
+    }
+    return state.draft.setsByExercise[exercise.id];
+  }
+
+  function getLastLoggedSetsForExercise(exerciseId) {
+    const sorted = [...state.sessions].sort((a, b) => {
+      if (a.date !== b.date) return b.date.localeCompare(a.date);
+      return (b.createdAt || 0) - (a.createdAt || 0);
+    });
+    for (const session of sorted) {
+      const entry = session.entries.find((en) => en.exerciseId === exerciseId && en.sets.length > 0);
+      if (entry) return entry.sets;
+    }
+    return null;
+  }
+
+  function computeDraftStats() {
+    let completedSets = 0;
+    let totalVolKg = 0;
+    for (const sets of Object.values(state.draft.setsByExercise)) {
+      if (!Array.isArray(sets)) continue;
+      for (const s of sets) {
+        if (!s.done) continue;
+        completedSets += 1;
+        const w = Number(s.weightKg);
+        const r = Number(s.reps);
+        if (Number.isFinite(w) && Number.isFinite(r) && w > 0 && r > 0) totalVolKg += w * r;
+      }
+    }
+    return { completedSets, totalVolKg };
+  }
+
+  function computeExerciseDraftStats(exerciseId) {
+    const sets = state.draft.setsByExercise[exerciseId] || [];
+    let doneCount = 0;
+    let volKg = 0;
+    for (const s of sets) {
+      if (!s.done) continue;
+      doneCount += 1;
+      const w = Number(s.weightKg);
+      const r = Number(s.reps);
+      if (Number.isFinite(w) && Number.isFinite(r) && w > 0 && r > 0) volKg += w * r;
+    }
+    return { doneCount, volKg };
+  }
+
+  function updateTrainSummaryBars() {
+    const { completedSets, totalVolKg } = computeDraftStats();
+    const dateStr = state.draft.date || toLocalISODate();
+    const tag = dateStr === toLocalISODate() ? 'Hoy' : formatDateShort(dateStr);
+    const word = completedSets === 1 ? 'serie' : 'series';
+    document.getElementById('train-summary-text').textContent = `${tag} · ${completedSets} ${word} completadas · ${formatVolume(totalVolKg)}`;
+    document.getElementById('save-bar-sets').textContent = `${completedSets} ${word}`;
+    document.getElementById('save-bar-vol').textContent = `${formatVolume(totalVolKg)} volumen`;
+  }
+
+  function renderRoutineSelector() {
+    const sel = document.getElementById('routine-select');
+    if (!sel) return;
+    sel.innerHTML = Object.values(ROUTINES).map((r) => (
+      `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)}</option>`
+    )).join('');
+    sel.value = state.settings.activeRoutine || 'ppl';
+  }
+
+  function openRoutineGuideModal() {
+    const r = ROUTINES[state.settings.activeRoutine] || ROUTINES.ppl;
+    document.getElementById('modal-routine-guide-title').textContent = `Guía: ${r.name}`;
+
+    const weekHtml = r.week.map((d) => `
+      <div class="rw-day ${d.isRest ? '' : 'is-work'}">
+        <strong>${escapeHtml(d.day)}</strong>
+        <span>${escapeHtml(d.label)}</span>
+      </div>
+    `).join('');
+
+    const daysHtml = r.days.length
+      ? r.days.map((day) => `
+          <div class="routine-day-block">
+            <h4>${escapeHtml(day.title)}</h4>
+            ${day.items.map((it) => `
+              <div class="routine-day-item">
+                <span>${escapeHtml(it.name)}</span>
+                <strong>${it.sets} × ${escapeHtml(it.reps)}</strong>
+              </div>
+            `).join('')}
+          </div>
+        `).join('')
+      : '<p class="muted-text">En modo personalizado puedes crear tus propios grupos, series y repeticiones objetivo.</p>';
+
+    document.getElementById('routine-guide-body').innerHTML = `
+      <p class="modal-text">${escapeHtml(r.summary)}</p>
+      <div class="routine-meta-grid">
+        <div class="stat-chip"><span>Series objetivo</span><strong>${r.sets}</strong></div>
+        <div class="stat-chip"><span>Repeticiones</span><strong>${escapeHtml(r.reps)}</strong></div>
+        <div class="stat-chip"><span>RIR</span><strong>${escapeHtml(r.rir)}</strong></div>
+        <div class="stat-chip"><span>Descanso</span><strong>${r.rest} s</strong></div>
+      </div>
+      <div>
+        <h3 class="settings-section-title" style="margin-bottom:7px;">Calendario semanal ilustrativo</h3>
+        <div class="routine-week-grid">${weekHtml}</div>
+      </div>
+      <div class="stack-sm">
+        <h3 class="settings-section-title">Ejercicios recomendados</h3>
+        ${daysHtml}
+      </div>
+    `;
+
+    document.getElementById('routine-load-exercises').checked = false;
+    openDialog('modal-routine-guide');
+  }
+
+  function applyActiveRoutineObjectives(addRecommended = false) {
+    const r = ROUTINES[state.settings.activeRoutine] || ROUTINES.ppl;
+    state.settings.restPreset = r.rest;
+    restTimer.preset = r.rest;
+    restTimer.total = r.rest;
+    restTimer.remaining = r.rest;
+
+    // Actualizar objetivos de ejercicios existentes
+    state.exercises.forEach((ex) => {
+      ex.targetSets = r.sets;
+      ex.targetReps = r.reps;
+      ex.targetRir = r.rir;
+    });
+
+    let addedCount = 0;
+    if (addRecommended && r.days.length > 0) {
+      for (const day of r.days) {
+        let targetGroup = state.groups.find((g) => g.muscle === day.groupMuscle)
+          || state.groups.find((g) => getMuscleImage(g.muscle) === getMuscleImage(day.groupMuscle))
+          || state.groups[0];
+        if (!targetGroup) {
+          targetGroup = { id: uid('grp'), name: MUSCLE_LABELS[day.groupMuscle] || 'General', muscle: day.groupMuscle };
+          state.groups.push(targetGroup);
+        }
+        for (const it of day.items) {
+          const exists = state.exercises.some((e) => normalizeText(e.name) === normalizeText(it.name));
+          if (exists) continue;
+          const cat = CATALOG_BY_NAME.get(normalizeText(it.name));
+          state.exercises.push({
+            id: uid('ex'),
+            groupId: targetGroup.id,
+            name: it.name,
+            targetSets: it.sets,
+            targetReps: it.reps,
+            targetRir: r.rir,
+            catalogId: cat ? cat.id : null,
+            technique: null,
+            videoUrl: ''
+          });
+          addedCount += 1;
+        }
+      }
+    }
+
+    saveState();
+    closeDialog(document.getElementById('modal-routine-guide'));
+    refreshAll();
+    const extra = addedCount > 0 ? ` (${addedCount} ejercicios añadidos)` : '';
+    showToast(`Objetivos de ${r.shortName} aplicados${extra}`);
+  }
+
+  function renderTrainView() {
+    renderRoutineSelector();
+    updateTimerUI();
+
+    if (!state.groups.some((g) => g.id === state.draft.activeGroupId)) {
+      state.draft.activeGroupId = state.groups[0]?.id || '';
+    }
+    document.getElementById('train-date').value = state.draft.date || toLocalISODate();
+
+    // Carrusel de grupos musculares con imágenes anatómicas reales
+    const groupsEl = document.getElementById('groups-list');
+    groupsEl.innerHTML = state.groups.map((grp) => {
+      const exs = state.exercises.filter((e) => e.groupId === grp.id);
+      let doneSets = 0;
+      let totalSets = 0;
+      for (const ex of exs) {
+        const draft = state.draft.setsByExercise[ex.id];
+        if (Array.isArray(draft)) {
+          totalSets += draft.length;
+          doneSets += draft.filter((s) => s.done).length;
+        } else {
+          totalSets += ex.targetSets;
+        }
+      }
+      const isActive = grp.id === state.draft.activeGroupId;
+      return `
+        <button
+          type="button"
+          class="group-card ${isActive ? 'is-active' : ''}"
+          role="tab"
+          aria-selected="${isActive}"
+          data-group-id="${escapeHtml(grp.id)}"
+        >
+          <div class="group-card-img-wrap">
+            ${muscleThumbHtml(grp.muscle, 'group-card-img', grp.name)}
+          </div>
+          <span class="group-card-name">${escapeHtml(grp.name)}</span>
+          <span class="group-card-meta">${exs.length} ej · ${doneSets}/${totalSets} s</span>
+        </button>
+      `;
+    }).join('');
+
+    const activeGroup = getGroupById(state.draft.activeGroupId);
+    document.getElementById('active-group-title').textContent = activeGroup
+      ? `Ejercicios · ${activeGroup.name}`
+      : 'Ejercicios';
+
+    const listEl = document.getElementById('exercise-list');
+    if (!activeGroup) {
+      listEl.innerHTML = `
+        <div class="empty-state">
+          <strong>No hay grupos musculares</strong>
+          Pulsa "+ Grupo" para crear tu primer grupo muscular.
+        </div>
+      `;
+      updateTrainSummaryBars();
+      return;
+    }
+
+    const exercises = state.exercises.filter((e) => e.groupId === activeGroup.id);
+    if (exercises.length === 0) {
+      listEl.innerHTML = `
+        <div class="empty-state">
+          <strong>Sin ejercicios en ${escapeHtml(activeGroup.name)}</strong>
+          Pulsa "+ Ejercicio" para elegir de la biblioteca o crear uno propio.
+        </div>
+      `;
+      updateTrainSummaryBars();
+      return;
+    }
+
+    const unitUpper = unitLabel().toUpperCase();
+
+    listEl.innerHTML = exercises.map((ex) => {
+      const sets = ensureDraftSets(ex);
+      const prevSets = getLastLoggedSetsForExercise(ex.id);
+      const { doneCount, volKg } = computeExerciseDraftStats(ex.id);
+      const fallbackImg = getMuscleImage(activeGroup.muscle);
+      const animImgs = getExerciseAnimImages(ex);
+      const thumbHtml = animImgs
+        ? `<img class="exercise-thumb-img" src="${escapeHtml(animImgs[thumbPhase])}" data-img0="${escapeHtml(animImgs[0])}" data-img1="${escapeHtml(animImgs[1])}" alt="${escapeHtml(ex.name)}" loading="lazy" onerror="this.dataset.failed='1';this.src='${fallbackImg}';">`
+        : `<img class="exercise-thumb-img" src="${fallbackImg}" alt="${escapeHtml(ex.name)}" loading="lazy">`;
+
+      const rowsHtml = sets.map((s, idx) => {
+        const prev = prevSets ? (prevSets[idx] || prevSets[prevSets.length - 1]) : null;
+        const hasPrev = Boolean(prev && (prev.weight > 0 || prev.reps > 0));
+        const prevLabel = hasPrev ? `${formatWeight(prev.weight, false)}×${fmtNum(prev.reps, 0)}` : '1ª vez';
+        const displayW = s.weightKg !== null && s.weightKg !== undefined ? formatWeight(s.weightKg, false) : '';
+        const displayR = s.reps !== null && s.reps !== undefined ? String(s.reps) : '';
+        const displayRir = s.rir !== null && s.rir !== undefined ? String(s.rir) : '';
+
+        return `
+          <div class="set-row ${s.done ? 'is-done' : ''}" data-ex-id="${escapeHtml(ex.id)}" data-set-idx="${idx}">
+            <div class="set-row-main">
+              <span class="set-index">${idx + 1}</span>
+              <button
+                type="button"
+                class="prev-btn"
+                data-action="copy-prev"
+                data-prev-weight-kg="${hasPrev ? escapeHtml(String(prev.weight)) : ''}"
+                data-prev-reps="${hasPrev ? escapeHtml(fmtNum(prev.reps, 0)) : ''}"
+                ${hasPrev ? 'title="Toca para copiar el registro previo"' : 'disabled'}
+              >${escapeHtml(prevLabel)}</button>
+              <input type="number" inputmode="decimal" step="0.5" min="0" class="set-input" data-field="weight" value="${escapeHtml(displayW)}" placeholder="0" aria-label="Peso en ${unitLabel()}, serie ${idx + 1}">
+              <input type="number" inputmode="numeric" step="1" min="0" data-int class="set-input" data-field="reps" value="${escapeHtml(displayR)}" placeholder="0" aria-label="Repeticiones, serie ${idx + 1}">
+              <input type="number" inputmode="numeric" step="1" min="0" data-int class="set-input" data-field="rir" value="${escapeHtml(displayRir)}" placeholder="0" aria-label="RIR, serie ${idx + 1}">
+              <label class="set-check-label" aria-label="Completar serie ${idx + 1}">
+                <input type="checkbox" class="set-check-input" data-field="done" ${s.done ? 'checked' : ''}>
+                <span class="set-check-box" aria-hidden="true">${icon('check', 16)}</span>
+              </label>
+            </div>
+            <div class="set-note-row">
+              <input type="text" class="set-note-input" data-field="note" value="${escapeHtml(s.note)}" placeholder="Nota opcional..." maxlength="120" aria-label="Nota serie ${idx + 1}">
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const rirText = ex.targetRir ? ` · RIR ${escapeHtml(ex.targetRir)}` : '';
+
+      return `
+        <article class="exercise-card" data-exercise-card="${escapeHtml(ex.id)}">
+          <div class="exercise-card-header">
+            <button type="button" class="exercise-thumb-btn" data-action="view-technique" data-ex-id="${escapeHtml(ex.id)}" aria-label="Ver técnica de ${escapeHtml(ex.name)}">
+              ${thumbHtml}
+            </button>
+            <div class="exercise-head-main">
+              <div class="exercise-title-row">
+                <h4 class="exercise-title">${escapeHtml(ex.name)}</h4>
+                <div class="exercise-edit-btns">
+                  <button type="button" class="icon-btn-tiny" data-action="edit-exercise" data-ex-id="${escapeHtml(ex.id)}" aria-label="Editar ${escapeHtml(ex.name)}">${icon('edit', 16)}</button>
+                  <button type="button" class="icon-btn-tiny danger" data-action="delete-exercise" data-ex-id="${escapeHtml(ex.id)}" aria-label="Eliminar ${escapeHtml(ex.name)}">${icon('trash', 16)}</button>
+                </div>
+              </div>
+              <div class="exercise-meta-row">
+                <button type="button" class="target-badge-btn" data-action="edit-exercise" data-ex-id="${escapeHtml(ex.id)}" title="Toca para editar objetivo">${ex.targetSets} × ${escapeHtml(ex.targetReps)}${rirText}</button>
+                <button type="button" class="tech-link-btn" data-action="view-technique" data-ex-id="${escapeHtml(ex.id)}">${icon('play', 12)}<span>Ver técnica</span></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="sets-head" aria-hidden="true">
+            <span>SER</span>
+            <span>PREVIA</span>
+            <span>${unitUpper}</span>
+            <span>REPS</span>
+            <span>RIR</span>
+            <span>OK</span>
+          </div>
+
+          <div class="sets-container">${rowsHtml}</div>
+
+          <div class="exercise-footer">
+            <div class="set-mgmt-btns">
+              <button type="button" class="text-action-btn" data-action="add-set" data-ex-id="${escapeHtml(ex.id)}">+ Añadir serie</button>
+              <button type="button" class="text-action-btn" style="color:var(--text-muted);" data-action="remove-set" data-ex-id="${escapeHtml(ex.id)}" ${sets.length <= 1 ? 'disabled' : ''}>Quitar</button>
+            </div>
+            <span class="exercise-vol-text" data-vol-label="${escapeHtml(ex.id)}">${doneCount}/${sets.length} · ${formatVolume(volKg)}</span>
+          </div>
+        </article>
+      `;
+    }).join('');
+
+    updateTrainSummaryBars();
+  }
+
+  function saveCurrentSession() {
+    const entries = [];
+    const savedExIds = [];
+
+    for (const [exerciseId, sets] of Object.entries(state.draft.setsByExercise)) {
+      if (!Array.isArray(sets)) continue;
+      const doneSets = sets.filter((s) => s.done);
+      if (!doneSets.length) continue;
+
+      const ex = state.exercises.find((e) => e.id === exerciseId);
+      const grp = ex ? getGroupById(ex.groupId) : null;
+
+      entries.push({
+        exerciseId,
+        exerciseName: ex ? ex.name : 'Ejercicio',
+        groupId: ex ? ex.groupId : '',
+        groupName: grp ? grp.name : 'General',
+        sets: doneSets.map((s) => ({
+          weight: s.weightKg !== null && Number.isFinite(Number(s.weightKg)) ? Number(s.weightKg) : 0,
+          reps: s.reps !== null && Number.isFinite(Number(s.reps)) ? Math.round(Number(s.reps)) : 0,
+          rir: s.rir !== null && Number.isFinite(Number(s.rir)) ? Math.round(Number(s.rir)) : '',
+          note: String(s.note || '').trim(),
+          done: true
+        }))
+      });
+      savedExIds.push(exerciseId);
+    }
+
+    if (!entries.length) {
+      showToast('Marca al menos una serie completada para guardar', true);
+      return;
+    }
+
+    const sessionDate = state.draft.date || toLocalISODate();
+    state.sessions.push({ id: uid('ses'), date: sessionDate, createdAt: Date.now(), entries });
+    savedExIds.forEach((id) => delete state.draft.setsByExercise[id]);
+    saveState();
+    selectedCalendarDate = sessionDate;
+    const totalSets = entries.reduce((acc, en) => acc + en.sets.length, 0);
+    refreshAll();
+    showToast(`Registro guardado · ${totalSets} series`);
+  }
+
+  // -------------------- Pickers y modales de grupos / ejercicios --------------------
+  function renderGroupPickerList(query = '') {
+    const q = normalizeText(query);
+    const listEl = document.getElementById('group-picker-list');
+    const existing = new Set(state.groups.map((g) => normalizeText(g.name)));
+
+    const filtered = GROUP_PRESETS.filter((p) => (
+      !q || normalizeText(p.name).includes(q) || normalizeText(MUSCLE_LABELS[p.muscle]).includes(q)
+    ));
+
+    if (!filtered.length) {
+      listEl.innerHTML = '<div class="empty-state"><strong>Sin coincidencias</strong>Usa "Crear grupo personalizado".</div>';
+      return;
+    }
+
+    listEl.innerHTML = filtered.map((p) => {
+      const added = existing.has(normalizeText(p.name));
+      return `
+        <button type="button" class="picker-item" data-preset-group="${escapeHtml(p.name)}" ${added ? 'disabled' : ''}>
+          ${muscleThumbHtml(p.muscle, 'picker-item-img', p.name)}
+          <span class="picker-item-text">
+            <span class="picker-item-title">${escapeHtml(p.name)}</span>
+            <span class="picker-item-sub">${added ? 'Ya añadido' : escapeHtml(MUSCLE_LABELS[p.muscle] || p.name)}</span>
+          </span>
+          <span>${added ? icon('check', 16) : icon('plus', 16)}</span>
+        </button>
+      `;
+    }).join('');
+  }
+
+  function openGroupPicker() {
+    const search = document.getElementById('group-picker-search');
+    search.value = '';
+    renderGroupPickerList('');
+    openDialog('modal-group-picker');
+    setTimeout(() => search.focus(), 60);
+  }
+
+  function openGroupEditModal(groupToEdit = null, prefillName = '') {
+    const title = document.getElementById('modal-group-title');
+    const idInput = document.getElementById('group-id');
+    const nameInput = document.getElementById('group-name');
+    const muscleSelect = document.getElementById('group-muscle');
+    const delBtn = document.getElementById('btn-delete-group');
+
+    muscleSelect.innerHTML = Object.entries(MUSCLE_LABELS).map(([k, lbl]) => (
+      `<option value="${escapeHtml(k)}">${escapeHtml(lbl)}</option>`
+    )).join('');
+
+    if (groupToEdit) {
+      title.textContent = 'Editar grupo muscular';
+      idInput.value = groupToEdit.id;
+      nameInput.value = groupToEdit.name;
+      muscleSelect.value = groupToEdit.muscle || 'fullbody';
+      delBtn.hidden = false;
+    } else {
+      title.textContent = 'Grupo personalizado';
+      idInput.value = '';
+      nameInput.value = prefillName;
+      muscleSelect.value = 'fullbody';
+      delBtn.hidden = true;
+    }
+
+    document.getElementById('group-svg-preview').innerHTML = muscleThumbHtml(muscleSelect.value, '', 'Vista previa');
+    openDialog('modal-group');
+    setTimeout(() => nameInput.focus(), 60);
+  }
+
+  function getCatalogKeysForGroupMuscle(muscle) {
+    if (muscle === 'fullbody') return Object.keys(EXERCISE_CATALOG);
+    if (MUSCLE_COMPOSITE[muscle]) return [...MUSCLE_COMPOSITE[muscle]];
+    if (EXERCISE_CATALOG[muscle]) return [muscle];
+    return Object.keys(EXERCISE_CATALOG);
+  }
+
+  function renderExercisePickerList(query = '') {
+    const q = normalizeText(query);
+    const listEl = document.getElementById('exercise-picker-list');
+    const activeGroup = getGroupById(state.draft.activeGroupId);
+    const allowed = (pickerScope === 'group' && activeGroup)
+      ? new Set(getCatalogKeysForGroupMuscle(activeGroup.muscle))
+      : null;
+
+    const existing = new Set(
+      state.exercises
+        .filter((e) => e.groupId === state.draft.activeGroupId)
+        .map((e) => normalizeText(e.name))
+    );
+
+    const filtered = CATALOG_LIST.filter((item) => {
+      if (allowed && !allowed.has(item.muscleKey)) return false;
+      if (!q) return true;
+      return normalizeText(item.name).includes(q) || normalizeText(MUSCLE_LABELS[item.muscleKey]).includes(q);
+    });
+
+    if (!filtered.length) {
+      listEl.innerHTML = '<div class="empty-state"><strong>Sin resultados</strong>Cambia a "Todos los grupos" o crea uno personalizado.</div>';
+      return;
+    }
+
+    listEl.innerHTML = filtered.map((item) => {
+      const added = existing.has(normalizeText(item.name));
+      return `
+        <button type="button" class="picker-item" data-catalog-id="${escapeHtml(item.id)}" ${added ? 'disabled' : ''}>
+          ${muscleThumbHtml(item.muscleKey, 'picker-item-img', item.name)}
+          <span class="picker-item-text">
+            <span class="picker-item-title">${escapeHtml(item.name)}</span>
+            <span class="picker-item-sub">${added ? 'Ya añadido en este grupo' : escapeHtml(MUSCLE_LABELS[item.muscleKey] || '')}</span>
+          </span>
+          <span>${added ? icon('check', 16) : icon('plus', 16)}</span>
+        </button>
+      `;
+    }).join('');
+  }
+
+  function openExercisePicker() {
+    if (!state.groups.length) {
+      showToast('Crea primero un grupo muscular', true);
+      return;
+    }
+    pickerScope = 'group';
+    document.getElementById('picker-scope-group').classList.add('is-active');
+    document.getElementById('picker-scope-all').classList.remove('is-active');
+    const search = document.getElementById('exercise-picker-search');
+    search.value = '';
+    renderExercisePickerList('');
+    openDialog('modal-exercise-picker');
+    setTimeout(() => search.focus(), 60);
+  }
+
+  function openExerciseEditModal(exToEdit = null, prefillName = '') {
+    const title = document.getElementById('modal-exercise-title');
+    const idInput = document.getElementById('exercise-id');
+    const nameInput = document.getElementById('exercise-name');
+    const groupSelect = document.getElementById('exercise-group');
+    const setsInput = document.getElementById('exercise-sets');
+    const repsInput = document.getElementById('exercise-reps');
+    const rirInput = document.getElementById('exercise-rir');
+
+    groupSelect.innerHTML = state.groups.map((g) => (
+      `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`
+    )).join('');
+
+    const activeRoutine = ROUTINES[state.settings.activeRoutine] || ROUTINES.ppl;
+
+    if (exToEdit) {
+      title.textContent = 'Editar ejercicio';
+      idInput.value = exToEdit.id;
+      nameInput.value = exToEdit.name;
+      groupSelect.value = exToEdit.groupId;
+      setsInput.value = String(exToEdit.targetSets);
+      repsInput.value = exToEdit.targetReps;
+      rirInput.value = exToEdit.targetRir || '';
+    } else {
+      title.textContent = 'Ejercicio personalizado';
+      idInput.value = '';
+      nameInput.value = prefillName;
+      groupSelect.value = state.draft.activeGroupId || (state.groups[0]?.id || '');
+      setsInput.value = '';
+      repsInput.value = activeRoutine.reps;
+      rirInput.value = activeRoutine.rir;
+    }
+
+    openDialog('modal-exercise');
+    setTimeout(() => nameInput.focus(), 60);
+  }
+
+  // -------------------- Modal Ver técnica (GIF animado + enlaces) --------------------
+  function renderSavedVideoCard(videoUrl) {
+    const card = document.getElementById('saved-video-card');
+    const info = detectVideoPlatform(videoUrl);
+    if (!info) {
+      card.hidden = true;
+      return;
+    }
+    card.hidden = false;
+    document.getElementById('saved-video-platform').textContent = info.platform;
+    document.getElementById('saved-video-host').textContent = info.host;
+    document.getElementById('link-tech-custom').href = info.url;
+  }
+
+  function openTechniqueModal(exerciseId) {
+    const ex = state.exercises.find((e) => e.id === exerciseId);
+    if (!ex) return;
+    activeTechniqueExerciseId = exerciseId;
+    const grp = getGroupById(ex.groupId);
+    const tech = getEffectiveTechnique(ex);
+    const cat = getExerciseCatalogEntry(ex);
+    const muscleKey = cat ? cat.muscleKey : (grp ? grp.muscle : 'fullbody');
+    const fallbackImg = getMuscleImage(muscleKey);
+
+    document.getElementById('modal-technique-title').textContent = ex.name;
+
+    // Configurar animación 0.jpg <-> 1.jpg
+    stopTechAnimInterval();
+    const animImgEl = document.getElementById('tech-anim-img');
+    techAnim.images = cat && cat.images ? cat.images : null;
+    techAnim.phase = 0;
+    techAnim.playing = true;
+    animImgEl.onerror = () => {
+      stopTechAnimInterval();
+      techAnim.images = null;
+      animImgEl.src = fallbackImg;
+      updateTechAnimFrame();
+    };
+    if (techAnim.images) {
+      updateTechAnimFrame();
+      startTechAnim();
+    } else {
+      animImgEl.src = fallbackImg;
+      updateTechAnimFrame();
+    }
+
+    document.getElementById('tech-badge').innerHTML = `
+      ${muscleThumbHtml(muscleKey, '', muscleKey)}
+      <div>
+        <strong>${grp ? escapeHtml(grp.name) : 'Ejercicio'}</strong>
+        <p class="muted-text">${escapeHtml(MUSCLE_LABELS[muscleKey] || '')}</p>
+      </div>
+    `;
+
+    document.getElementById('tech-points').innerHTML = `
+      <div class="tech-point"><div class="tech-point-head">${icon('target', 15)}<span>Posición inicial</span></div>${escapeHtml(tech.setup)}</div>
+      <div class="tech-point"><div class="tech-point-head">${icon('activity', 15)}<span>Ejecución</span></div>${escapeHtml(tech.execution)}</div>
+      <div class="tech-point"><div class="tech-point-head">${icon('shield', 15)}<span>Error común / tip de seguridad</span></div>${escapeHtml(tech.tip)}</div>
+    `;
+
+    document.getElementById('tech-setup').value = tech.setup;
+    document.getElementById('tech-execution').value = tech.execution;
+    document.getElementById('tech-tip').value = tech.tip;
+    document.getElementById('form-tech-edit').hidden = true;
+    document.getElementById('tech-points').hidden = false;
+
+    const ytQuery = encodeURIComponent(`como hacer ${ex.name} tecnica short`).replace(/%20/g, '+');
+    const ttQuery = encodeURIComponent(`como hacer ${ex.name} tecnica gym`);
+    document.getElementById('link-tech-youtube').href = `https://www.youtube.com/results?search_query=${ytQuery}`;
+    document.getElementById('link-tech-tiktok').href = `https://www.tiktok.com/search?q=${ttQuery}`;
+
+    document.getElementById('tech-video-url').value = ex.videoUrl || '';
+    renderSavedVideoCard(ex.videoUrl || '');
+
+    openDialog('modal-technique');
+  }
+
+  // ==========================================================
+  // PESTAÑA 3: PROGRESO
+  // ==========================================================
+  function getExerciseSelectOptions(filterText = '') {
+    const select = document.getElementById('progress-exercise-select');
+    const q = normalizeText(filterText);
+    const seenIds = new Set();
+    let html = '';
+
+    for (const group of state.groups) {
+      const exs = state.exercises.filter((e) => {
+        if (e.groupId !== group.id) return false;
+        if (!q) return true;
+        return normalizeText(e.name).includes(q) || normalizeText(group.name).includes(q);
+      });
+      if (!exs.length) continue;
+      html += `<optgroup label="${escapeHtml(group.name)}">`;
+      for (const ex of exs) {
+        seenIds.add(ex.id);
+        const count = state.sessions.filter((s) => s.entries.some((en) => en.exerciseId === ex.id)).length;
+        html += `<option value="${escapeHtml(ex.id)}">${escapeHtml(ex.name)}${count ? ` (${count})` : ''}</option>`;
+      }
+      html += '</optgroup>';
+    }
+
+    const orphans = new Map();
+    for (const ses of state.sessions) {
+      for (const en of ses.entries) {
+        if (seenIds.has(en.exerciseId) || orphans.has(en.exerciseId)) continue;
+        if (q && !normalizeText(en.exerciseName).includes(q)) continue;
+        orphans.set(en.exerciseId, en.exerciseName);
+      }
+    }
+
+    if (orphans.size > 0) {
+      html += '<optgroup label="Historial">';
+      for (const [id, name] of orphans.entries()) {
+        html += `<option value="${escapeHtml(id)}">${escapeHtml(name)}</option>`;
+      }
+      html += '</optgroup>';
+    }
+
+    select.innerHTML = html || '<option value="">Sin coincidencias</option>';
+    const options = Array.from(select.options).map((o) => o.value).filter(Boolean);
+
+    if (options.includes(selectedProgressExerciseId)) {
+      select.value = selectedProgressExerciseId;
+    } else if (options.length > 0) {
+      const withData = options.find((id) => state.sessions.some((s) => s.entries.some((en) => en.exerciseId === id)));
+      selectedProgressExerciseId = withData || options[0];
+      select.value = selectedProgressExerciseId;
+    } else {
+      selectedProgressExerciseId = '';
+    }
+  }
+
+  function getExerciseHistoryData(exerciseId) {
+    if (!exerciseId) return { points: [], prs: null };
+    const sorted = [...state.sessions].sort((a, b) => {
+      if (a.date !== b.date) return a.date.localeCompare(b.date);
+      return (a.createdAt || 0) - (b.createdAt || 0);
+    });
+
+    const points = [];
+    let prMaxWeightKg = 0;
+    let prMaxWeightDate = '';
+    let prBestSetScore = -1;
+    let prBestSet = null;
+    let prBestVolKg = 0;
+    let prBestVolDate = '';
+    let prBest1RMKg = 0;
+
+    for (const ses of sorted) {
+      const matches = ses.entries.filter((en) => en.exerciseId === exerciseId);
+      if (!matches.length) continue;
+
+      let maxWeightKg = 0;
+      let totalVolKg = 0;
+      let bestSetText = '';
+
+      for (const en of matches) {
+        for (const st of en.sets) {
+          const w = Number(st.weight) || 0;
+          const r = Number(st.reps) || 0;
+          const score = w * r;
+          totalVolKg += score;
+
+          if (w > maxWeightKg || (w === maxWeightKg && !bestSetText)) {
+            maxWeightKg = w;
+            bestSetText = `${formatWeight(w)} × ${fmtNum(r, 0)}`;
+          }
+          if (w > prMaxWeightKg || (w === prMaxWeightKg && !prMaxWeightDate)) {
+            prMaxWeightKg = w;
+            prMaxWeightDate = ses.date;
+          }
+          if (score > prBestSetScore) {
+            prBestSetScore = score;
+            prBestSet = { weight: w, reps: r, date: ses.date };
+          }
+          if (r > 0 && w > 0) {
+            const epley = w * (1 + r / 30);
+            if (epley > prBest1RMKg) prBest1RMKg = epley;
+          }
+        }
+      }
+
+      if (totalVolKg > prBestVolKg || (totalVolKg === prBestVolKg && !prBestVolDate)) {
+        prBestVolKg = totalVolKg;
+        prBestVolDate = ses.date;
+      }
+
+      points.push({
+        date: ses.date,
+        label: formatDateShort(ses.date),
+        maxWeightKg,
+        volumeKg: totalVolKg,
+        bestSetText
+      });
+    }
+
+    const prs = points.length
+      ? { prMaxWeightKg, prMaxWeightDate, prBestSet, prBestVolKg, prBestVolDate, prBest1RMKg }
+      : null;
+
+    return { points, prs };
+  }
+
+  function renderProgressChart(points) {
+    const chartEl = document.getElementById('chart');
+    const kpiEl = document.getElementById('chart-kpi');
+    const kpiLabel = document.getElementById('chart-kpi-label');
+    const badgeEl = document.getElementById('chart-badge');
+    const rangeEl = document.getElementById('chart-range');
+    const tooltipEl = document.getElementById('chart-tooltip');
+
+    const isVol = progressMetric === 'volume';
+    const unit = unitLabel();
+    const factor = unit === 'lb' ? LB_PER_KG : 1;
+    const dec = isVol ? (unit === 'lb' ? 0 : 1) : (unit === 'lb' ? 1 : 2);
+
+    kpiLabel.textContent = isVol ? `Volumen total último (${unit})` : `Peso máximo actual (${unit})`;
+
+    if (!points.length) {
+      kpiEl.textContent = '—';
+      badgeEl.hidden = true;
+      rangeEl.textContent = 'Sin sesiones registradas';
+      tooltipEl.hidden = true;
+      chartEl.innerHTML = `
+        <div class="empty-state">
+          <strong>Aún sin registros</strong>
+          Guarda sesiones con este ejercicio en Entreno para ver tu gráfica.
+        </div>
+      `;
+      return;
+    }
+
+    const vals = points.map((p) => Number(((isVol ? p.volumeKg : p.maxWeightKg) * factor).toFixed(dec)));
+    const firstVal = vals[0];
+    const lastVal = vals[vals.length - 1];
+    kpiEl.textContent = `${fmtNum(lastVal, dec)} ${unit}`;
+
+    if (points.length === 1) {
+      badgeEl.hidden = false;
+      badgeEl.className = 'trend-badge is-flat';
+      badgeEl.textContent = 'Primera sesión';
+      rangeEl.textContent = formatDateMedium(points[0].date);
+    } else {
+      badgeEl.hidden = false;
+      const pct = firstVal > 0 ? Math.round(((lastVal - firstVal) / firstVal) * 100) : 0;
+      if (pct > 0) {
+        badgeEl.className = 'trend-badge is-up';
+        badgeEl.textContent = `+${pct}%`;
+      } else if (pct < 0) {
+        badgeEl.className = 'trend-badge is-down';
+        badgeEl.textContent = `${pct}%`;
+      } else {
+        badgeEl.className = 'trend-badge is-flat';
+        badgeEl.textContent = '0%';
+      }
+      rangeEl.textContent = `${formatDateShort(points[0].date)} – ${formatDateShort(points[points.length - 1].date)}`;
+    }
+
+    const W = 340;
+    const H = 196;
+    const padL = 52; // Amplio margen izquierdo para evitar solapes con eje Y
+    const padR = 20;
+    const padT = 28; // Amplio margen superior para etiquetas de puntos
+    const padB = 30;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    let minVal = Math.min(...vals);
+    let maxVal = Math.max(...vals);
+    if (minVal === maxVal) {
+      const spread = Math.max(2, maxVal * 0.16);
+      minVal = Math.max(0, minVal - spread);
+      maxVal += spread;
+    } else {
+      const pad = (maxVal - minVal) * 0.18;
+      minVal = Math.max(0, minVal - pad);
+      maxVal += pad;
+    }
+
+    const range = maxVal - minVal || 1;
+    const xAt = (i) => (points.length === 1 ? padL + plotW / 2 : padL + (i / (points.length - 1)) * plotW);
+    const yAt = (v) => padT + plotH - ((v - minVal) / range) * plotH;
+
+    let gridSvg = '';
+    for (let i = 0; i <= 3; i++) {
+      const t = i / 3;
+      const v = minVal + t * range;
+      const y = padT + plotH - t * plotH;
+      gridSvg += `
+        <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="var(--border)" stroke-dasharray="${i === 0 ? '' : '3 3'}" stroke-width="1"></line>
+        <text x="${padL - 9}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="9.5" fill="var(--text-muted)">${fmtNum(v, v >= 100 ? 0 : 1)}</text>
+      `;
+    }
+
+    const coords = points.map((p, i) => ({ x: xAt(i), y: yAt(vals[i]), v: vals[i], p }));
+    const linePath = coords.map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(' ');
+    const areaPath = coords.length > 1
+      ? `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${coords[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
+      : '';
+
+    const labelStep = Math.max(1, Math.ceil(points.length / 4));
+    let xLabelsSvg = '';
+    coords.forEach((c, i) => {
+      if (i % labelStep === 0 || i === coords.length - 1) {
+        const anchor = i === 0 && coords.length > 1 ? 'start' : (i === coords.length - 1 && coords.length > 1 ? 'end' : 'middle');
+        xLabelsSvg += `<text x="${c.x.toFixed(1)}" y="${H - 8}" text-anchor="${anchor}" font-size="9.5" fill="var(--text-muted)">${escapeHtml(c.p.label)}</text>`;
+      }
+    });
+
+    let maxIdx = 0;
+    vals.forEach((v, i) => { if (v > vals[maxIdx]) maxIdx = i; });
+    const keyIndices = [...new Set([0, maxIdx, points.length - 1])];
+    const valueLabelsSvg = keyIndices.map((idx) => {
+      const c = coords[idx];
+      const anchor = idx === 0 && coords.length > 1 ? 'start' : (idx === coords.length - 1 && coords.length > 1 ? 'end' : 'middle');
+      const dx = idx === 0 && coords.length > 1 ? 6 : (idx === coords.length - 1 && coords.length > 1 ? -4 : 0);
+      const ly = c.y < padT + 14 ? c.y + 18 : c.y - 11;
+      return `<text x="${(c.x + dx).toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" font-size="9.5" font-weight="700" fill="var(--text)">${fmtNum(c.v, dec)}</text>`;
+    }).join('');
+
+    const dotsSvg = coords.map((c, i) => `
+      <circle
+        class="chart-point"
+        cx="${c.x.toFixed(1)}"
+        cy="${c.y.toFixed(1)}"
+        r="${i === coords.length - 1 ? 5.5 : 4}"
+        fill="${i === coords.length - 1 ? '#C8F53B' : 'var(--text-secondary)'}"
+        stroke="var(--card)"
+        stroke-width="2"
+        data-idx="${i}"
+      ></circle>
+    `).join('');
+
+    chartEl.innerHTML = `
+      <svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfica histórica de progreso">
+        <defs>
+          <linearGradient id="fw-area-grad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#C8F53B" stop-opacity="0.28"></stop>
+            <stop offset="100%" stop-color="#C8F53B" stop-opacity="0.01"></stop>
+          </linearGradient>
+        </defs>
+        ${gridSvg}
+        ${areaPath ? `<path d="${areaPath}" fill="url(#fw-area-grad)"></path>` : ''}
+        ${coords.length > 1 ? `<path d="${linePath}" fill="none" stroke="#C8F53B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path>` : ''}
+        ${xLabelsSvg}
+        ${valueLabelsSvg}
+        ${dotsSvg}
+      </svg>
+    `;
+
+    const showTip = (idx) => {
+      const c = coords[idx];
+      if (!c) return;
+      tooltipEl.hidden = false;
+      tooltipEl.innerHTML = `
+        <span>${escapeHtml(formatDateMedium(c.p.date))} · ${escapeHtml(c.p.bestSetText)}</span>
+        <strong>${fmtNum(c.v, dec)} ${unit}</strong>
+      `;
+    };
+    showTip(coords.length - 1);
+
+    chartEl.querySelectorAll('.chart-point').forEach((circle) => {
+      circle.addEventListener('click', () => showTip(Number(circle.dataset.idx)));
+    });
+  }
+
+  function renderPrCard(prs) {
+    const prEl = document.getElementById('pr-card');
+    if (!prs) {
+      prEl.innerHTML = `
+        <h3 class="card-title">Récords personales (PR)</h3>
+        <p class="muted-text" style="margin-top:6px;">Registra al menos una sesión con este ejercicio para calcular tus récords y 1RM estimado.</p>
+      `;
+      return;
+    }
+
+    const bestSetStr = prs.prBestSet
+      ? `${formatWeight(prs.prBestSet.weight)} × ${fmtNum(prs.prBestSet.reps, 0)}`
+      : '—';
+
+    prEl.innerHTML = `
+      <h3 class="card-title">Récords personales (PR)</h3>
+      <div class="pr-grid">
+        <div class="pr-box">
+          <span class="pr-box-label">Peso máximo</span>
+          <strong class="pr-box-value">${formatWeight(prs.prMaxWeightKg)}</strong>
+          <span class="pr-box-sub">${escapeHtml(formatDateShort(prs.prMaxWeightDate))}</span>
+        </div>
+        <div class="pr-box">
+          <span class="pr-box-label">Mejor serie</span>
+          <strong class="pr-box-value">${escapeHtml(bestSetStr)}</strong>
+          <span class="pr-box-sub">${prs.prBestSet ? escapeHtml(formatDateShort(prs.prBestSet.date)) : ''}</span>
+        </div>
+        <div class="pr-box">
+          <span class="pr-box-label">Mejor volumen</span>
+          <strong class="pr-box-value">${formatVolume(prs.prBestVolKg)}</strong>
+          <span class="pr-box-sub">${escapeHtml(formatDateShort(prs.prBestVolDate))}</span>
+        </div>
+        <div class="pr-box">
+          <span class="pr-box-label">
+            1RM estimado
+            <button type="button" class="help-dot" id="btn-1rm-help" aria-label="Explicación de 1RM">?</button>
+          </span>
+          <strong class="pr-box-value">${prs.prBest1RMKg > 0 ? formatWeight(prs.prBest1RMKg) : '—'}</strong>
+          <span class="pr-box-sub">Máximo estimado a 1 rep.</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderProgressView() {
+    document.getElementById('metric-weight').classList.toggle('is-active', progressMetric === 'weight');
+    document.getElementById('metric-weight').setAttribute('aria-pressed', String(progressMetric === 'weight'));
+    document.getElementById('metric-volume').classList.toggle('is-active', progressMetric === 'volume');
+    document.getElementById('metric-volume').setAttribute('aria-pressed', String(progressMetric === 'volume'));
+    document.getElementById('volume-note').hidden = progressMetric !== 'volume';
+
+    getExerciseSelectOptions(progressSearchTerm);
+    const { points, prs } = getExerciseHistoryData(selectedProgressExerciseId);
+    renderProgressChart(points);
+    renderPrCard(prs);
+    renderHistoryList();
+  }
+
+  function renderHistoryList() {
+    const listEl = document.getElementById('history-list');
+    const countEl = document.getElementById('history-count');
+    const moreBtn = document.getElementById('btn-history-more');
+
+    const sorted = [...state.sessions].sort((a, b) => {
+      if (a.date !== b.date) return b.date.localeCompare(a.date);
+      return (b.createdAt || 0) - (a.createdAt || 0);
+    });
+
+    countEl.textContent = String(sorted.length);
+    if (!sorted.length) {
+      moreBtn.hidden = true;
+      listEl.innerHTML = '<div class="empty-state"><strong>Sin sesiones guardadas</strong>Cuando guardes un entrenamiento aparecerá aquí.</div>';
+      return;
+    }
+
+    const slice = sorted.slice(0, historyLimit);
+    moreBtn.hidden = sorted.length <= historyLimit;
+
+    let lastMonth = '';
+    let html = '';
+
+    for (const ses of slice) {
+      const mKey = ses.date.slice(0, 7);
+      if (mKey !== lastMonth) {
+        lastMonth = mKey;
+        html += `<h4 class="history-month-title">${escapeHtml(formatMonthYear(ses.date))}</h4>`;
+      }
+
+      const d = parseISODate(ses.date);
+      const groupNames = [...new Set(ses.entries.map((en) => en.groupName || 'General'))];
+      const totalSets = ses.entries.reduce((acc, en) => acc + en.sets.length, 0);
+      const totalVolKg = ses.entries.reduce((acc, en) => acc + en.sets.reduce((sA, st) => sA + ((st.weight || 0) * (st.reps || 0)), 0), 0);
+
+      const entriesHtml = ses.entries.map((en) => {
+        const summary = en.sets.map((st) => `${formatWeight(st.weight)}×${fmtNum(st.reps, 0)}`).join(', ');
+        return `<li><strong>${escapeHtml(en.exerciseName)}</strong><span>${escapeHtml(summary)}</span></li>`;
+      }).join('');
+
+      html += `
+        <article class="history-card">
+          <div class="history-head">
+            <div class="history-date-badge">
+              <span class="history-date-day">${d.getDate()}</span>
+              <span class="history-date-wd">${WEEKDAYS_SHORT_ES[d.getDay()]}</span>
+            </div>
+            <div class="history-info">
+              <div class="history-tags">${groupNames.map((g) => `<span class="tag">${escapeHtml(g)}</span>`).join('')}</div>
+              <p class="history-summary-line">${ses.entries.length} ejer · ${totalSets} series · ${formatVolume(totalVolKg)}</p>
+            </div>
+            <div class="card-corner-actions">
+              <button type="button" class="icon-btn-tiny" data-action="edit-session" data-ses-id="${escapeHtml(ses.id)}" aria-label="Editar sesión" title="Editar">${icon('edit', 16)}</button>
+              <button type="button" class="icon-btn-tiny danger" data-action="delete-session" data-ses-id="${escapeHtml(ses.id)}" aria-label="Borrar sesión" title="Borrar">${icon('trash', 16)}</button>
+            </div>
+          </div>
+          <details class="history-details">
+            <summary>Ver detalle</summary>
+            <ul class="history-entries">${entriesHtml}</ul>
+          </details>
+        </article>
+      `;
+    }
+
+    listEl.innerHTML = html;
+  }
+
+  function openEditSessionModal(sessionId) {
+    const ses = state.sessions.find((s) => s.id === sessionId);
+    if (!ses) return;
+    editingSessionCopy = {
+      id: ses.id,
+      date: ses.date,
+      createdAt: ses.createdAt,
+      entries: ses.entries.map((en) => ({
+        ...en,
+        sets: en.sets.map((st) => ({
+          weightDisplay: formatWeight(st.weight, false),
+          reps: st.reps !== '' && st.reps !== null && st.reps !== undefined ? String(st.reps) : '',
+          rir: st.rir !== '' && st.rir !== null && st.rir !== undefined ? String(st.rir) : '',
+          note: String(st.note || ''),
+          done: true
+        }))
+      }))
+    };
+    document.getElementById('edit-session-id').value = ses.id;
+    document.getElementById('edit-session-date').value = ses.date;
+    renderEditSessionEntries();
+    openDialog('modal-session');
+  }
+
+  function renderEditSessionEntries() {
+    const container = document.getElementById('edit-session-entries');
+    if (!editingSessionCopy || !editingSessionCopy.entries.length) {
+      container.innerHTML = '<div class="empty-state">Sin ejercicios restantes en esta sesión.</div>';
+      return;
+    }
+    const u = unitLabel().toUpperCase();
+    container.innerHTML = editingSessionCopy.entries.map((en, eIdx) => `
+      <div class="edit-entry-box">
+        <div class="edit-entry-head">
+          <strong>${escapeHtml(en.exerciseName)}</strong>
+          <button type="button" class="text-action-btn" style="color:var(--danger);" data-action="edit-remove-entry" data-eidx="${eIdx}">Quitar</button>
+        </div>
+        <div class="edit-set-grid" style="font-size:0.66rem;color:var(--text-muted);text-align:center;">
+          <span>#</span><span>${u}</span><span>REPS</span><span>RIR</span><span></span>
+        </div>
+        ${en.sets.map((st, sIdx) => `
+          <div class="edit-set-grid">
+            <span class="set-index">${sIdx + 1}</span>
+            <input type="number" inputmode="decimal" step="0.5" min="0" class="input input-num" data-edit-field="weightDisplay" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.weightDisplay)}" placeholder="0">
+            <input type="number" inputmode="numeric" step="1" min="0" data-int class="input input-num" data-edit-field="reps" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.reps)}" placeholder="0">
+            <input type="number" inputmode="numeric" step="1" min="0" data-int class="input input-num" data-edit-field="rir" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.rir)}" placeholder="0">
+            <button type="button" class="icon-btn-tiny danger" data-action="edit-remove-set" data-eidx="${eIdx}" data-sidx="${sIdx}" aria-label="Quitar serie">${icon('close', 15)}</button>
+          </div>
+        `).join('')}
+      </div>
+    `).join('');
+  }
+
+  // ==========================================================
+  // PESTAÑA 4: NUTRICIÓN (sin kg | lb en la vista)
+  // ==========================================================
+  function getMealsForDate(dateStr) {
+    return Array.isArray(state.mealsByDate[dateStr]) ? state.mealsByDate[dateStr] : [];
+  }
+
+  function computeDayNutritionTotals(dateStr) {
+    return getMealsForDate(dateStr).reduce(
+      (acc, m) => ({
+        kcal: acc.kcal + (Number(m.kcal) || 0),
+        protein: acc.protein + (Number(m.protein) || 0),
+        carbs: acc.carbs + (Number(m.carbs) || 0),
+        fat: acc.fat + (Number(m.fat) || 0)
+      }),
+      { kcal: 0, protein: 0, carbs: 0, fat: 0 }
+    );
+  }
+
+  function isKcalGoalMet(dateStr) {
+    if (!getMealsForDate(dateStr).length) return false;
+    const goal = state.nutritionGoal.kcal;
+    if (goal <= 0) return false;
+    const ratio = computeDayNutritionTotals(dateStr).kcal / goal;
+    return ratio >= 0.85 && ratio <= 1.15;
+  }
+
+  function getAllFoods() {
+    return [
+      ...state.customFoods.map((f) => ({ ...f, isCustom: true })),
+      ...FOOD_DB.map((f) => ({ ...f, isCustom: false }))
+    ];
+  }
+
+  function findFoodById(id) {
+    return getAllFoods().find((f) => f.id === id) || null;
+  }
+
+  function renderNutritionWeekStrip() {
+    const strip = document.getElementById('nutrition-week-strip');
+    const week = getMondayWeekDates(nutritionDate);
+    strip.innerHTML = week.map((iso, i) => {
+      const d = parseISODate(iso);
+      const isActive = iso === nutritionDate;
+      const hasFood = getMealsForDate(iso).length > 0;
+      return `
+        <button type="button" class="week-day-pill ${isActive ? 'is-active' : ''} ${hasFood ? 'has-food' : ''}" data-nutr-day="${iso}">
+          <span class="wd-name">${WEEKDAYS_MON_SHORT[i]}</span>
+          <span class="wd-num">${d.getDate()}</span>
+          <span class="week-day-dot" aria-hidden="true"></span>
+        </button>
+      `;
+    }).join('');
+  }
+
+  function renderFoodResults(query = '') {
+    const q = normalizeText(query);
+    const listEl = document.getElementById('food-results');
+    const filtered = getAllFoods()
+      .filter((f) => !q || normalizeText(f.name).includes(q))
+      .slice(0, 8);
+
+    if (!filtered.length) {
+      listEl.innerHTML = '<p class="muted-text" style="padding:6px 2px;">Sin resultados. Usa "+ Alimento propio".</p>';
+      return;
+    }
+
+    listEl.innerHTML = filtered.map((f) => {
+      const baseText = f.base === '100g' ? `100 ${f.unitLabel}` : `1 ${f.unitLabel}`;
+      return `
+        <div class="food-item-row">
+          <button type="button" class="food-item-btn" data-select-food="${escapeHtml(f.id)}">
+            <span class="food-item-name">
+              ${escapeHtml(f.name)}
+              ${f.isCustom ? '<span class="food-custom-badge">Propio</span>' : ''}
+            </span>
+            <span class="food-item-meta">${fmtNum(f.kcal, 0)} kcal · P ${fmtNum(f.p, 1)} · C ${fmtNum(f.c, 1)} · G ${fmtNum(f.f, 1)} / ${escapeHtml(baseText)}</span>
+          </button>
+          ${f.isCustom ? `<button type="button" class="icon-btn-tiny danger" data-delete-custom-food="${escapeHtml(f.id)}" aria-label="Eliminar ${escapeHtml(f.name)}">${icon('trash', 15)}</button>` : ''}
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderSelectedFoodPanel() {
+    const panel = document.getElementById('food-selected');
+    const food = selectedFoodId ? findFoodById(selectedFoodId) : null;
+    if (!food) {
+      panel.hidden = true;
+      panel.innerHTML = '';
+      return;
+    }
+    const is100 = food.base === '100g';
+    const chips = is100 ? [50, 100, 150, 200] : [1, 2, 3];
+    const defaultQty = is100 ? 100 : 1;
+
+    panel.hidden = false;
+    panel.innerHTML = `
+      <div class="food-selected-head">
+        <strong>${escapeHtml(food.name)}</strong>
+        <button type="button" class="icon-btn-tiny" id="btn-food-clear" aria-label="Cerrar">${icon('close', 16)}</button>
+      </div>
+      <div class="qty-row">
+        <label class="field-label" for="food-qty-input">Cantidad (${escapeHtml(food.unitLabel)})</label>
+        <input type="number" inputmode="decimal" step="any" min="0" id="food-qty-input" class="input input-num" placeholder="0" value="${defaultQty}">
+      </div>
+      <div class="qty-chips">
+        ${chips.map((c) => `<button type="button" class="qty-chip" data-qty-chip="${c}">${c}${escapeHtml(food.unitLabel === 'g' ? 'g' : ` ${food.unitLabel}`)}</button>`).join('')}
+      </div>
+      <div class="food-preview-pills" id="food-preview-pills"></div>
+      <div class="quick-meal-actions">
+        <label class="check-inline" for="food-save-fav">
+          <input type="checkbox" id="food-save-fav">
+          <span>Guardar en favoritos</span>
+        </label>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-food-add-day">Añadir al día</button>
+      </div>
+    `;
+    updateSelectedFoodPreview();
+  }
+
+  function computeSelectedFoodMacros() {
+    const food = selectedFoodId ? findFoodById(selectedFoodId) : null;
+    const qtyEl = document.getElementById('food-qty-input');
+    if (!food || !qtyEl) return null;
+    const qty = parseDecimal(qtyEl.value);
+    if (!Number.isFinite(qty) || qty <= 0) return null;
+    const factor = food.base === '100g' ? qty / 100 : qty;
+    return { food, qty, kcal: food.kcal * factor, protein: food.p * factor, carbs: food.c * factor, fat: food.f * factor };
+  }
+
+  function updateSelectedFoodPreview() {
+    const el = document.getElementById('food-preview-pills');
+    if (!el) return;
+    const calc = computeSelectedFoodMacros();
+    if (!calc) {
+      el.innerHTML = '<span class="muted-text">Ingresa una cantidad mayor a 0.</span>';
+      return;
+    }
+    el.innerHTML = `
+      <span class="macro-pill" style="color:var(--accent-fg)">${fmtNum(calc.kcal, 0)} kcal</span>
+      <span class="macro-pill">P ${fmtNum(calc.protein, 1)} g</span>
+      <span class="macro-pill">C ${fmtNum(calc.carbs, 1)} g</span>
+      <span class="macro-pill">G ${fmtNum(calc.fat, 1)} g</span>
+    `;
+  }
+
+  function renderNutritionView() {
+    document.getElementById('nutrition-date').value = nutritionDate;
+    document.getElementById('nutrition-date-label').textContent = nutritionDate === toLocalISODate()
+      ? `Hoy · ${formatDateShort(nutritionDate)}`
+      : formatDateMedium(nutritionDate);
+
+    renderNutritionWeekStrip();
+
+    const goal = state.nutritionGoal;
+    const totals = computeDayNutritionTotals(nutritionDate);
+    const kcalPct = goal.kcal > 0 ? Math.round((totals.kcal / goal.kcal) * 100) : 0;
+    const diff = goal.kcal - totals.kcal;
+    let statusText = `Faltan ${fmtNum(Math.max(0, diff), 0)} kcal`;
+    if (totals.kcal > 0 && kcalPct >= 90 && kcalPct <= 110) statusText = 'Meta calórica cumplida';
+    else if (kcalPct > 110) statusText = `Excedente de ${fmtNum(Math.abs(diff), 0)} kcal`;
+
+    document.getElementById('kcal-consumed').textContent = fmtNum(totals.kcal, 0);
+    document.getElementById('kcal-target').textContent = `/ ${fmtNum(goal.kcal, 0)} kcal`;
+    document.getElementById('kcal-percent').textContent = `${kcalPct}% de la meta`;
+    document.getElementById('kcal-status-text').textContent = statusText;
+
+    const circ = 2 * Math.PI * 58; // 364.42
+    const ring = document.getElementById('kcal-ring-fill');
+    ring.style.strokeDashoffset = String(circ * (1 - clamp(kcalPct, 0, 100) / 100));
+    ring.classList.toggle('is-warn', kcalPct > 110 && kcalPct <= 120);
+    ring.classList.toggle('is-over', kcalPct > 120);
+
+    document.getElementById('macro-protein-val').textContent = `${fmtNum(totals.protein, 0)} / ${goal.protein} g`;
+    document.getElementById('macro-carbs-val').textContent = `${fmtNum(totals.carbs, 0)} / ${goal.carbs} g`;
+    document.getElementById('macro-fat-val').textContent = `${fmtNum(totals.fat, 0)} / ${goal.fat} g`;
+
+    document.getElementById('bar-protein').style.width = `${goal.protein > 0 ? clamp((totals.protein / goal.protein) * 100, 0, 100) : 0}%`;
+    document.getElementById('bar-carbs').style.width = `${goal.carbs > 0 ? clamp((totals.carbs / goal.carbs) * 100, 0, 100) : 0}%`;
+    document.getElementById('bar-fat').style.width = `${goal.fat > 0 ? clamp((totals.fat / goal.fat) * 100, 0, 100) : 0}%`;
+
+    renderFoodResults(document.getElementById('food-search').value);
+    if (!selectedFoodId || !findFoodById(selectedFoodId)) {
+      selectedFoodId = null;
+      renderSelectedFoodPanel();
+    }
+
+    const meals = getMealsForDate(nutritionDate);
+    document.getElementById('meals-count').textContent = String(meals.length);
+    const mealsEl = document.getElementById('meals-list');
+    if (!meals.length) {
+      mealsEl.innerHTML = '<div class="empty-state"><strong>Sin comidas registradas</strong>Busca un alimento arriba o usa un favorito.</div>';
+    } else {
+      mealsEl.innerHTML = meals.map((m) => `
+        <article class="meal-card">
+          <div class="meal-info">
+            <h4 class="meal-name">${escapeHtml(m.name)}</h4>
+            <p class="meal-macros">
+              <span class="kcal-pill">${fmtNum(m.kcal, 0)} kcal</span> · P ${fmtNum(m.protein, 0)} · C ${fmtNum(m.carbs, 0)} · G ${fmtNum(m.fat, 0)}
+              ${m.time ? ` · ${escapeHtml(m.time)}` : ''}
+            </p>
+          </div>
+          <div class="meal-actions">
+            <button type="button" class="icon-btn-tiny" data-action="save-meal-fav" data-meal-id="${escapeHtml(m.id)}" title="Guardar en favoritos" aria-label="Guardar en favoritos">${icon('star', 16)}</button>
+            <button type="button" class="icon-btn-tiny" data-action="edit-meal" data-meal-id="${escapeHtml(m.id)}" title="Editar" aria-label="Editar ${escapeHtml(m.name)}">${icon('edit', 15)}</button>
+            <button type="button" class="icon-btn-tiny danger" data-action="delete-meal" data-meal-id="${escapeHtml(m.id)}" title="Borrar" aria-label="Borrar ${escapeHtml(m.name)}">${icon('trash', 15)}</button>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    const favEl = document.getElementById('favorites-list');
+    if (!state.favoriteMeals.length) {
+      favEl.innerHTML = '<div class="empty-state"><strong>Sin comidas favoritas</strong>Guarda tus comidas frecuentes para sumarlas con un toque.</div>';
+    } else {
+      favEl.innerHTML = state.favoriteMeals.map((f) => `
+        <article class="fav-card">
+          <div class="meal-info">
+            <h4 class="meal-name">${escapeHtml(f.name)}</h4>
+            <p class="meal-macros"><span class="kcal-pill">${fmtNum(f.kcal, 0)} kcal</span> · P ${fmtNum(f.protein, 0)} · C ${fmtNum(f.carbs, 0)} · G ${fmtNum(f.fat, 0)}</p>
+          </div>
+          <div class="meal-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-action="add-fav-to-day" data-fav-id="${escapeHtml(f.id)}">Añadir</button>
+            <button type="button" class="icon-btn-tiny" data-action="edit-fav" data-fav-id="${escapeHtml(f.id)}" aria-label="Editar ${escapeHtml(f.name)}">${icon('edit', 15)}</button>
+            <button type="button" class="icon-btn-tiny danger" data-action="delete-fav" data-fav-id="${escapeHtml(f.id)}" aria-label="Borrar ${escapeHtml(f.name)}">${icon('trash', 15)}</button>
+          </div>
+        </article>
+      `).join('');
+    }
+  }
+
+  function addMealToDate(dateStr, meal) {
+    if (!state.mealsByDate[dateStr]) state.mealsByDate[dateStr] = [];
+    const entry = {
+      id: uid('meal'),
+      name: meal.name.trim().slice(0, 60),
+      kcal: Math.max(0, Number(meal.kcal) || 0),
+      protein: Math.max(0, Number(meal.protein) || 0),
+      carbs: Math.max(0, Number(meal.carbs) || 0),
+      fat: Math.max(0, Number(meal.fat) || 0),
+      time: getCurrentTimeHHMM()
+    };
+    if (meal.foodId) entry.foodId = meal.foodId;
+    if (Number.isFinite(meal.qty)) entry.qty = meal.qty;
+    if (meal.qtyUnit) entry.qtyUnit = meal.qtyUnit;
+    state.mealsByDate[dateStr].push(entry);
+    saveState();
+  }
+
+  function addFavoriteIfUnique(meal) {
+    const exists = state.favoriteMeals.some((f) => normalizeText(f.name) === normalizeText(meal.name));
+    if (exists) return false;
+    state.favoriteMeals.push({
+      id: uid('fav'),
+      name: meal.name.trim().slice(0, 60),
+      kcal: Math.max(0, Number(meal.kcal) || 0),
+      protein: Math.max(0, Number(meal.protein) || 0),
+      carbs: Math.max(0, Number(meal.carbs) || 0),
+      fat: Math.max(0, Number(meal.fat) || 0)
+    });
+    saveState();
+    return true;
+  }
+
+  // Modal Comida / Nueva Favorita con autocompletador de alimentos
+  function openMealModal(mode, item = null, dateStr = nutritionDate) {
+    const title = document.getElementById('modal-meal-title');
+    document.getElementById('meal-mode').value = mode;
+    document.getElementById('meal-id').value = item ? item.id : '';
+    document.getElementById('meal-date').value = dateStr;
+    document.getElementById('meal-name').value = item ? item.name : '';
+    document.getElementById('meal-kcal').value = item ? fmtNum(item.kcal, 0) : '';
+    document.getElementById('meal-protein').value = item ? fmtNum(item.protein, 1) : '';
+    document.getElementById('meal-carbs').value = item ? fmtNum(item.carbs, 1) : '';
+    document.getElementById('meal-fat').value = item ? fmtNum(item.fat, 1) : '';
+
+    mealAutoFoodId = null;
+    document.getElementById('meal-food-search').value = '';
+    document.getElementById('meal-food-suggestions').hidden = true;
+    document.getElementById('meal-food-qty-row').hidden = true;
+    document.getElementById('meal-autocomplete-wrap').hidden = mode !== 'new-fav';
+
+    if (mode === 'edit-meal') title.textContent = 'Editar comida';
+    if (mode === 'edit-fav') title.textContent = 'Editar favorita';
+    if (mode === 'new-fav') title.textContent = 'Nueva favorita';
+
+    openDialog('modal-meal');
+    setTimeout(() => document.getElementById(mode === 'new-fav' ? 'meal-food-search' : 'meal-name').focus(), 60);
+  }
+
+  function applyMealAutoFoodMacros() {
+    const food = mealAutoFoodId ? findFoodById(mealAutoFoodId) : null;
+    if (!food) return;
+    const qty = parseDecimal(document.getElementById('meal-food-qty').value);
+    if (!Number.isFinite(qty) || qty <= 0) return;
+    const factor = food.base === '100g' ? qty / 100 : qty;
+    document.getElementById('meal-name').value = `${food.name} (${fmtNum(qty, 1)} ${food.unitLabel})`;
+    document.getElementById('meal-kcal').value = fmtNum(food.kcal * factor, 0);
+    document.getElementById('meal-protein').value = fmtNum(food.p * factor, 1);
+    document.getElementById('meal-carbs').value = fmtNum(food.c * factor, 1);
+    document.getElementById('meal-fat').value = fmtNum(food.f * factor, 1);
+  }
+
+  // Calculadora IMC y Metas
+  function openCalculatorModal() {
+    syncUnitButtonsUI();
+    document.getElementById('calc-weight').value = state.profile.weightKg ? formatWeight(state.profile.weightKg, false) : '';
+    document.getElementById('calc-height').value = state.profile.heightCm ? String(state.profile.heightCm) : '';
+    document.getElementById('calc-age').value = state.profile.age ? String(state.profile.age) : '';
+    document.getElementById('calc-sex').value = state.profile.sex || 'h';
+    document.getElementById('calc-activity').value = state.profile.activity || 'moderado';
+    calcGoalType = state.profile.goalType || 'mantenimiento';
+
+    document.querySelectorAll('[data-goal-type]').forEach((b) => {
+      const active = b.dataset.goalType === calcGoalType;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-pressed', String(active));
+    });
+
+    renderCalculatorResults();
+    openDialog('modal-calculator');
+  }
+
+  function computeCalculatorData() {
+    const wKg = fromDisplayWeight(document.getElementById('calc-weight').value);
+    const heightCm = parseHeightCm(document.getElementById('calc-height').value);
+    const age = parseDecimal(document.getElementById('calc-age').value);
+    const sex = document.getElementById('calc-sex').value === 'm' ? 'm' : 'h';
+    const activity = document.getElementById('calc-activity').value;
+    const plan = calcNutritionPlan({ weightKg: wKg, heightCm, age, sex, activity, goalType: calcGoalType });
+    if (!plan) return null;
+    return { weightKg: wKg, heightCm, age: Math.round(age), sex, activity, ...plan };
+  }
+
+  function renderCalculatorResults() {
+    const out = document.getElementById('calc-results');
+    const data = computeCalculatorData();
+    if (!data) {
+      out.innerHTML = '<p class="muted-text">Ingresa peso, altura y edad para calcular tu IMC y meta sugerida.</p>';
+      return;
+    }
+    const markerPct = clamp((data.imc / 40) * 100, 3, 97);
+    out.innerHTML = `
+      <div class="card-row-header" style="margin-bottom:2px;">
+        <strong>IMC: ${fmtNum(data.imc, 1)}</strong>
+        <span class="mini-pill" style="color:${data.color}">${escapeHtml(data.cat)}</span>
+      </div>
+      <div class="imc-bar-wrap">
+        <div class="imc-bar">
+          <div class="imc-seg-low"></div>
+          <div class="imc-seg-ok"></div>
+          <div class="imc-seg-over"></div>
+          <div class="imc-seg-obese"></div>
+        </div>
+        <div class="imc-marker" style="left:${markerPct}%"></div>
+      </div>
+      <div class="imc-legend"><span>Bajo</span><span>Normal</span><span>Sobrepeso</span><span>Obesidad</span></div>
+      <p class="muted-text" style="margin-top:4px;">Mantenimiento: <strong>${data.maintenance} kcal/día</strong></p>
+      <div class="food-preview-pills">
+        <span class="macro-pill" style="color:var(--accent-fg)">Meta: ${data.goal.kcal} kcal</span>
+        <span class="macro-pill">${data.goal.protein}g P</span>
+        <span class="macro-pill">${data.goal.carbs}g C</span>
+        <span class="macro-pill">${data.goal.fat}g G</span>
+      </div>
+    `;
+  }
+
+  // ==========================================================
+  // PESTAÑA 5: CALENDARIO MINIMALISTA
+  // ==========================================================
+  function renderCalendarView() {
+    document.getElementById('cal-month-title').textContent = `${MONTHS_ES[calMonth]} ${calYear}`;
+
+    const firstDay = new Date(calYear, calMonth, 1);
+    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+    const offset = (firstDay.getDay() + 6) % 7;
+    const todayISO = toLocalISODate();
+
+    const gridEl = document.getElementById('cal-grid');
+    let html = '';
+    for (let i = 0; i < offset; i++) {
+      html += '<div class="cal-cell is-empty" aria-hidden="true"></div>';
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const iso = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const hasTraining = state.sessions.some((s) => s.date === iso);
+      const hasFood = getMealsForDate(iso).length > 0;
+      const goalMet = isKcalGoalMet(iso);
+
+      const classes = ['cal-cell'];
+      if (iso === todayISO) classes.push('is-today');
+      if (iso === selectedCalendarDate) classes.push('is-selected');
+
+      html += `
+        <button type="button" class="${classes.join(' ')}" data-cal-date="${iso}" aria-label="${escapeHtml(formatDateLong(iso))}">
+          <span class="cal-num">${day}</span>
+          <span class="cal-dots" aria-hidden="true">
+            ${hasTraining ? '<i class="cal-dot dot-train"></i>' : ''}
+            ${hasFood ? '<i class="cal-dot dot-food"></i>' : ''}
+            ${goalMet ? '<i class="cal-dot dot-goal"></i>' : ''}
+          </span>
+        </button>
+      `;
+    }
+
+    gridEl.innerHTML = html;
+    renderCalendarDayDetail(selectedCalendarDate);
+  }
+
+  function renderCalendarDayDetail(iso) {
+    const detailEl = document.getElementById('cal-day-detail');
+    const daySessions = state.sessions.filter((s) => s.date === iso);
+    const dayMeals = getMealsForDate(iso);
+    const totals = computeDayNutritionTotals(iso);
+    const goalMet = isKcalGoalMet(iso);
+    const u = unitLabel();
+
+    let trainingHtml = '';
+    if (!daySessions.length) {
+      trainingHtml = '<p class="muted-text">No hubo entrenamiento guardado en esta fecha.</p>';
+    } else {
+      trainingHtml = daySessions.map((ses) => {
+        const groups = [...new Set(ses.entries.map((e) => e.groupName || 'General'))];
+        const volKg = ses.entries.reduce((acc, en) => acc + en.sets.reduce((sA, st) => sA + ((st.weight || 0) * (st.reps || 0)), 0), 0);
+        return `
+          <div class="day-session-card">
+            <div class="day-session-top">
+              <div class="history-tags">
+                ${groups.map((g) => `<span class="tag">${escapeHtml(g)}</span>`).join('')}
+                <span class="mini-pill">${formatVolume(volKg)}</span>
+              </div>
+              <div class="card-corner-actions">
+                <button type="button" class="icon-btn-tiny" data-cal-edit-ses="${escapeHtml(ses.id)}" aria-label="Editar sesión" title="Editar">${icon('edit', 15)}</button>
+                <button type="button" class="icon-btn-tiny danger" data-cal-del-ses="${escapeHtml(ses.id)}" aria-label="Borrar sesión" title="Borrar">${icon('trash', 15)}</button>
+              </div>
+            </div>
+            ${ses.entries.map((en) => {
+              const setsText = en.sets.map((st) => `${formatWeight(st.weight)}×${fmtNum(st.reps, 0)}`).join(', ');
+              return `<div class="day-entry-line"><strong>${escapeHtml(en.exerciseName)}</strong>${escapeHtml(setsText)}</div>`;
+            }).join('')}
+          </div>
+        `;
+      }).join('');
+    }
+
+    let foodHtml = '';
+    if (!dayMeals.length) {
+      foodHtml = '<p class="muted-text">Sin comidas registradas en esta fecha.</p>';
+    } else {
+      const pct = state.nutritionGoal.kcal > 0 ? clamp((totals.kcal / state.nutritionGoal.kcal) * 100, 0, 100) : 0;
+      foodHtml = `
+        <div class="food-preview-pills" style="margin-bottom:8px;">
+          <span class="macro-pill" style="color:var(--accent-fg)">${fmtNum(totals.kcal, 0)} / ${state.nutritionGoal.kcal} kcal${goalMet ? ' · Meta' : ''}</span>
+          <span class="macro-pill">P ${fmtNum(totals.protein, 0)} g</span>
+          <span class="macro-pill">C ${fmtNum(totals.carbs, 0)} g</span>
+          <span class="macro-pill">G ${fmtNum(totals.fat, 0)} g</span>
+        </div>
+        <div class="progress-track" style="margin-bottom:9px;">
+          <div class="progress-fill fill-kcal" style="width:${pct}%"></div>
+        </div>
+        ${dayMeals.map((m) => `
+          <div class="day-meal-row">
+            <div class="meal-info">
+              <strong style="font-size:0.84rem;display:block;">${escapeHtml(m.name)}</strong>
+              <span class="muted-text" style="font-size:0.74rem;font-variant-numeric:tabular-nums;">${fmtNum(m.kcal, 0)} kcal · P ${fmtNum(m.protein, 0)} · C ${fmtNum(m.carbs, 0)} · G ${fmtNum(m.fat, 0)}</span>
+            </div>
+            <div class="card-corner-actions">
+              <button type="button" class="icon-btn-tiny" data-cal-edit-meal="${escapeHtml(m.id)}" data-cal-meal-date="${iso}" aria-label="Editar ${escapeHtml(m.name)}">${icon('edit', 15)}</button>
+              <button type="button" class="icon-btn-tiny danger" data-cal-del-meal="${escapeHtml(m.id)}" data-cal-meal-date="${iso}" aria-label="Borrar ${escapeHtml(m.name)}">${icon('trash', 15)}</button>
+            </div>
+          </div>
+        `).join('')}
+      `;
+    }
+
+    detailEl.innerHTML = `
+      <div class="day-detail-header">
+        <div>
+          <h3 class="day-detail-title">${escapeHtml(formatDateLong(iso))}</h3>
+          <p class="muted-text">${daySessions.length} sesiones · ${dayMeals.length} comidas</p>
+        </div>
+        <div class="inline-actions">
+          <button type="button" class="btn btn-secondary btn-sm" data-jump="entrenar" data-date="${iso}">+ Entreno</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-jump="nutricion" data-date="${iso}">+ Comida</button>
+        </div>
+      </div>
+
+      <div class="day-detail-block">
+        <div class="day-section-head">
+          <h4>Entrenamiento</h4>
+          <div class="unit-switch" role="group" aria-label="Unidad en calendario">
+            <button type="button" class="unit-btn js-unit-btn ${u === 'kg' ? 'is-active' : ''}" data-unit="kg" aria-pressed="${u === 'kg'}">kg</button>
+            <button type="button" class="unit-btn js-unit-btn ${u === 'lb' ? 'is-active' : ''}" data-unit="lb" aria-pressed="${u === 'lb'}">lb</button>
+          </div>
+        </div>
+        ${trainingHtml}
+      </div>
+
+      <div class="day-detail-block">
+        <div class="day-section-head">
+          <h4>Nutrición</h4>
+        </div>
+        ${foodHtml}
+      </div>
+    `;
+  }
+
+  // ==========================================================
+  // RESPALDO (Exportar / Importar)
+  // ==========================================================
+  function exportBackupJSON() {
+    const json = JSON.stringify(state, null, 2);
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `fitwin-respaldo-${toLocalISODate()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast('Respaldo JSON exportado');
+  }
+
+  function importBackupJSON(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        if (!parsed || typeof parsed !== 'object' || (!Array.isArray(parsed.groups) && !Array.isArray(parsed.sessions))) {
+          showToast('Archivo de respaldo no válido', true);
+          return;
+        }
+        askConfirm(
+          'Importar respaldo',
+          'Se reemplazarán los datos actuales por los del archivo JSON seleccionado (con migración automática si es v1 o v2).',
+          () => {
+            state = sanitizeState(migrateToV3(parsed));
+            applyTheme(state.theme);
+            saveState();
+            closeDialog(document.getElementById('modal-profile'));
+            refreshAll();
+            showToast('Respaldo importado');
+          },
+          'Importar'
+        );
+      } catch (_err) {
+        showToast('Error al leer el archivo JSON', true);
+      }
+    };
+    reader.readAsText(file, 'utf-8');
+  }
+
+  // ==========================================================
+  // ENLACE GLOBAL DE EVENTOS
+  // ==========================================================
+  function bindEvents() {
+    // Switches locales kg | lb (delegación global para cubrir los generados dinámicamente)
+    document.addEventListener('click', (e) => {
+      const unitBtn = e.target.closest('.js-unit-btn');
+      if (unitBtn && unitBtn.dataset.unit) {
+        setGlobalUnit(unitBtn.dataset.unit);
+      }
+    });
+
+    // Encabezado
+    document.getElementById('btn-theme').addEventListener('click', () => {
+      applyTheme(state.theme === 'dark' ? 'light' : 'dark');
+      saveState();
+    });
+
+    document.getElementById('btn-profile').addEventListener('click', openProfileModal);
+
+    // Navegación inferior (5 pestañas)
+    document.querySelectorAll('.nav-item').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // Acciones rápidas de Inicio
+    document.getElementById('view-inicio').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-goto-tab]');
+      if (btn) switchTab(btn.dataset.gotoTab);
+    });
+
+    // --- Onboarding ---
+    document.getElementById('btn-ob-skip').addEventListener('click', () => finishOnboarding(true));
+    document.getElementById('btn-ob-back').addEventListener('click', () => {
+      if (obStep > 1) { obStep -= 1; updateOnboardingStepUI(); }
+    });
+    document.getElementById('btn-ob-next').addEventListener('click', () => {
+      if (obStep < 4) { obStep += 1; updateOnboardingStepUI(); }
+      else finishOnboarding(false);
+    });
+
+    document.getElementById('ob-avatar-picker').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-avatar-id]');
+      if (!btn) return;
+      obTemp.avatarType = 'preset';
+      obTemp.avatarId = btn.dataset.avatarId;
+      renderAvatarPicker('ob-avatar-picker', obTemp.avatarType, obTemp.avatarId, obTemp.avatarDataUrl);
+    });
+
+    document.getElementById('ob-avatar-file').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        obTemp.avatarDataUrl = await compressAvatarFile(file);
+        obTemp.avatarType = 'custom';
+        renderAvatarPicker('ob-avatar-picker', obTemp.avatarType, obTemp.avatarId, obTemp.avatarDataUrl);
+        showToast('Foto lista');
+      } catch (_err) {
+        showToast('No se pudo procesar la imagen', true);
+      }
+      e.target.value = '';
+    });
+
+    ['ob-height', 'ob-weight'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', renderOnboardingImc);
+    });
+
+    document.getElementById('ob-goal-grid').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-ob-goal]');
+      if (!btn) return;
+      obTemp.goalType = btn.dataset.obGoal;
+      document.querySelectorAll('[data-ob-goal]').forEach((b) => b.classList.toggle('is-active', b === btn));
+    });
+
+    document.getElementById('ob-routine-grid').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-ob-routine]');
+      if (!btn) return;
+      obTemp.routine = btn.dataset.obRoutine;
+      document.querySelectorAll('[data-ob-routine]').forEach((b) => b.classList.toggle('is-active', b === btn));
+    });
+
+    // --- Perfil y Ajustes ---
+    document.getElementById('profile-avatar-picker').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-avatar-id]');
+      if (!btn) return;
+      state.profile.avatarType = 'preset';
+      state.profile.avatarId = btn.dataset.avatarId;
+      saveState();
+      renderAvatarPicker('profile-avatar-picker', state.profile.avatarType, state.profile.avatarId, state.profile.avatarDataUrl);
+      renderHeaderAvatar();
+    });
+
+    document.getElementById('profile-avatar-file').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        state.profile.avatarDataUrl = await compressAvatarFile(file);
+        state.profile.avatarType = 'custom';
+        saveState();
+        renderAvatarPicker('profile-avatar-picker', state.profile.avatarType, state.profile.avatarId, state.profile.avatarDataUrl);
+        renderHeaderAvatar();
+        showToast('Foto de perfil actualizada');
+      } catch (_err) {
+        showToast('No se pudo procesar la imagen', true);
+      }
+      e.target.value = '';
+    });
+
+    ['prof-height', 'prof-weight'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', renderProfileImcBadge);
+    });
+
+    document.getElementById('form-profile').addEventListener('submit', (e) => {
+      e.preventDefault();
+      state.profile.name = document.getElementById('prof-name').value.trim().slice(0, 32);
+      const age = parseDecimal(document.getElementById('prof-age').value);
+      state.profile.age = Number.isFinite(age) && age > 0 ? Math.round(age) : null;
+      state.profile.sex = document.getElementById('prof-sex').value === 'm' ? 'm' : 'h';
+      const hRaw = document.getElementById('prof-height').value.trim();
+      const hCm = hRaw ? parseHeightCm(hRaw) : null;
+      if (hRaw && !hCm) {
+        showToast('Altura inválida (usa cm o m, ej. 170 o 1.70)', true);
+        return;
+      }
+      state.profile.heightCm = hCm;
+      const wRaw = document.getElementById('prof-weight').value.trim();
+      state.profile.weightKg = wRaw ? fromDisplayWeight(wRaw) : null;
+      saveState();
+      renderProfileImcBadge();
+      refreshAll();
+      showToast('Perfil guardado');
+    });
+
+    document.getElementById('pref-routine').addEventListener('change', (e) => {
+      const r = ROUTINES[e.target.value];
+      if (!r) return;
+      state.settings.activeRoutine = r.id;
+      saveState();
+      if (activeTab === 'entrenar') renderTrainView();
+    });
+
+    document.getElementById('pref-rest').addEventListener('change', (e) => {
+      setTimerPreset(Number(e.target.value));
+    });
+
+    document.getElementById('pref-auto-rest').addEventListener('change', (e) => {
+      state.settings.autoRestTimer = e.target.checked;
+      saveState();
+      updateTimerUI();
+    });
+
+    document.querySelectorAll('[data-set-theme]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        applyTheme(btn.dataset.setTheme);
+        saveState();
+      });
+    });
+
+    document.getElementById('btn-export-json').addEventListener('click', exportBackupJSON);
+    document.getElementById('input-import-json').addEventListener('change', (e) => {
+      importBackupJSON(e.target.files?.[0]);
+      e.target.value = '';
+    });
+
+    document.getElementById('btn-replay-onboarding').addEventListener('click', () => {
+      closeDialog(document.getElementById('modal-profile'));
+      showOnboarding();
+    });
+
+    document.getElementById('btn-clear-data').addEventListener('click', () => {
+      askConfirm(
+        'Limpiar todos los datos',
+        'Se eliminarán sesiones, comidas, perfil y alimentos propios. Continuar al paso final?',
+        () => {
+          askDoubleConfirm(() => {
+            try {
+              localStorage.removeItem(STORAGE_KEY);
+              localStorage.removeItem(BACKUP_V1_KEY);
+              localStorage.removeItem(BACKUP_V2_KEY);
+            } catch (_err) { /* ignorar */ }
+            state = createDefaultState();
+            applyTheme(state.theme);
+            saveState();
+            closeDialog(document.getElementById('modal-profile'));
+            refreshAll();
+            showOnboarding();
+            showToast('Datos restablecidos');
+          });
+        },
+        'Continuar'
+      );
+    });
+
+    // --- Entreno: rutina y cronómetro ---
+    document.getElementById('routine-select').addEventListener('change', (e) => {
+      state.settings.activeRoutine = e.target.value;
+      saveState();
+      showToast(`Rutina: ${(ROUTINES[e.target.value] || ROUTINES.ppl).name}`);
+    });
+
+    document.getElementById('btn-routine-guide').addEventListener('click', openRoutineGuideModal);
+    document.getElementById('btn-apply-routine').addEventListener('click', () => {
+      applyActiveRoutineObjectives(document.getElementById('routine-load-exercises').checked);
+    });
+
+    document.getElementById('btn-timer-toggle').addEventListener('click', () => {
+      if (restTimer.running) pauseRestTimer();
+      else startRestTimer();
+    });
+    document.getElementById('btn-timer-minus15').addEventListener('click', () => adjustTimerSeconds(-15));
+    document.getElementById('btn-timer-plus15').addEventListener('click', () => adjustTimerSeconds(15));
+    document.getElementById('btn-timer-reset').addEventListener('click', () => setTimerPreset(restTimer.preset));
+    document.querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setTimerPreset(Number(btn.dataset.preset)));
+    });
+    document.getElementById('auto-rest').addEventListener('change', (e) => {
+      state.settings.autoRestTimer = e.target.checked;
+      saveState();
+    });
+
+    document.getElementById('train-date').addEventListener('change', (e) => {
+      state.draft.date = e.target.value || toLocalISODate();
+      saveState();
+      updateTrainSummaryBars();
+    });
+
+    document.getElementById('groups-list').addEventListener('click', (e) => {
+      const card = e.target.closest('[data-group-id]');
+      if (!card) return;
+      state.draft.activeGroupId = card.dataset.groupId;
+      saveState();
+      renderTrainView();
+    });
+
+    document.getElementById('btn-add-group').addEventListener('click', openGroupPicker);
+    document.getElementById('btn-manage-groups').addEventListener('click', () => {
+      const grp = getGroupById(state.draft.activeGroupId);
+      if (grp) openGroupEditModal(grp);
+      else openGroupPicker();
+    });
+
+    document.getElementById('group-picker-search').addEventListener('input', (e) => renderGroupPickerList(e.target.value));
+    document.getElementById('group-picker-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-preset-group]');
+      if (!btn || btn.disabled) return;
+      const preset = GROUP_PRESETS.find((p) => p.name === btn.dataset.presetGroup);
+      if (!preset) return;
+      const newGrp = { id: uid('grp'), name: preset.name, muscle: preset.muscle };
+      state.groups.push(newGrp);
+      state.draft.activeGroupId = newGrp.id;
+      saveState();
+      closeDialog(document.getElementById('modal-group-picker'));
+      renderTrainView();
+      showToast(`Grupo "${preset.name}" añadido`);
+    });
+
+    document.getElementById('btn-new-custom-group').addEventListener('click', () => {
+      const q = document.getElementById('group-picker-search').value.trim();
+      closeDialog(document.getElementById('modal-group-picker'));
+      openGroupEditModal(null, q);
+    });
+
+    document.getElementById('group-muscle').addEventListener('change', (e) => {
+      document.getElementById('group-svg-preview').innerHTML = muscleThumbHtml(e.target.value, '', 'Vista previa');
+    });
+
+    document.getElementById('form-group').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('group-id').value;
+      const name = document.getElementById('group-name').value.trim();
+      const muscle = document.getElementById('group-muscle').value || 'fullbody';
+      if (!name) {
+        showToast('Escribe un nombre para el grupo', true);
+        return;
+      }
+      if (id) {
+        const grp = getGroupById(id);
+        if (grp) { grp.name = name; grp.muscle = muscle; }
+        showToast('Grupo actualizado');
+      } else {
+        const ng = { id: uid('grp'), name, muscle };
+        state.groups.push(ng);
+        state.draft.activeGroupId = ng.id;
+        showToast(`Grupo "${name}" creado`);
+      }
+      saveState();
+      closeDialog(document.getElementById('modal-group'));
+      refreshAll();
+    });
+
+    document.getElementById('btn-delete-group').addEventListener('click', () => {
+      const id = document.getElementById('group-id').value;
+      const grp = getGroupById(id);
+      if (!grp) return;
+      const count = state.exercises.filter((x) => x.groupId === id).length;
+      askConfirm(
+        'Eliminar grupo',
+        count > 0 ? `Se eliminará "${grp.name}" y sus ${count} ejercicio(s). El historial guardado se conserva.` : `¿Eliminar el grupo "${grp.name}"?`,
+        () => {
+          const removedIds = state.exercises.filter((x) => x.groupId === id).map((x) => x.id);
+          state.groups = state.groups.filter((g) => g.id !== id);
+          state.exercises = state.exercises.filter((x) => x.groupId !== id);
+          removedIds.forEach((exId) => delete state.draft.setsByExercise[exId]);
+          state.draft.activeGroupId = state.groups[0]?.id || '';
+          saveState();
+          closeDialog(document.getElementById('modal-group'));
+          refreshAll();
+          showToast('Grupo eliminado');
+        },
+        'Eliminar'
+      );
+    });
+
+    document.getElementById('btn-add-exercise').addEventListener('click', openExercisePicker);
+    document.getElementById('exercise-picker-search').addEventListener('input', (e) => renderExercisePickerList(e.target.value));
+    document.getElementById('picker-scope-group').addEventListener('click', () => {
+      pickerScope = 'group';
+      document.getElementById('picker-scope-group').classList.add('is-active');
+      document.getElementById('picker-scope-all').classList.remove('is-active');
+      renderExercisePickerList(document.getElementById('exercise-picker-search').value);
+    });
+    document.getElementById('picker-scope-all').addEventListener('click', () => {
+      pickerScope = 'all';
+      document.getElementById('picker-scope-all').classList.add('is-active');
+      document.getElementById('picker-scope-group').classList.remove('is-active');
+      renderExercisePickerList(document.getElementById('exercise-picker-search').value);
+    });
+
+    document.getElementById('exercise-picker-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-catalog-id]');
+      if (!btn || btn.disabled) return;
+      const cat = CATALOG_BY_ID.get(btn.dataset.catalogId);
+      if (!cat) return;
+      const r = ROUTINES[state.settings.activeRoutine] || ROUTINES.ppl;
+      state.exercises.push({
+        id: uid('ex'),
+        groupId: state.draft.activeGroupId,
+        name: cat.name,
+        targetSets: r.sets,
+        targetReps: (cat.muscleKey === 'core' || cat.muscleKey === 'pantorrillas') ? '12-15' : r.reps,
+        targetRir: r.rir,
+        catalogId: cat.id,
+        technique: null,
+        videoUrl: ''
+      });
+      saveState();
+      closeDialog(document.getElementById('modal-exercise-picker'));
+      refreshAll();
+      showToast(`"${cat.name}" añadido`);
+    });
+
+    document.getElementById('btn-new-custom-exercise').addEventListener('click', () => {
+      const q = document.getElementById('exercise-picker-search').value.trim();
+      closeDialog(document.getElementById('modal-exercise-picker'));
+      openExerciseEditModal(null, q);
+    });
+
+    document.getElementById('form-exercise').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('exercise-id').value;
+      const name = document.getElementById('exercise-name').value.trim();
+      const groupId = document.getElementById('exercise-group').value;
+      const targetSets = clamp(parseInt(document.getElementById('exercise-sets').value, 10) || 3, 1, 15);
+      const targetReps = document.getElementById('exercise-reps').value.trim() || '8-12';
+      const targetRir = document.getElementById('exercise-rir').value.trim() || '1-2';
+      if (!name || !groupId) {
+        showToast('Completa nombre y grupo', true);
+        return;
+      }
+      if (id) {
+        const ex = state.exercises.find((x) => x.id === id);
+        if (ex) {
+          ex.name = name;
+          ex.groupId = groupId;
+          ex.targetSets = targetSets;
+          ex.targetReps = targetReps;
+          ex.targetRir = targetRir;
+          const ds = ensureDraftSets(ex);
+          while (ds.length < targetSets) ds.push({ weightKg: null, reps: null, rir: null, note: '', done: false });
+        }
+        state.draft.activeGroupId = groupId;
+        showToast('Ejercicio actualizado');
+      } else {
+        const cat = CATALOG_BY_NAME.get(normalizeText(name));
+        state.exercises.push({
+          id: uid('ex'),
+          groupId,
+          name,
+          targetSets,
+          targetReps,
+          targetRir,
+          catalogId: cat ? cat.id : null,
+          technique: null,
+          videoUrl: ''
+        });
+        state.draft.activeGroupId = groupId;
+        showToast('Ejercicio creado');
+      }
+      saveState();
+      closeDialog(document.getElementById('modal-exercise'));
+      refreshAll();
+    });
+
+    // Delegación en ejercicios
+    const exerciseListEl = document.getElementById('exercise-list');
+    exerciseListEl.addEventListener('input', (e) => {
+      const target = e.target;
+      const row = target.closest('.set-row');
+      if (!row) return;
+      const field = target.dataset.field;
+      if (!field || field === 'done') return;
+      const exId = row.dataset.exId;
+      const idx = Number(row.dataset.setIdx);
+      const ex = state.exercises.find((x) => x.id === exId);
+      if (!ex) return;
+      const sets = ensureDraftSets(ex);
+      if (!sets[idx]) return;
+
+      if (field === 'weight') sets[idx].weightKg = target.value === '' ? null : fromDisplayWeight(target.value);
+      else if (field === 'reps') {
+        const r = parseDecimal(target.value);
+        sets[idx].reps = Number.isFinite(r) && r >= 0 ? Math.round(r) : null;
+      } else if (field === 'rir') {
+        const rir = parseDecimal(target.value);
+        sets[idx].rir = Number.isFinite(rir) && rir >= 0 ? Math.round(rir) : null;
+      } else if (field === 'note') {
+        sets[idx].note = target.value;
+      }
+
+      saveState();
+      updateTrainSummaryBars();
+      const volLbl = document.querySelector(`[data-vol-label="${CSS.escape(exId)}"]`);
+      if (volLbl) {
+        const st = computeExerciseDraftStats(exId);
+        volLbl.textContent = `${st.doneCount}/${sets.length} · ${formatVolume(st.volKg)}`;
+      }
+    });
+
+    exerciseListEl.addEventListener('change', (e) => {
+      const target = e.target;
+      if (target.dataset.field !== 'done') return;
+      const row = target.closest('.set-row');
+      if (!row) return;
+      const exId = row.dataset.exId;
+      const idx = Number(row.dataset.setIdx);
+      const ex = state.exercises.find((x) => x.id === exId);
+      if (!ex) return;
+      const sets = ensureDraftSets(ex);
+      if (!sets[idx]) return;
+      sets[idx].done = target.checked;
+      row.classList.toggle('is-done', target.checked);
+      saveState();
+      updateTrainSummaryBars();
+      const volLbl = document.querySelector(`[data-vol-label="${CSS.escape(exId)}"]`);
+      if (volLbl) {
+        const st = computeExerciseDraftStats(exId);
+        volLbl.textContent = `${st.doneCount}/${sets.length} · ${formatVolume(st.volKg)}`;
+      }
+      if (target.checked && state.settings.autoRestTimer) startRestTimer(state.settings.restPreset || 90);
+    });
+
+    exerciseListEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+
+      if (action === 'copy-prev') {
+        const row = btn.closest('.set-row');
+        if (!row) return;
+        const ex = state.exercises.find((x) => x.id === row.dataset.exId);
+        if (!ex) return;
+        const sets = ensureDraftSets(ex);
+        const idx = Number(row.dataset.setIdx);
+        const wKg = parseDecimal(btn.dataset.prevWeightKg);
+        const r = parseDecimal(btn.dataset.prevReps);
+        sets[idx].weightKg = Number.isFinite(wKg) ? wKg : null;
+        sets[idx].reps = Number.isFinite(r) ? Math.round(r) : null;
+        saveState();
+        renderTrainView();
+        showToast('Registro previo copiado');
+        return;
+      }
+
+      const exId = btn.dataset.exId;
+      const ex = state.exercises.find((x) => x.id === exId);
+      if (!ex) return;
+
+      if (action === 'view-technique') openTechniqueModal(exId);
+      else if (action === 'edit-exercise') openExerciseEditModal(ex);
+      else if (action === 'delete-exercise') {
+        askConfirm('Eliminar ejercicio', `¿Eliminar "${ex.name}"? El historial previo se conserva.`, () => {
+          state.exercises = state.exercises.filter((x) => x.id !== exId);
+          delete state.draft.setsByExercise[exId];
+          saveState();
+          refreshAll();
+          showToast('Ejercicio eliminado');
+        }, 'Eliminar');
+      } else if (action === 'add-set') {
+        const sets = ensureDraftSets(ex);
+        const last = sets[sets.length - 1];
+        sets.push({ weightKg: last ? last.weightKg : null, reps: last ? last.reps : null, rir: null, note: '', done: false });
+        saveState();
+        renderTrainView();
+      } else if (action === 'remove-set') {
+        const sets = ensureDraftSets(ex);
+        if (sets.length > 1) { sets.pop(); saveState(); renderTrainView(); }
+      }
+    });
+
+    document.getElementById('btn-save-session').addEventListener('click', saveCurrentSession);
+
+    // --- Modal Técnica ---
+    document.getElementById('btn-tech-play-toggle').addEventListener('click', () => {
+      if (!techAnim.images) return;
+      techAnim.playing = !techAnim.playing;
+      if (techAnim.playing) startTechAnim();
+      else stopTechAnimInterval();
+      updateTechAnimFrame();
+    });
+
+    document.getElementById('btn-tech-edit-toggle').addEventListener('click', () => {
+      document.getElementById('tech-points').hidden = true;
+      document.getElementById('form-tech-edit').hidden = false;
+    });
+    document.getElementById('btn-tech-cancel').addEventListener('click', () => {
+      document.getElementById('form-tech-edit').hidden = true;
+      document.getElementById('tech-points').hidden = false;
+    });
+    document.getElementById('form-tech-edit').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const ex = state.exercises.find((x) => x.id === activeTechniqueExerciseId);
+      if (!ex) return;
+      ex.technique = {
+        setup: document.getElementById('tech-setup').value.trim(),
+        execution: document.getElementById('tech-execution').value.trim(),
+        tip: document.getElementById('tech-tip').value.trim()
+      };
+      saveState();
+      openTechniqueModal(ex.id);
+      showToast('Guía de técnica guardada');
+    });
+
+    document.getElementById('form-tech-url').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const ex = state.exercises.find((x) => x.id === activeTechniqueExerciseId);
+      if (!ex) return;
+      const rawUrl = document.getElementById('tech-video-url').value.trim();
+      if (!rawUrl) {
+        ex.videoUrl = '';
+        saveState();
+        renderSavedVideoCard('');
+        showToast('Enlace eliminado');
+        return;
+      }
+      const info = detectVideoPlatform(rawUrl);
+      if (!info) {
+        showToast('Usa un link https de YouTube, TikTok o Instagram', true);
+        return;
+      }
+      ex.videoUrl = info.url;
+      saveState();
+      renderSavedVideoCard(info.url);
+      showToast(`Video de ${info.platform} guardado`);
+    });
+
+    document.getElementById('btn-tech-delete-url').addEventListener('click', () => {
+      const ex = state.exercises.find((x) => x.id === activeTechniqueExerciseId);
+      if (!ex) return;
+      ex.videoUrl = '';
+      document.getElementById('tech-video-url').value = '';
+      saveState();
+      renderSavedVideoCard('');
+      showToast('Enlace eliminado');
+    });
+
+    // --- Progreso ---
+    document.getElementById('progress-search').addEventListener('input', (e) => {
+      progressSearchTerm = e.target.value;
+      renderProgressView();
+    });
+    document.getElementById('progress-exercise-select').addEventListener('change', (e) => {
+      selectedProgressExerciseId = e.target.value;
+      renderProgressView();
+    });
+    document.getElementById('metric-weight').addEventListener('click', () => { progressMetric = 'weight'; renderProgressView(); });
+    document.getElementById('metric-volume').addEventListener('click', () => { progressMetric = 'volume'; renderProgressView(); });
+    document.getElementById('pr-card').addEventListener('click', (e) => {
+      if (e.target.closest('#btn-1rm-help')) showToast('1RM: máximo estimado a 1 repetición (Epley)');
+    });
+    document.getElementById('btn-history-more').addEventListener('click', () => {
+      historyLimit += HISTORY_PAGE_SIZE;
+      renderHistoryList();
+    });
+    document.getElementById('history-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const sesId = btn.dataset.sesId;
+      if (btn.dataset.action === 'edit-session') openEditSessionModal(sesId);
+      else if (btn.dataset.action === 'delete-session') {
+        askConfirm('Borrar sesión', 'Esta sesión se eliminará del historial y calendario.', () => {
+          state.sessions = state.sessions.filter((s) => s.id !== sesId);
+          saveState();
+          refreshAll();
+          showToast('Sesión eliminada');
+        }, 'Borrar');
+      }
+    });
+
+    const editEntriesEl = document.getElementById('edit-session-entries');
+    editEntriesEl.addEventListener('input', (e) => {
+      const t = e.target;
+      const field = t.dataset.editField;
+      if (!field || !editingSessionCopy) return;
+      const st = editingSessionCopy.entries[Number(t.dataset.eidx)]?.sets[Number(t.dataset.sidx)];
+      if (st) st[field] = t.value;
+    });
+    editEntriesEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn || !editingSessionCopy) return;
+      const eIdx = Number(btn.dataset.eidx);
+      if (btn.dataset.action === 'edit-remove-set') {
+        editingSessionCopy.entries[eIdx].sets.splice(Number(btn.dataset.sidx), 1);
+        if (!editingSessionCopy.entries[eIdx].sets.length) editingSessionCopy.entries.splice(eIdx, 1);
+        renderEditSessionEntries();
+      } else if (btn.dataset.action === 'edit-remove-entry') {
+        editingSessionCopy.entries.splice(eIdx, 1);
+        renderEditSessionEntries();
+      }
+    });
+    document.getElementById('form-session').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!editingSessionCopy) return;
+      const idx = state.sessions.findIndex((s) => s.id === editingSessionCopy.id);
+      if (idx === -1) return;
+      if (!editingSessionCopy.entries.length) {
+        state.sessions.splice(idx, 1);
+        showToast('Sesión vacía eliminada');
+      } else {
+        state.sessions[idx] = {
+          id: editingSessionCopy.id,
+          createdAt: editingSessionCopy.createdAt,
+          date: document.getElementById('edit-session-date').value || editingSessionCopy.date,
+          entries: editingSessionCopy.entries.map((en) => ({
+            exerciseId: en.exerciseId,
+            exerciseName: en.exerciseName,
+            groupId: en.groupId,
+            groupName: en.groupName,
+            sets: en.sets.map((st) => {
+              const wKg = fromDisplayWeight(st.weightDisplay);
+              const r = parseDecimal(st.reps);
+              const rir = parseDecimal(st.rir);
+              return {
+                weight: wKg !== null ? wKg : 0,
+                reps: Number.isFinite(r) && r >= 0 ? Math.round(r) : 0,
+                rir: Number.isFinite(rir) && rir >= 0 ? Math.round(rir) : '',
+                note: String(st.note || ''),
+                done: true
+              };
+            })
+          }))
+        };
+        showToast('Sesión actualizada');
+      }
+      editingSessionCopy = null;
+      saveState();
+      closeDialog(document.getElementById('modal-session'));
+      refreshAll();
+    });
+
+    // --- Nutrición ---
+    document.getElementById('nutrition-date').addEventListener('change', (e) => {
+      nutritionDate = e.target.value || toLocalISODate();
+      renderNutritionView();
+    });
+    document.getElementById('nutrition-week-strip').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-nutr-day]');
+      if (!btn) return;
+      nutritionDate = btn.dataset.nutrDay;
+      renderNutritionView();
+    });
+
+    document.getElementById('btn-open-calc').addEventListener('click', openCalculatorModal);
+    ['calc-weight', 'calc-height', 'calc-age', 'calc-sex', 'calc-activity'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', renderCalculatorResults);
+      document.getElementById(id).addEventListener('change', renderCalculatorResults);
+    });
+    document.querySelectorAll('[data-goal-type]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        calcGoalType = btn.dataset.goalType;
+        document.querySelectorAll('[data-goal-type]').forEach((b) => {
+          const active = b.dataset.goalType === calcGoalType;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-pressed', String(active));
+        });
+        renderCalculatorResults();
+      });
+    });
+    document.getElementById('form-calculator').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const data = computeCalculatorData();
+      if (!data) {
+        showToast('Completa peso, altura (cm o m) y edad', true);
+        return;
+      }
+      state.profile = {
+        ...state.profile,
+        weightKg: data.weightKg,
+        heightCm: data.heightCm,
+        age: data.age,
+        sex: data.sex,
+        activity: data.activity,
+        goalType: calcGoalType
+      };
+      state.nutritionGoal = { ...data.goal };
+      saveState();
+      closeDialog(document.getElementById('modal-calculator'));
+      refreshAll();
+      showToast(`Meta aplicada: ${data.goal.kcal} kcal`);
+    });
+
+    document.getElementById('btn-edit-goal').addEventListener('click', () => {
+      document.getElementById('goal-kcal').value = String(state.nutritionGoal.kcal);
+      document.getElementById('goal-protein').value = String(state.nutritionGoal.protein);
+      document.getElementById('goal-carbs').value = String(state.nutritionGoal.carbs);
+      document.getElementById('goal-fat').value = String(state.nutritionGoal.fat);
+      openDialog('modal-goal');
+    });
+    document.getElementById('form-goal').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const kcal = parseDecimal(document.getElementById('goal-kcal').value);
+      if (!Number.isFinite(kcal) || kcal < 500) {
+        showToast('Ingresa calorías válidas (mín. 500)', true);
+        return;
+      }
+      state.nutritionGoal = {
+        kcal: clamp(Math.round(kcal), 500, 10000),
+        protein: clamp(Math.round(parseDecimal(document.getElementById('goal-protein').value) || 0), 0, 600),
+        carbs: clamp(Math.round(parseDecimal(document.getElementById('goal-carbs').value) || 0), 0, 1200),
+        fat: clamp(Math.round(parseDecimal(document.getElementById('goal-fat').value) || 0), 0, 400)
+      };
+      saveState();
+      closeDialog(document.getElementById('modal-goal'));
+      refreshAll();
+      showToast('Meta diaria actualizada');
+    });
+
+    document.getElementById('food-search').addEventListener('input', (e) => renderFoodResults(e.target.value));
+    document.getElementById('food-results').addEventListener('click', (e) => {
+      const delBtn = e.target.closest('[data-delete-custom-food]');
+      if (delBtn) {
+        const fid = delBtn.dataset.deleteCustomFood;
+        const food = state.customFoods.find((f) => f.id === fid);
+        if (!food) return;
+        askConfirm('Eliminar alimento', `¿Quitar "${food.name}" de tu base local?`, () => {
+          state.customFoods = state.customFoods.filter((f) => f.id !== fid);
+          if (selectedFoodId === fid) { selectedFoodId = null; renderSelectedFoodPanel(); }
+          saveState();
+          renderFoodResults(document.getElementById('food-search').value);
+          showToast('Alimento eliminado');
+        }, 'Eliminar');
+        return;
+      }
+      const sel = e.target.closest('[data-select-food]');
+      if (sel) {
+        selectedFoodId = sel.dataset.selectFood;
+        renderSelectedFoodPanel();
+      }
+    });
+
+    document.getElementById('food-selected').addEventListener('input', (e) => {
+      if (e.target.id === 'food-qty-input') updateSelectedFoodPreview();
+    });
+    document.getElementById('food-selected').addEventListener('click', (e) => {
+      if (e.target.closest('#btn-food-clear')) { selectedFoodId = null; renderSelectedFoodPanel(); return; }
+      const chip = e.target.closest('[data-qty-chip]');
+      if (chip) {
+        const qi = document.getElementById('food-qty-input');
+        if (qi) { qi.value = chip.dataset.qtyChip; updateSelectedFoodPreview(); }
+        return;
+      }
+      if (e.target.closest('#btn-food-add-day')) {
+        const calc = computeSelectedFoodMacros();
+        if (!calc) { showToast('Ingresa una cantidad válida', true); return; }
+        const meal = {
+          name: `${calc.food.name} (${fmtNum(calc.qty, 1)} ${calc.food.unitLabel})`,
+          kcal: calc.kcal, protein: calc.protein, carbs: calc.carbs, fat: calc.fat,
+          foodId: calc.food.id, qty: calc.qty, qtyUnit: calc.food.unitLabel
+        };
+        addMealToDate(nutritionDate, meal);
+        const saveFav = document.getElementById('food-save-fav')?.checked;
+        if (saveFav) addFavoriteIfUnique(meal);
+        selectedFoodId = null;
+        refreshAll();
+        showToast(saveFav ? 'Añadido y guardado en favoritos' : 'Alimento añadido');
+      }
+    });
+
+    document.getElementById('btn-new-custom-food').addEventListener('click', () => {
+      document.getElementById('form-custom-food').reset();
+      document.getElementById('cf-unit-label').value = 'g';
+      openDialog('modal-custom-food');
+    });
+    document.getElementById('cf-base').addEventListener('change', (e) => {
+      document.getElementById('cf-unit-label').value = e.target.value === 'unidad' ? 'unidad' : 'g';
+    });
+    document.getElementById('form-custom-food').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('cf-name').value.trim();
+      const base = document.getElementById('cf-base').value === 'unidad' ? 'unidad' : '100g';
+      const unitLbl = document.getElementById('cf-unit-label').value.trim() || (base === 'unidad' ? 'unidad' : 'g');
+      const kcal = parseDecimal(document.getElementById('cf-kcal').value);
+      if (!name || !Number.isFinite(kcal) || kcal < 0) {
+        showToast('Escribe nombre y calorías válidas', true);
+        return;
+      }
+      const nf = {
+        id: uid('cfood'), name, base, unitLabel: unitLbl, kcal,
+        p: Math.max(0, parseDecimal(document.getElementById('cf-protein').value) || 0),
+        c: Math.max(0, parseDecimal(document.getElementById('cf-carbs').value) || 0),
+        f: Math.max(0, parseDecimal(document.getElementById('cf-fat').value) || 0)
+      };
+      state.customFoods.push(nf);
+      saveState();
+      closeDialog(document.getElementById('modal-custom-food'));
+      selectedFoodId = nf.id;
+      document.getElementById('food-search').value = '';
+      renderFoodResults('');
+      renderSelectedFoodPanel();
+      showToast('Alimento propio guardado');
+    });
+
+    document.getElementById('quick-meal-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('qm-name').value.trim();
+      const kcal = parseDecimal(document.getElementById('qm-kcal').value);
+      if (!name || !Number.isFinite(kcal) || kcal < 0) {
+        showToast('Ingresa nombre y calorías válidas', true);
+        return;
+      }
+      const meal = {
+        name, kcal,
+        protein: Math.max(0, parseDecimal(document.getElementById('qm-protein').value) || 0),
+        carbs: Math.max(0, parseDecimal(document.getElementById('qm-carbs').value) || 0),
+        fat: Math.max(0, parseDecimal(document.getElementById('qm-fat').value) || 0)
+      };
+      addMealToDate(nutritionDate, meal);
+      const saveFav = document.getElementById('qm-save-fav').checked;
+      if (saveFav) addFavoriteIfUnique(meal);
+      e.target.reset();
+      refreshAll();
+      showToast(saveFav ? 'Añadido y guardado en favoritos' : 'Comida añadida');
+    });
+
+    document.getElementById('meals-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const meals = getMealsForDate(nutritionDate);
+      const meal = meals.find((m) => m.id === btn.dataset.mealId);
+      if (!meal) return;
+      if (btn.dataset.action === 'save-meal-fav') {
+        const added = addFavoriteIfUnique(meal);
+        refreshAll();
+        showToast(added ? 'Guardada en favoritos' : 'Ya estaba en favoritos');
+      } else if (btn.dataset.action === 'edit-meal') {
+        openMealModal('edit-meal', meal, nutritionDate);
+      } else if (btn.dataset.action === 'delete-meal') {
+        askConfirm('Borrar comida', `¿Eliminar "${meal.name}"?`, () => {
+          state.mealsByDate[nutritionDate] = meals.filter((m) => m.id !== meal.id);
+          if (!state.mealsByDate[nutritionDate].length) delete state.mealsByDate[nutritionDate];
+          saveState();
+          refreshAll();
+          showToast('Comida eliminada');
+        }, 'Borrar');
+      }
+    });
+
+    document.getElementById('btn-add-favorite').addEventListener('click', () => openMealModal('new-fav', null));
+    document.getElementById('favorites-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const fav = state.favoriteMeals.find((f) => f.id === btn.dataset.favId);
+      if (!fav) return;
+      if (btn.dataset.action === 'add-fav-to-day') {
+        addMealToDate(nutritionDate, fav);
+        refreshAll();
+        showToast(`"${fav.name}" añadida`);
+      } else if (btn.dataset.action === 'edit-fav') {
+        openMealModal('edit-fav', fav);
+      } else if (btn.dataset.action === 'delete-fav') {
+        askConfirm('Eliminar favorita', `¿Quitar "${fav.name}" de tus favoritos?`, () => {
+          state.favoriteMeals = state.favoriteMeals.filter((f) => f.id !== fav.id);
+          saveState();
+          refreshAll();
+          showToast('Favorita eliminada');
+        }, 'Eliminar');
+      }
+    });
+
+    // Autocompletador dentro de modal Nueva Favorita
+    document.getElementById('meal-food-search').addEventListener('input', (e) => {
+      const q = normalizeText(e.target.value);
+      const list = document.getElementById('meal-food-suggestions');
+      if (!q) { list.hidden = true; list.innerHTML = ''; return; }
+      const matches = getAllFoods().filter((f) => normalizeText(f.name).includes(q)).slice(0, 6);
+      if (!matches.length) {
+        list.hidden = false;
+        list.innerHTML = '<span class="muted-text" style="padding:6px;">Sin coincidencias. Escribe los datos manualmente.</span>';
+        return;
+      }
+      list.hidden = false;
+      list.innerHTML = matches.map((f) => (
+        `<button type="button" class="autocomplete-item" data-auto-food="${escapeHtml(f.id)}"><strong>${escapeHtml(f.name)}</strong><span>${fmtNum(f.kcal, 0)} kcal/${f.base === '100g' ? '100' : '1'}${escapeHtml(f.unitLabel)}</span></button>`
+      )).join('');
+    });
+
+    document.getElementById('meal-food-suggestions').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-auto-food]');
+      if (!btn) return;
+      const food = findFoodById(btn.dataset.autoFood);
+      if (!food) return;
+      mealAutoFoodId = food.id;
+      document.getElementById('meal-food-suggestions').hidden = true;
+      document.getElementById('meal-food-search').value = food.name;
+      const qtyRow = document.getElementById('meal-food-qty-row');
+      qtyRow.hidden = false;
+      document.getElementById('meal-food-qty-label').textContent = `Cantidad (${food.unitLabel})`;
+      document.getElementById('meal-food-qty').value = food.base === '100g' ? '100' : '1';
+      applyMealAutoFoodMacros();
+    });
+
+    document.getElementById('meal-food-qty').addEventListener('input', applyMealAutoFoodMacros);
+
+    document.getElementById('form-meal').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const mode = document.getElementById('meal-mode').value;
+      const id = document.getElementById('meal-id').value;
+      const dateStr = document.getElementById('meal-date').value || nutritionDate;
+      const name = document.getElementById('meal-name').value.trim();
+      const kcal = parseDecimal(document.getElementById('meal-kcal').value);
+      if (!name || !Number.isFinite(kcal) || kcal < 0) {
+        showToast('Ingresa nombre y calorías válidas', true);
+        return;
+      }
+      const data = {
+        name, kcal,
+        protein: Math.max(0, parseDecimal(document.getElementById('meal-protein').value) || 0),
+        carbs: Math.max(0, parseDecimal(document.getElementById('meal-carbs').value) || 0),
+        fat: Math.max(0, parseDecimal(document.getElementById('meal-fat').value) || 0)
+      };
+      if (mode === 'edit-meal') {
+        const meal = getMealsForDate(dateStr).find((m) => m.id === id);
+        if (meal) Object.assign(meal, data);
+        showToast('Comida actualizada');
+      } else if (mode === 'edit-fav') {
+        const fav = state.favoriteMeals.find((f) => f.id === id);
+        if (fav) Object.assign(fav, data);
+        showToast('Favorita actualizada');
+      } else if (mode === 'new-fav') {
+        state.favoriteMeals.push({ id: uid('fav'), ...data });
+        showToast('Favorita guardada');
+      }
+      saveState();
+      closeDialog(document.getElementById('modal-meal'));
+      refreshAll();
+    });
+
+    // --- Calendario ---
+    document.getElementById('btn-cal-prev').addEventListener('click', () => {
+      calMonth -= 1;
+      if (calMonth < 0) { calMonth = 11; calYear -= 1; }
+      renderCalendarView();
+    });
+    document.getElementById('btn-cal-next').addEventListener('click', () => {
+      calMonth += 1;
+      if (calMonth > 11) { calMonth = 0; calYear += 1; }
+      renderCalendarView();
+    });
+    document.getElementById('btn-cal-today').addEventListener('click', () => {
+      const now = new Date();
+      calYear = now.getFullYear();
+      calMonth = now.getMonth();
+      selectedCalendarDate = toLocalISODate(now);
+      renderCalendarView();
+    });
+    document.getElementById('cal-grid').addEventListener('click', (e) => {
+      const cell = e.target.closest('[data-cal-date]');
+      if (!cell) return;
+      selectedCalendarDate = cell.dataset.calDate;
+      renderCalendarView();
+    });
+    document.getElementById('cal-day-detail').addEventListener('click', (e) => {
+      const jump = e.target.closest('[data-jump]');
+      if (jump) {
+        if (jump.dataset.jump === 'entrenar') { state.draft.date = jump.dataset.date; saveState(); }
+        if (jump.dataset.jump === 'nutricion') { nutritionDate = jump.dataset.date; }
+        switchTab(jump.dataset.jump);
+        return;
+      }
+      const editSes = e.target.closest('[data-cal-edit-ses]');
+      if (editSes) { openEditSessionModal(editSes.dataset.calEditSes); return; }
+      const delSes = e.target.closest('[data-cal-del-ses]');
+      if (delSes) {
+        const id = delSes.dataset.calDelSes;
+        askConfirm('Borrar sesión', 'Se eliminará esta sesión del calendario e historial.', () => {
+          state.sessions = state.sessions.filter((s) => s.id !== id);
+          saveState();
+          refreshAll();
+          showToast('Sesión eliminada');
+        }, 'Borrar');
+        return;
+      }
+      const editMeal = e.target.closest('[data-cal-edit-meal]');
+      if (editMeal) {
+        const dStr = editMeal.dataset.calMealDate;
+        const m = getMealsForDate(dStr).find((x) => x.id === editMeal.dataset.calEditMeal);
+        if (m) openMealModal('edit-meal', m, dStr);
+        return;
+      }
+      const delMeal = e.target.closest('[data-cal-del-meal]');
+      if (delMeal) {
+        const dStr = delMeal.dataset.calMealDate;
+        const meals = getMealsForDate(dStr);
+        const meal = meals.find((x) => x.id === delMeal.dataset.calDelMeal);
+        if (!meal) return;
+        askConfirm('Borrar comida', `¿Eliminar "${meal.name}" de ${formatDateShort(dStr)}?`, () => {
+          state.mealsByDate[dStr] = meals.filter((x) => x.id !== meal.id);
+          if (!state.mealsByDate[dStr].length) delete state.mealsByDate[dStr];
+          saveState();
+          refreshAll();
+          showToast('Comida eliminada');
+        }, 'Borrar');
+      }
+    });
+  }
+
+  // -------------------- Registro de Service Worker --------------------
+  function registerServiceWorker() {
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => { /* ignorar */ });
+      });
+    }
+  }
+
+  // -------------------- Arranque seguro --------------------
+  function init() {
+    try {
+      applyTheme(state.theme);
+      renderHeaderAvatar();
+      syncUnitButtonsUI();
+      setupDialogs();
+      setupNumericGuards();
+      bindEvents();
+      updateTimerUI();
+      startGlobalThumbAnimator();
+      switchTab('inicio');
+      registerServiceWorker();
+      if (!state.profile.onboardingDone) {
+        showOnboarding();
+      }
+    } catch (err) {
+      console.error('FITWIN init error:', err);
+      showToast('Error al iniciar la vista (tus datos están seguros)', true);
+    }
+  }
+
+  init();
+})();

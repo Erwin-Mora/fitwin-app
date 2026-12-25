@@ -1,0 +1,1287 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="FITWIN: PWA atlética personal offline para entrenamiento de fuerza, progreso, nutrición y calendario.">
+  <meta name="theme-color" content="#0C0D0E" id="meta-theme-color">
+  <meta name="color-scheme" content="dark light">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FITWIN">
+
+  <title>FITWIN — Entrenamiento y Nutrición</title>
+
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='%230C0D0E'/%3E%3Cpath d='M12 24h6v16h-6zM46 24h6v16h-6z' fill='%23C8F53B'/%3E%3Cpath d='M18 19h5v26h-5zM41 19h5v26h-5z' fill='%23FFFFFF'/%3E%3Crect x='23' y='29' width='18' height='6' rx='2' fill='%23FFFFFF'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/jpeg" href="icon.png.jpeg">
+  <link rel="apple-touch-icon" href="icon.png.jpeg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ==================== ENCABEZADO GLOBAL ==================== -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <img
+            src="icon.png.jpeg"
+            alt="FITWIN"
+            class="brand-logo-img"
+            width="36"
+            height="36"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+          >
+          <span class="brand-logo-fallback">
+            <svg viewBox="0 0 36 36" width="22" height="22" fill="none" aria-hidden="true">
+              <rect x="3" y="13" width="4" height="10" rx="1.2" fill="#C8F53B"/>
+              <rect x="7.5" y="9" width="4.5" height="18" rx="1.4" fill="currentColor"/>
+              <rect x="12" y="16" width="12" height="4" rx="1" fill="currentColor"/>
+              <rect x="24" y="9" width="4.5" height="18" rx="1.4" fill="currentColor"/>
+              <rect x="29" y="13" width="4" height="10" rx="1.2" fill="#C8F53B"/>
+            </svg>
+          </span>
+        </div>
+        <h1 class="brand-title">FIT<span class="brand-accent">WIN</span></h1>
+      </div>
+
+      <div class="header-actions">
+        <button
+          type="button"
+          class="icon-btn"
+          id="btn-theme"
+          aria-label="Cambiar entre modo oscuro y modo claro"
+          title="Cambiar tema"
+        >
+          <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          class="avatar-btn"
+          id="btn-profile"
+          aria-label="Abrir perfil y ajustes"
+          title="Perfil y ajustes"
+        ></button>
+      </div>
+    </header>
+
+    <!-- ==================== CONTENIDO PRINCIPAL (5 PESTAÑAS) ==================== -->
+    <main class="app-main" id="app-main">
+      <!-- ==================== 1. INICIO (HOME) ==================== -->
+      <section class="tab-view is-active" id="view-inicio" role="tabpanel" aria-labelledby="tab-inicio">
+        <div class="home-hero">
+          <p class="home-date" id="home-date-label">Hoy</p>
+          <h2 class="home-greeting" id="home-greeting">Buenos días</h2>
+          <p class="home-quote" id="home-quote">Consistencia diaria, resultados reales.</p>
+        </div>
+
+        <div class="kpi-quad" id="home-kpis">
+          <div class="kpi-tile">
+            <div class="kpi-tile-head">
+              <span class="kpi-tile-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5h11M6.5 17.5h11M3 10h2v4H3zM5 8h2.5v8H5zM16.5 8H19v8h-2.5zM19 10h2v4h-2zM7.5 12h9"/></svg>
+              </span>
+              <span class="kpi-tile-label">Series hoy</span>
+            </div>
+            <strong class="kpi-tile-value" id="home-kpi-sets">0</strong>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-tile-head">
+              <span class="kpi-tile-icon icon-blue" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c.5 4 4 6 4 10a4 4 0 1 1-8 0c0-2.5 1.5-4.5 2-6 1 1 2 2 2 2s0-3 0-6z"/></svg>
+              </span>
+              <span class="kpi-tile-label">Calorías</span>
+            </div>
+            <strong class="kpi-tile-value" id="home-kpi-kcal">0</strong>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-tile-head">
+              <span class="kpi-tile-icon icon-amber" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              </span>
+              <span class="kpi-tile-label">Racha (días)</span>
+            </div>
+            <strong class="kpi-tile-value" id="home-kpi-streak">0</strong>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-tile-head">
+              <span class="kpi-tile-icon icon-purple" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              </span>
+              <span class="kpi-tile-label">Entrenos sem.</span>
+            </div>
+            <strong class="kpi-tile-value" id="home-kpi-week">0</strong>
+          </div>
+        </div>
+
+        <!-- Progreso diario con anillo SVG -->
+        <div class="card card-ring">
+          <div class="ring-wrap">
+            <svg class="ring-svg" viewBox="0 0 120 120" width="112" height="112" aria-hidden="true">
+              <circle class="ring-track" cx="60" cy="60" r="50"/>
+              <circle class="ring-fill" id="home-ring-fill" cx="60" cy="60" r="50" stroke-dasharray="314.16" stroke-dashoffset="314.16"/>
+            </svg>
+            <div class="ring-center">
+              <strong class="ring-pct" id="home-ring-pct">0%</strong>
+              <span class="ring-sub">Hoy</span>
+            </div>
+          </div>
+          <div class="ring-info">
+            <h3 class="card-title">Progreso diario</h3>
+            <p class="muted-text" id="home-ring-msg">Registra un entreno o tus comidas de hoy para avanzar.</p>
+            <div class="ring-pills">
+              <span class="mini-pill" id="home-pill-train">Entreno pendiente</span>
+              <span class="mini-pill" id="home-pill-food">0 / 2400 kcal</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Actividad de esta semana (7 barras) -->
+        <div class="card">
+          <div class="card-row-header">
+            <h3 class="card-title">Actividad de esta semana</h3>
+            <span class="muted-text" id="home-week-total">0 registros</span>
+          </div>
+          <div class="week-bars" id="home-week-bars"></div>
+        </div>
+
+        <!-- Acciones rápidas -->
+        <div class="quick-actions-grid">
+          <button type="button" class="quick-action-btn is-primary" data-goto-tab="entrenar">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5h11M6.5 17.5h11M3 10h2v4H3zM5 8h2.5v8H5zM16.5 8H19v8h-2.5zM19 10h2v4h-2zM7.5 12h9"/></svg>
+            <span>Iniciar entreno</span>
+          </button>
+          <button type="button" class="quick-action-btn" data-goto-tab="nutricion">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z"/><path d="M10 2c1 .5 2 2 2 5"/></svg>
+            <span>Registrar comida</span>
+          </button>
+          <button type="button" class="quick-action-btn" data-goto-tab="calendario">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span>Ver calendario</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ==================== 2. ENTRENO ==================== -->
+      <section class="tab-view" id="view-entrenar" role="tabpanel" aria-labelledby="tab-entrenar" hidden>
+        <div class="section-top-bar">
+          <div class="title-block">
+            <h2 class="section-title">Entrenamiento</h2>
+            <p class="section-subtitle" id="train-summary-text">Hoy · 0 series completadas · 0 kg</p>
+          </div>
+          <label class="date-pill" for="train-date">
+            <span class="sr-only">Fecha del entrenamiento</span>
+            <input type="date" id="train-date" class="date-input">
+          </label>
+        </div>
+
+        <!-- Selector de rutina objetivo + Guía de rutina -->
+        <div class="routine-bar">
+          <label class="sr-only" for="routine-select">Metodología de entrenamiento</label>
+          <select id="routine-select" class="input select-input routine-select"></select>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-routine-guide">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+            <span>Guía de rutina</span>
+          </button>
+        </div>
+
+        <!-- Cronómetro de descanso compacto y visible (sticky) -->
+        <div class="rest-card" id="rest-card" aria-label="Cronómetro de descanso">
+          <div class="rest-row-top">
+            <div class="rest-time-col">
+              <span class="rest-time-big" id="rest-time">01:30</span>
+              <span class="rest-label">Descanso</span>
+            </div>
+            <div class="rest-btn-group">
+              <button type="button" class="btn btn-secondary btn-sm rest-step-btn" id="btn-timer-minus15" aria-label="Restar 15 segundos">-15s</button>
+              <button type="button" class="btn btn-primary btn-sm rest-toggle-btn" id="btn-timer-toggle">Iniciar</button>
+              <button type="button" class="btn btn-secondary btn-sm rest-step-btn" id="btn-timer-plus15" aria-label="Sumar 15 segundos">+15s</button>
+              <button type="button" class="icon-btn-tiny rest-reset-btn" id="btn-timer-reset" aria-label="Reiniciar cronómetro" title="Reiniciar">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="rest-progress-track" aria-hidden="true">
+            <div class="rest-progress-bar" id="rest-bar"></div>
+          </div>
+          <div class="rest-row-bottom">
+            <div class="rest-presets" role="group" aria-label="Presets de descanso">
+              <button type="button" class="preset-btn" data-preset="60">60s</button>
+              <button type="button" class="preset-btn is-active" data-preset="90">90s</button>
+              <button type="button" class="preset-btn" data-preset="120">120s</button>
+              <button type="button" class="preset-btn" data-preset="180">180s</button>
+            </div>
+            <label class="check-inline auto-rest-label" for="auto-rest">
+              <input type="checkbox" id="auto-rest">
+              <span>Auto</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Grupos musculares con ilustraciones anatómicas -->
+        <div class="section-inline-block">
+          <div class="subsection-header">
+            <span class="label-small">Grupos musculares</span>
+            <div class="inline-actions">
+              <button type="button" class="text-action-btn" id="btn-add-group">+ Grupo</button>
+              <button type="button" class="icon-btn-tiny" id="btn-manage-groups" aria-label="Editar grupo activo" title="Editar grupo">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="groups-scroller" id="groups-list" role="tablist" aria-label="Grupos musculares"></div>
+        </div>
+
+        <!-- Cabecera de ejercicios con switch local kg | lb -->
+        <div class="exercises-toolbar">
+          <h3 class="subsection-title" id="active-group-title">Ejercicios</h3>
+          <div class="exercises-toolbar-right">
+            <div class="unit-switch" role="group" aria-label="Unidad de peso">
+              <button type="button" class="unit-btn js-unit-btn is-active" data-unit="kg" aria-pressed="true">kg</button>
+              <button type="button" class="unit-btn js-unit-btn" data-unit="lb" aria-pressed="false">lb</button>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-add-exercise">+ Ejercicio</button>
+          </div>
+        </div>
+
+        <!-- Lista de ejercicios -->
+        <div class="exercise-list" id="exercise-list"></div>
+
+        <!-- Barra de acción para guardar registro -->
+        <div class="save-session-bar">
+          <div class="save-session-meta">
+            <strong id="save-bar-sets">0 series</strong>
+            <span id="save-bar-vol">0 kg volumen</span>
+          </div>
+          <button type="button" class="btn btn-primary" id="btn-save-session">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Guardar registro</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ==================== 3. PROGRESO ==================== -->
+      <section class="tab-view" id="view-progreso" role="tabpanel" aria-labelledby="tab-progreso" hidden>
+        <div class="section-top-bar section-top-bar-nowrap">
+          <div class="title-block">
+            <h2 class="section-title">Progreso</h2>
+            <p class="section-subtitle">Evolución, récords e historial</p>
+          </div>
+          <div class="unit-switch" role="group" aria-label="Unidad de peso en progreso">
+            <button type="button" class="unit-btn js-unit-btn is-active" data-unit="kg" aria-pressed="true">kg</button>
+            <button type="button" class="unit-btn js-unit-btn" data-unit="lb" aria-pressed="false">lb</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="form-field">
+            <label class="field-label" for="progress-search">Buscar ejercicio</label>
+            <input type="search" id="progress-search" class="input" placeholder="Press, Curl, Sentadilla..." autocomplete="off">
+          </div>
+          <div class="form-field" style="margin-top:8px;">
+            <label class="sr-only" for="progress-exercise-select">Seleccionar ejercicio</label>
+            <select id="progress-exercise-select" class="input select-input"></select>
+          </div>
+
+          <div class="segmented" role="group" aria-label="Métrica de la gráfica">
+            <button type="button" class="seg-btn is-active" id="metric-weight" data-metric="weight" aria-pressed="true">Peso máximo</button>
+            <button type="button" class="seg-btn" id="metric-volume" data-metric="volume" aria-pressed="false">Volumen total</button>
+          </div>
+          <p class="muted-text volume-note" id="volume-note" hidden>Series × Reps × Peso</p>
+        </div>
+
+        <!-- Gráfica SVG -->
+        <div class="card">
+          <div class="chart-top">
+            <span class="kpi-label" id="chart-kpi-label">Peso máximo actual</span>
+            <div class="chart-kpi-row">
+              <strong class="chart-kpi" id="chart-kpi">—</strong>
+              <span class="trend-badge" id="chart-badge" hidden></span>
+            </div>
+            <span class="muted-text" id="chart-range"></span>
+          </div>
+          <div class="chart-wrap" id="chart"></div>
+          <div class="chart-tooltip" id="chart-tooltip" hidden></div>
+        </div>
+
+        <!-- Récords personales (PR) -->
+        <div class="card" id="pr-card"></div>
+
+        <!-- Sesiones recientes -->
+        <div class="subsection-header">
+          <h3 class="subsection-title">Sesiones recientes</h3>
+          <span class="muted-text" id="history-count">0</span>
+        </div>
+        <div class="history-list" id="history-list"></div>
+        <button type="button" class="btn btn-secondary btn-block" id="btn-history-more" hidden>Ver más sesiones</button>
+      </section>
+
+      <!-- ==================== 4. NUTRICIÓN (SIN kg | lb) ==================== -->
+      <section class="tab-view" id="view-nutricion" role="tabpanel" aria-labelledby="tab-nutricion" hidden>
+        <div class="section-top-bar section-top-bar-nowrap">
+          <div class="title-block">
+            <h2 class="section-title">Nutrición</h2>
+            <p class="section-subtitle" id="nutrition-date-label">Hoy</p>
+          </div>
+          <label class="date-icon-btn" for="nutrition-date" title="Elegir cualquier fecha">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <input type="date" id="nutrition-date" class="date-hidden-input" aria-label="Seleccionar fecha de nutrición">
+          </label>
+        </div>
+
+        <!-- Franja semanal interactiva Lun–Dom -->
+        <div class="week-strip" id="nutrition-week-strip" role="group" aria-label="Días de la semana"></div>
+
+        <!-- Tarjeta principal: anillo de calorías + 3 barras de macros -->
+        <div class="card">
+          <div class="nutrition-hero">
+            <div class="ring-wrap ring-wrap-lg">
+              <svg class="ring-svg" viewBox="0 0 140 140" width="128" height="128" aria-hidden="true">
+                <circle class="ring-track" cx="70" cy="70" r="58"/>
+                <circle class="ring-fill" id="kcal-ring-fill" cx="70" cy="70" r="58" stroke-dasharray="364.42" stroke-dashoffset="364.42"/>
+              </svg>
+              <div class="ring-center">
+                <strong class="ring-kcal" id="kcal-consumed">0</strong>
+                <span class="ring-sub" id="kcal-target">/ 2400</span>
+              </div>
+            </div>
+            <div class="nutrition-meta">
+              <span class="kcal-pct-label" id="kcal-percent">0% de la meta</span>
+              <p class="kcal-status" id="kcal-status-text">Faltan 2400 kcal</p>
+              <div class="macros-stack">
+                <div class="macro-row">
+                  <div class="macro-row-head">
+                    <span>Proteínas</span>
+                    <strong id="macro-protein-val">0 / 160 g</strong>
+                  </div>
+                  <div class="progress-track"><div class="progress-fill fill-protein" id="bar-protein"></div></div>
+                </div>
+                <div class="macro-row">
+                  <div class="macro-row-head">
+                    <span>Carbohidratos</span>
+                    <strong id="macro-carbs-val">0 / 260 g</strong>
+                  </div>
+                  <div class="progress-track"><div class="progress-fill fill-carbs" id="bar-carbs"></div></div>
+                </div>
+                <div class="macro-row">
+                  <div class="macro-row-head">
+                    <span>Grasas</span>
+                    <strong id="macro-fat-val">0 / 75 g</strong>
+                  </div>
+                  <div class="progress-track"><div class="progress-fill fill-fat" id="bar-fat"></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="two-col-grid" style="margin-top:14px;">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-open-calc">Calcular meta (IMC)</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-edit-goal">Editar meta</button>
+          </div>
+        </div>
+
+        <!-- Base local de alimentos -->
+        <div class="card">
+          <div class="card-row-header">
+            <h3 class="card-title">Base de alimentos</h3>
+            <button type="button" class="text-action-btn" id="btn-new-custom-food">+ Alimento propio</button>
+          </div>
+          <div class="form-field">
+            <label class="sr-only" for="food-search">Buscar alimento</label>
+            <input type="search" id="food-search" class="input" placeholder="Buscar pollo, arroz, huevo, plátano..." autocomplete="off">
+          </div>
+          <div class="food-results" id="food-results"></div>
+          <div class="food-selected" id="food-selected" hidden></div>
+        </div>
+
+        <!-- Registro manual colapsable -->
+        <details class="card accordion-card" id="manual-meal-details">
+          <summary class="accordion-summary">
+            <span>Registro manual rápido</span>
+            <svg class="accordion-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </summary>
+          <form id="quick-meal-form" class="quick-meal-form" autocomplete="off" novalidate>
+            <div class="form-field">
+              <label class="sr-only" for="qm-name">Nombre de la comida</label>
+              <input type="text" id="qm-name" class="input" placeholder="Ej. Seco de pollo casero" maxlength="60">
+            </div>
+            <div class="macro-input-grid">
+              <div class="form-field">
+                <label class="mini-label" for="qm-kcal">kcal</label>
+                <input type="number" inputmode="decimal" step="any" min="0" id="qm-kcal" class="input input-num" placeholder="0">
+              </div>
+              <div class="form-field">
+                <label class="mini-label" for="qm-protein">Prot (g)</label>
+                <input type="number" inputmode="decimal" step="any" min="0" id="qm-protein" class="input input-num" placeholder="0">
+              </div>
+              <div class="form-field">
+                <label class="mini-label" for="qm-carbs">Carb (g)</label>
+                <input type="number" inputmode="decimal" step="any" min="0" id="qm-carbs" class="input input-num" placeholder="0">
+              </div>
+              <div class="form-field">
+                <label class="mini-label" for="qm-fat">Grasa (g)</label>
+                <input type="number" inputmode="decimal" step="any" min="0" id="qm-fat" class="input input-num" placeholder="0">
+              </div>
+            </div>
+            <div class="quick-meal-actions">
+              <label class="check-inline" for="qm-save-fav">
+                <input type="checkbox" id="qm-save-fav">
+                <span>Guardar en favoritos</span>
+              </label>
+              <button type="submit" class="btn btn-primary btn-sm">Añadir al día</button>
+            </div>
+          </form>
+        </details>
+
+        <!-- Comidas del día -->
+        <div class="subsection-header">
+          <h3 class="subsection-title">Comidas del día</h3>
+          <span class="muted-text" id="meals-count">0</span>
+        </div>
+        <div class="meal-list" id="meals-list"></div>
+
+        <!-- Comidas favoritas -->
+        <div class="subsection-header">
+          <h3 class="subsection-title">Comidas favoritas</h3>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-add-favorite">+ Favorita</button>
+        </div>
+        <div class="fav-list" id="favorites-list"></div>
+      </section>
+
+      <!-- ==================== 5. CALENDARIO ==================== -->
+      <section class="tab-view" id="view-calendario" role="tabpanel" aria-labelledby="tab-calendario" hidden>
+        <div class="section-top-bar section-top-bar-nowrap">
+          <div class="title-block">
+            <h2 class="section-title">Calendario</h2>
+            <p class="section-subtitle">Historial mensual</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-cal-today">Hoy</button>
+        </div>
+
+        <div class="card">
+          <div class="calendar-nav">
+            <button type="button" class="icon-btn icon-btn-subtle" id="btn-cal-prev" aria-label="Mes anterior">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <h3 class="calendar-month-title" id="cal-month-title">Diciembre 2026</h3>
+            <button type="button" class="icon-btn icon-btn-subtle" id="btn-cal-next" aria-label="Mes siguiente">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+          </div>
+
+          <div class="calendar-weekdays" aria-hidden="true">
+            <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
+          </div>
+          <div class="calendar-grid" id="cal-grid" role="grid" aria-label="Calendario mensual"></div>
+
+          <div class="calendar-legend">
+            <span class="cal-legend-item"><i class="cal-dot dot-train"></i>Entreno</span>
+            <span class="cal-legend-item"><i class="cal-dot dot-food"></i>Nutrición</span>
+            <span class="cal-legend-item"><i class="cal-dot dot-goal"></i>Meta cumplida</span>
+          </div>
+        </div>
+
+        <!-- Panel inferior del día seleccionado -->
+        <div class="card" id="cal-day-detail"></div>
+      </section>
+    </main>
+
+    <!-- ==================== NAVEGACIÓN INFERIOR FIJA (5 PESTAÑAS) ==================== -->
+    <nav class="bottom-nav" role="tablist" aria-label="Navegación principal">
+      <button type="button" class="nav-item is-active" role="tab" id="tab-inicio" aria-controls="view-inicio" aria-selected="true" data-tab="inicio">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>
+        <span>Inicio</span>
+      </button>
+
+      <button type="button" class="nav-item" role="tab" id="tab-entrenar" aria-controls="view-entrenar" aria-selected="false" data-tab="entrenar">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5h11M6.5 17.5h11M3 10h2v4H3zM5 8h2.5v8H5zM16.5 8H19v8h-2.5zM19 10h2v4h-2zM7.5 12h9"/></svg>
+        <span>Entreno</span>
+      </button>
+
+      <button type="button" class="nav-item" role="tab" id="tab-progreso" aria-controls="view-progreso" aria-selected="false" data-tab="progreso">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+        <span>Progreso</span>
+      </button>
+
+      <button type="button" class="nav-item" role="tab" id="tab-nutricion" aria-controls="view-nutricion" aria-selected="false" data-tab="nutricion">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z"/><path d="M10 2c1 .5 2 2 2 5"/></svg>
+        <span>Nutrición</span>
+      </button>
+
+      <button type="button" class="nav-item" role="tab" id="tab-calendario" aria-controls="view-calendario" aria-selected="false" data-tab="calendario">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span>Calendario</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Toast de notificaciones -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- ==================== ONBOARDING PASO A PASO ==================== -->
+  <div class="onboarding-overlay" id="onboarding-overlay" hidden role="dialog" aria-modal="true" aria-label="Bienvenida FITWIN">
+    <div class="onboarding-shell">
+      <div class="onboarding-top">
+        <div class="ob-progress-track">
+          <div class="ob-progress-bar" id="ob-progress-bar"></div>
+        </div>
+        <button type="button" class="text-action-btn" id="btn-ob-skip">Omitir</button>
+      </div>
+
+      <div class="onboarding-body" id="ob-body">
+        <!-- Paso 1 -->
+        <div class="ob-step" data-ob-step="1">
+          <div class="ob-logo-wrap">
+            <img src="assets/logo.jpeg" alt="FITWIN" class="ob-logo-img" onerror="this.style.display='none';">
+          </div>
+          <h2 class="ob-title">Bienvenido a FITWIN</h2>
+          <p class="ob-desc">Configura tu perfil en segundos para personalizar tus metas de entrenamiento y nutrición.</p>
+
+          <div class="form-field">
+            <label class="field-label" for="ob-name">Tu nombre</label>
+            <input type="text" id="ob-name" class="input" placeholder="Ej. Enrique" maxlength="32">
+          </div>
+
+          <div class="form-field">
+            <span class="field-label">Foto o avatar</span>
+            <div class="avatar-picker" id="ob-avatar-picker"></div>
+            <label class="btn btn-secondary btn-sm file-btn" for="ob-avatar-file">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span>Subir foto propia</span>
+              <input type="file" id="ob-avatar-file" accept="image/*" hidden>
+            </label>
+          </div>
+        </div>
+
+        <!-- Paso 2 -->
+        <div class="ob-step" data-ob-step="2" hidden>
+          <h2 class="ob-title">Tus datos físicos</h2>
+          <p class="ob-desc">Con estos datos calculamos tu IMC y calorías diarias de mantenimiento.</p>
+
+          <div class="two-col-grid">
+            <div class="form-field">
+              <label class="field-label" for="ob-age">Edad</label>
+              <input type="number" inputmode="numeric" step="1" min="0" data-int id="ob-age" class="input input-num" placeholder="0">
+            </div>
+            <div class="form-field">
+              <label class="field-label" for="ob-sex">Sexo</label>
+              <select id="ob-sex" class="input select-input">
+                <option value="h">Hombre</option>
+                <option value="m">Mujer</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label class="field-label" for="ob-height">Altura</label>
+            <input type="text" inputmode="decimal" id="ob-height" class="input" placeholder="170 o 1.70">
+            <span class="field-help">cm o m, ej. 170 o 1.70 (también acepta coma)</span>
+          </div>
+
+          <div class="form-field">
+            <div class="label-with-switch">
+              <label class="field-label" for="ob-weight" id="ob-weight-label">Peso (kg)</label>
+              <div class="unit-switch" role="group" aria-label="Unidad de peso en bienvenida">
+                <button type="button" class="unit-btn js-unit-btn is-active" data-unit="kg" aria-pressed="true">kg</button>
+                <button type="button" class="unit-btn js-unit-btn" data-unit="lb" aria-pressed="false">lb</button>
+              </div>
+            </div>
+            <input type="number" inputmode="decimal" step="0.5" min="0" id="ob-weight" class="input input-num" placeholder="0">
+          </div>
+
+          <div class="calc-results" id="ob-imc-card">
+            <p class="muted-text">Ingresa altura y peso para ver tu IMC al instante.</p>
+          </div>
+        </div>
+
+        <!-- Paso 3 -->
+        <div class="ob-step" data-ob-step="3" hidden>
+          <h2 class="ob-title">Tu objetivo y rutina</h2>
+          <p class="ob-desc">Podrás cambiarlos cuando quieras desde Entreno o tu perfil.</p>
+
+          <span class="field-label">Objetivo principal</span>
+          <div class="choice-grid" id="ob-goal-grid">
+            <button type="button" class="choice-card is-active" data-ob-goal="volumen">
+              <strong>Ganar músculo</strong>
+              <span>Volumen controlado (+300 kcal)</span>
+            </button>
+            <button type="button" class="choice-card" data-ob-goal="definicion">
+              <strong>Definición</strong>
+              <span>Perder grasa (-400 kcal)</span>
+            </button>
+            <button type="button" class="choice-card" data-ob-goal="fuerza">
+              <strong>Ganar fuerza</strong>
+              <span>Superávit moderado (+150 kcal)</span>
+            </button>
+            <button type="button" class="choice-card" data-ob-goal="mantenimiento">
+              <strong>Mantenimiento</strong>
+              <span>Recomposición equilibrada</span>
+            </button>
+          </div>
+
+          <span class="field-label" style="margin-top:6px;">Metodología de rutina</span>
+          <div class="choice-grid" id="ob-routine-grid"></div>
+        </div>
+
+        <!-- Paso 4 -->
+        <div class="ob-step" data-ob-step="4" hidden>
+          <h2 class="ob-title">Tu plan FITWIN está listo</h2>
+          <p class="ob-desc">Hemos preparado tus metas iniciales basadas en tu perfil.</p>
+          <div class="ob-summary-card" id="ob-summary-card"></div>
+        </div>
+      </div>
+
+      <div class="onboarding-footer">
+        <button type="button" class="btn btn-secondary" id="btn-ob-back" hidden>Atrás</button>
+        <button type="button" class="btn btn-primary" id="btn-ob-next">Continuar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODALES (<dialog>) ==================== -->
+
+  <!-- Modal Perfil y Ajustes -->
+  <dialog class="modal modal-large" id="modal-profile" aria-labelledby="modal-profile-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-profile-title">Perfil y ajustes</h2>
+        <button type="button" class="icon-btn-tiny" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <!-- Sección Mi Perfil -->
+        <div class="settings-section">
+          <h3 class="settings-section-title">Mi perfil</h3>
+          <div class="profile-avatar-row">
+            <div class="profile-avatar-preview" id="profile-avatar-preview"></div>
+            <div class="profile-avatar-actions">
+              <label class="btn btn-secondary btn-sm file-btn" for="profile-avatar-file">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span>Subir foto</span>
+                <input type="file" id="profile-avatar-file" accept="image/*" hidden>
+              </label>
+              <span class="field-help">Comprimida a 200×200 px</span>
+            </div>
+          </div>
+          <div class="avatar-picker" id="profile-avatar-picker"></div>
+
+          <form id="form-profile" class="stack-sm" novalidate>
+            <div class="form-field">
+              <label class="field-label" for="prof-name">Nombre</label>
+              <input type="text" id="prof-name" class="input" placeholder="Tu nombre" maxlength="32">
+            </div>
+            <div class="two-col-grid">
+              <div class="form-field">
+                <label class="field-label" for="prof-age">Edad</label>
+                <input type="number" inputmode="numeric" step="1" min="0" data-int id="prof-age" class="input input-num" placeholder="0">
+              </div>
+              <div class="form-field">
+                <label class="field-label" for="prof-sex">Sexo</label>
+                <select id="prof-sex" class="input select-input">
+                  <option value="h">Hombre</option>
+                  <option value="m">Mujer</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-field">
+              <label class="field-label" for="prof-height">Altura</label>
+              <input type="text" inputmode="decimal" id="prof-height" class="input" placeholder="170 o 1.70">
+              <span class="field-help">cm o m, ej. 170 o 1.70</span>
+            </div>
+            <div class="form-field">
+              <div class="label-with-switch">
+                <label class="field-label" for="prof-weight" id="prof-weight-label">Peso actual (kg)</label>
+                <div class="unit-switch" role="group" aria-label="Unidad de peso en perfil">
+                  <button type="button" class="unit-btn js-unit-btn is-active" data-unit="kg" aria-pressed="true">kg</button>
+                  <button type="button" class="unit-btn js-unit-btn" data-unit="lb" aria-pressed="false">lb</button>
+                </div>
+              </div>
+              <input type="number" inputmode="decimal" step="0.5" min="0" id="prof-weight" class="input input-num" placeholder="0">
+            </div>
+            <div class="prof-imc-badge" id="prof-imc-badge"></div>
+            <button type="submit" class="btn btn-primary btn-block">Guardar perfil</button>
+          </form>
+        </div>
+
+        <!-- Sección Preferencias de entrenamiento -->
+        <div class="settings-section">
+          <h3 class="settings-section-title">Preferencias de entrenamiento</h3>
+          <div class="form-field">
+            <label class="field-label" for="pref-routine">Rutina predeterminada</label>
+            <select id="pref-routine" class="input select-input"></select>
+          </div>
+          <div class="two-col-grid">
+            <div class="form-field">
+              <span class="field-label">Unidad base</span>
+              <div class="unit-switch unit-switch-full" role="group" aria-label="Unidad base">
+                <button type="button" class="unit-btn js-unit-btn is-active" data-unit="kg" aria-pressed="true">kg</button>
+                <button type="button" class="unit-btn js-unit-btn" data-unit="lb" aria-pressed="false">lb</button>
+              </div>
+            </div>
+            <div class="form-field">
+              <label class="field-label" for="pref-rest">Descanso (seg)</label>
+              <select id="pref-rest" class="input select-input">
+                <option value="60">60 s</option>
+                <option value="90">90 s</option>
+                <option value="120">120 s</option>
+                <option value="180">180 s</option>
+              </select>
+            </div>
+          </div>
+          <label class="check-inline" for="pref-auto-rest">
+            <input type="checkbox" id="pref-auto-rest">
+            <span>Iniciar descanso automático al completar serie</span>
+          </label>
+        </div>
+
+        <!-- Sección Apariencia -->
+        <div class="settings-section">
+          <h3 class="settings-section-title">Apariencia</h3>
+          <div class="segmented" role="group" aria-label="Tema de la aplicación">
+            <button type="button" class="seg-btn is-active" id="theme-opt-dark" data-set-theme="dark">Modo oscuro</button>
+            <button type="button" class="seg-btn" id="theme-opt-light" data-set-theme="light">Modo claro</button>
+          </div>
+        </div>
+
+        <!-- Sección Datos y respaldo -->
+        <div class="settings-section">
+          <h3 class="settings-section-title">Datos y respaldo</h3>
+          <div class="settings-stats" id="settings-stats"></div>
+          <div class="settings-actions">
+            <button type="button" class="btn btn-secondary btn-block" id="btn-export-json">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>Exportar respaldo (JSON)</span>
+            </button>
+            <label class="btn btn-secondary btn-block file-btn" for="input-import-json">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span>Importar respaldo (JSON)</span>
+              <input type="file" id="input-import-json" accept="application/json,.json" hidden>
+            </label>
+            <button type="button" class="btn btn-secondary btn-block" id="btn-replay-onboarding">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+              <span>Volver a ver bienvenida</span>
+            </button>
+          </div>
+
+          <div class="danger-zone">
+            <button type="button" class="btn btn-danger-ghost btn-block" id="btn-clear-data">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+              <span>Limpiar todos los datos</span>
+            </button>
+          </div>
+          <p class="settings-hint">FITWIN v3.0 · Almacenamiento local offline. Los pesos se guardan internamente en kg y se convierten automáticamente entre kg y lb.</p>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Modal Confirmación simple -->
+  <dialog class="modal" id="modal-confirm" aria-labelledby="modal-confirm-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-confirm-title">Confirmar acción</h2>
+        <button type="button" class="icon-btn-tiny" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="modal-confirm-message" class="modal-text"></p>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-dialog>Cancelar</button>
+          <button type="button" class="btn btn-danger" id="btn-confirm-ok">Confirmar</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Modal Doble confirmación (escribir BORRAR) -->
+  <dialog class="modal" id="modal-confirm-type" aria-labelledby="modal-confirm-type-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-confirm-type-title">Confirmación final</h2>
+        <button type="button" class="icon-btn-tiny" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="form-confirm-type" class="modal-body" novalidate>
+        <p class="modal-text">Esta acción no se puede deshacer. Escribe <strong>BORRAR</strong> para eliminar todos tus datos y restaurar la configuración inicial.</p>
+        <div class="form-field">
+          <label class="field-label" for="confirm-type-input">Palabra de confirmación</label>
+          <input type="text" id="confirm-type-input" class="input" placeholder="BORRAR" autocomplete="off">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-dialog>Cancelar</button>
+          <button type="submit" class="btn btn-danger" id="btn-confirm-type-ok">Eliminar todo</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Modal Guía de rutina -->
+  <dialog class="modal modal-large" id="modal-routine-guide" aria-labelledby="modal-routine-guide-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-routine-guide-title">Guía de rutina</h2>
+        <button type="button" class="icon-btn-tiny" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div id="routine-guide-body" class="stack-md"></div>
+        <label class="check-inline" for="routine-load-exercises">
+          <input type="checkbox" id="routine-load-exercises">
+          <span>Añadir ejercicios recomendados que falten en mis grupos</span>
+        </label>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-dialog>Cerrar</button>
+          <button type="button" class="btn btn-primary" id="btn-apply-routine">Aplicar objetivos de esta rutina</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Modal Selector de Grupos Musculares -->
+  <dialog class="modal modal-large" id="modal-group-picker" aria-labelledby="modal-group-picker-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-group-picker-title">Añadir grupo muscular</h2>
+        <button type="button" class="icon-btn-tiny" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="form-field">
+          <label class="sr-only" for="group-picker-search">Buscar grupo muscular</label>
+          <input type="search" id="group-picker-search" class="input" placeholder="Buscar Pecho, Glúteos, Hombros..." autocomplete="off">
+        </div>
+        <div class="picker-list" id="group-picker-list"></div>
+        <button type="button" class="btn btn-primary btn-block" id="btn-new-custom-group">Crear grupo personalizado</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Modal Editar / Crear Grupo Muscular -->
+  <dialog class="modal" id="modal-group" aria-labelledby="modal-group-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-group-title">Grupo muscular</h2>
+        <button type="button" class="icon-btn-tiny" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="form-group" class="modal-body" novalidate>
+        <input type="hidden" id="group-id">
+        <div class="form-field">
+          <label class="field-label" for="group-name">Nombre</label>
+          <input type="text" id="group-name" class="input" placeholder="Ej. Hombros" maxlength="32">
+        </div>
+        <div class="form-field">
+          <label class="field-label" for="group-muscle">Ilustración muscular</label>
+          <select id="group-muscle" class="input select-input"></select>
+        </div>
+        <div class="group-svg-preview" id="group-svg-preview"></div>
+        <div class="modal-footer modal-footer-split">
+          <button type="button" class="btn btn-danger-ghost" id="btn-delete-group" hidden>Eliminar</button>
+          <div class="modal-footer-right">
+            <button type="button" class="btn btn-secondary" data-close-dialog>Cancelar</button>
+            <button type="submit" class="btn btn-primary">Guardar</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Modal Biblioteca de Ejercicios -->
+  <dialog class="modal modal-large" id="modal-exercise-picker" aria-labelledby="modal-exercise-picker-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-exercise-picker-title">Añadir ejercicio</h2>
+        <button type="button" class="icon-btn-tiny" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="form-field">
+          <label class="sr-only" for="exercise-picker-search">Buscar ejercicio</label>
+          <input type="search" id="exercise-picker-search" class="input" placeholder="Buscar Press, Curl, Sentadilla..." autocomplete="off">
+        </div>
+        <div class="segmented" role="group" aria-label="Alcance de búsqueda">
+          <button type="button" class="seg-btn is-active" id="picker-scope-group" data-scope="group" aria-pressed="true">Grupo actual</button>
+          <button type="button" class="seg-btn" id="picker-scope-all" data-scope="all" aria-pressed="false">Todos los grupos</button>
+        </div>
+        <div class="picker-list" id="exercise-picker-list"></div>
+        <button type="button" class="btn btn-primary btn-block" id="btn-new-custom-exercise">Crear ejercicio personalizado</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Modal Crear / Editar Ejercicio (incluye RIR objetivo) -->
+  <dialog class="modal" id="modal-exercise" aria-labelledby="modal-exercise-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-exercise-title">Ejercicio</h2>
+        <button type="button" class="icon-btn-tiny" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="form-exercise" class="modal-body" novalidate>
+        <input type="hidden" id="exercise-id">
+        <div class="form-field">
+          <label class="field-label" for="exercise-name">Nombre</label>
+          <input type="text" id="exercise-name" class="input" placeholder="Ej. Curl martillo" maxlength="60">
+        </div>
+        <div class="form-field">
+          <label class="field-label" for="exercise-group">Grupo muscular</label>
+          <select id="exercise-group" class="input select-input"></select>
+        </div>
+        <div class="three-col-grid">
+          <div class="form-field">
+            <label class="field-label" for="exercise-sets">Series</label>
+            <input type="number" inputmode="numeric" step="1" min="0" data-int id="exercise-sets" class="input input-num" placeholder="3">
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="exercise-reps">Reps obj.</label>
+            <input type="text" id="exercise-reps" class="input input-num" placeholder="8-12" maxlength="16">
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="exercise-rir">RIR obj.</label>
+            <input type="text" id="exercise-rir" class="input input-num" placeholder="1-2" maxlength="10">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-dialog>Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Modal Ver Técnica (GIF animado 0.jpg / 1.jpg + YouTube/TikTok/Reels) -->
+  <dialog class="modal modal-large" id="modal-technique" aria-labelledby="modal-technique-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-technique-title">Técnica</h2>
+        <button type="button" class="icon-btn-tiny" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="tech-viewer" id="tech-viewer">
+          <img id="tech-anim-img" class="tech-anim-img" alt="Demostración del ejercicio" src="">
+          <div class="tech-viewer-controls">
+            <span class="tech-phase-pill" id="tech-phase-pill">Posición 1 / 2</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-tech-play-toggle">Pausar</button>
+          </div>
+        </div>
+
+        <div class="tech-badge" id="tech-badge"></div>
+
+        <div class="tech-points" id="tech-points"></div>
+
+        <form id="form-tech-edit" class="stack-sm" hidden novalidate>
+          <div class="form-field">
+            <label class="field-label" for="tech-setup">Posición inicial</label>
+            <textarea id="tech-setup" class="input textarea" rows="2" placeholder="Describe la postura inicial..."></textarea>
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="tech-execution">Ejecución</label>
+            <textarea id="tech-execution" class="input textarea" rows="2" placeholder="Describe cómo realizar el movimiento..."></textarea>
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="tech-tip">Error común / tip de seguridad</label>
+            <textarea id="tech-tip" class="input textarea" rows="2" placeholder="Consejo clave o error a evitar..."></textarea>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-tech-cancel">Cancelar</button>
+            <button type="submit" class="btn btn-primary btn-sm">Guardar guía</button>
+          </div>
+        </form>
+
+        <button type="button" class="btn btn-secondary btn-sm btn-block" id="btn-tech-edit-toggle">Editar guía</button>
+
+        <div class="tech-videos-section">
+          <h3 class="settings-section-title">Videos reales</h3>
+          <div class="two-col-grid">
+            <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" id="link-tech-youtube">Buscar en YouTube</a>
+            <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" id="link-tech-tiktok">Buscar en TikTok</a>
+          </div>
+
+          <form id="form-tech-url" class="stack-sm" novalidate style="margin-top:8px;">
+            <label class="field-label" for="tech-video-url">Enlace propio guardado</label>
+            <div class="url-row">
+              <input type="url" id="tech-video-url" class="input" placeholder="Pega un link de YouTube, TikTok o Instagram Reel...">
+              <button type="submit" class="btn btn-primary btn-sm">Guardar</button>
+            </div>
+          </form>
+
+          <div class="saved-video-card" id="saved-video-card" hidden>
+            <div class="saved-video-info">
+              <span class="mini-pill" id="saved-video-platform">YouTube</span>
+              <span class="muted-text" id="saved-video-host">youtube.com</span>
+            </div>
+            <div class="saved-video-actions">
+              <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" id="link-tech-custom">Abrir video guardado</a>
+              <button type="button" class="icon-btn-tiny danger" id="btn-tech-delete-url" aria-label="Eliminar enlace guardado" title="Eliminar enlace">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Modal Editar Sesión -->
+  <dialog class="modal modal-large" id="modal-session" aria-labelledby="modal-session-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-session-title">Editar sesión</h2>
+        <button type="button" class="icon-btn-tiny" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="form-session" class="modal-body" novalidate>
+        <input type="hidden" id="edit-session-id">
+        <div class="form-field">
+          <label class="field-label" for="edit-session-date">Fecha</label>
+          <input type="date" id="edit-session-date" class="input">
+        </div>
+        <div id="edit-session-entries" class="edit-session-entries"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-dialog>Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar cambios</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Modal Meta manual de Nutrición -->
+  <dialog class="modal" id="modal-goal" aria-labelledby="modal-goal-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-goal-title">Editar meta diaria</h2>
+        <button type="button" class="icon-btn-tiny" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="form-goal" class="modal-body" novalidate>
+        <div class="two-col-grid">
+          <div class="form-field">
+            <label class="field-label" for="goal-kcal">Calorías (kcal)</label>
+            <input type="number" inputmode="numeric" step="1" min="0" data-int id="goal-kcal" class="input input-num" placeholder="0">
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="goal-protein">Proteína (g)</label>
+            <input type="number" inputmode="numeric" step="1" min="0" data-int id="goal-protein" class="input input-num" placeholder="0">
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="goal-carbs">Carbohidratos (g)</label>
+            <input type="number" inputmode="numeric" step="1" min="0" data-int id="goal-carbs" class="input input-num" placeholder="0">
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="goal-fat">Grasas (g)</label>
+            <input type="number" inputmode="numeric" step="1" min="0" data-int id="goal-fat" class="input input-num" placeholder="0">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-dialog>Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar meta</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Modal Calculadora IMC y Metas -->
+  <dialog class="modal modal-large" id="modal-calculator" aria-labelledby="modal-calculator-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-calculator-title">Calculadora IMC y metas</h2>
+        <button type="button" class="icon-btn-tiny" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="form-calculator" class="modal-body" novalidate>
+        <div class="form-field">
+          <div class="label-with-switch">
+            <label class="field-label" for="calc-weight" id="calc-weight-label">Peso (kg)</label>
+            <div class="unit-switch" role="group" aria-label="Unidad de peso en calculadora">
+              <button type="button" class="unit-btn js-unit-btn is-active" data-unit="kg" aria-pressed="true">kg</button>
+              <button type="button" class="unit-btn js-unit-btn" data-unit="lb" aria-pressed="false">lb</button>
+            </div>
+          </div>
+          <input type="number" inputmode="decimal" step="0.5" min="0" id="calc-weight" class="input input-num" placeholder="0">
+        </div>
+
+        <div class="form-field">
+          <label class="field-label" for="calc-height">Altura</label>
+          <input type="text" inputmode="decimal" id="calc-height" class="input" placeholder="170 o 1.70">
+          <span class="field-help">cm o m, ej. 170 o 1.70</span>
+        </div>
+
+        <div class="two-col-grid">
+          <div class="form-field">
+            <label class="field-label" for="calc-age">Edad</label>
+            <input type="number" inputmode="numeric" step="1" min="0" data-int id="calc-age" class="input input-num" placeholder="0">
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="calc-sex">Sexo</label>
+            <select id="calc-sex" class="input select-input">
+              <option value="h">Hombre</option>
+              <option value="m">Mujer</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label class="field-label" for="calc-activity">Nivel de actividad</label>
+          <select id="calc-activity" class="input select-input">
+            <option value="sedentario">Sedentario (poco o nada de ejercicio)</option>
+            <option value="ligero">Ligero (1–3 días/semana)</option>
+            <option value="moderado" selected>Moderado (3–5 días/semana)</option>
+            <option value="alto">Alto (6–7 días/semana)</option>
+            <option value="muy_alto">Muy alto (entreno intenso diario)</option>
+          </select>
+        </div>
+
+        <div class="form-field">
+          <span class="field-label">Objetivo</span>
+          <div class="segmented segmented-4" role="group" aria-label="Objetivo calórico">
+            <button type="button" class="seg-btn" data-goal-type="definicion" aria-pressed="false">Definición</button>
+            <button type="button" class="seg-btn is-active" data-goal-type="mantenimiento" aria-pressed="true">Mantener</button>
+            <button type="button" class="seg-btn" data-goal-type="fuerza" aria-pressed="false">Fuerza</button>
+            <button type="button" class="seg-btn" data-goal-type="volumen" aria-pressed="false">Volumen</button>
+          </div>
+        </div>
+
+        <div class="calc-results" id="calc-results">
+          <p class="muted-text">Ingresa peso, altura y edad para calcular tu IMC y meta sugerida.</p>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-dialog>Cerrar</button>
+          <button type="submit" class="btn btn-primary">Aplicar a mi meta</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Modal Comida / Favorita (con autocompletador conectado a base de alimentos) -->
+  <dialog class="modal" id="modal-meal" aria-labelledby="modal-meal-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-meal-title">Editar comida</h2>
+        <button type="button" class="icon-btn-tiny" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="form-meal" class="modal-body" novalidate>
+        <input type="hidden" id="meal-mode">
+        <input type="hidden" id="meal-id">
+        <input type="hidden" id="meal-date">
+
+        <!-- Autocompletador de alimentos -->
+        <div class="fav-autocomplete" id="meal-autocomplete-wrap">
+          <label class="field-label" for="meal-food-search">Autocompletar desde base de alimentos</label>
+          <input type="search" id="meal-food-search" class="input" placeholder="Buscar pollo, avena, huevo..." autocomplete="off">
+          <div class="autocomplete-list" id="meal-food-suggestions" hidden></div>
+          <div class="qty-row" id="meal-food-qty-row" hidden style="margin-top:6px;">
+            <label class="field-label" for="meal-food-qty" id="meal-food-qty-label">Cantidad (g)</label>
+            <input type="number" inputmode="decimal" step="any" min="0" id="meal-food-qty" class="input input-num" placeholder="100">
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label class="field-label" for="meal-name">Nombre</label>
+          <input type="text" id="meal-name" class="input" placeholder="Ej. Yogurt griego con fruta" maxlength="60">
+        </div>
+        <div class="macro-input-grid">
+          <div class="form-field">
+            <label class="mini-label" for="meal-kcal">kcal</label>
+            <input type="number" inputmode="decimal" step="any" min="0" id="meal-kcal" class="input input-num" placeholder="0">
+          </div>
+          <div class="form-field">
+            <label class="mini-label" for="meal-protein">Prot (g)</label>
+            <input type="number" inputmode="decimal" step="any" min="0" id="meal-protein" class="input input-num" placeholder="0">
+          </div>
+          <div class="form-field">
+            <label class="mini-label" for="meal-carbs">Carb (g)</label>
+            <input type="number" inputmode="decimal" step="any" min="0" id="meal-carbs" class="input input-num" placeholder="0">
+          </div>
+          <div class="form-field">
+            <label class="mini-label" for="meal-fat">Grasa (g)</label>
+            <input type="number" inputmode="decimal" step="any" min="0" id="meal-fat" class="input input-num" placeholder="0">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-dialog>Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Modal Crear alimento propio -->
+  <dialog class="modal" id="modal-custom-food" aria-labelledby="modal-custom-food-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-custom-food-title">Nuevo alimento propio</h2>
+        <button type="button" class="icon-btn-tiny" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="form-custom-food" class="modal-body" novalidate>
+        <div class="form-field">
+          <label class="field-label" for="cf-name">Nombre del alimento</label>
+          <input type="text" id="cf-name" class="input" placeholder="Ej. Tigrillo casero" maxlength="60">
+        </div>
+        <div class="two-col-grid">
+          <div class="form-field">
+            <label class="field-label" for="cf-base">Base de cálculo</label>
+            <select id="cf-base" class="input select-input">
+              <option value="100g">Por 100 g</option>
+              <option value="unidad">Por unidad / porción</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="cf-unit-label">Etiqueta</label>
+            <input type="text" id="cf-unit-label" class="input" placeholder="g, unidad, scoop..." maxlength="20">
+          </div>
+        </div>
+        <div class="macro-input-grid">
+          <div class="form-field">
+            <label class="mini-label" for="cf-kcal">kcal</label>
+            <input type="number" inputmode="decimal" step="any" min="0" id="cf-kcal" class="input input-num" placeholder="0">
+          </div>
+          <div class="form-field">
+            <label class="mini-label" for="cf-protein">Prot (g)</label>
+            <input type="number" inputmode="decimal" step="any" min="0" id="cf-protein" class="input input-num" placeholder="0">
+          </div>
+          <div class="form-field">
+            <label class="mini-label" for="cf-carbs">Carb (g)</label>
+            <input type="number" inputmode="decimal" step="any" min="0" id="cf-carbs" class="input input-num" placeholder="0">
+          </div>
+          <div class="form-field">
+            <label class="mini-label" for="cf-fat">Grasa (g)</label>
+            <input type="number" inputmode="decimal" step="any" min="0" id="cf-fat" class="input input-num" placeholder="0">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-dialog>Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar alimento</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
