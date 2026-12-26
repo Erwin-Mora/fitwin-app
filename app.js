@@ -6,7 +6,7 @@
   'use strict';
 
   // -------------------- Constantes globales --------------------
-  const APP_VERSION = '3.5.1';
+  const APP_VERSION = '3.5.2';
   const LAST_QUOTE_IDX_KEY = 'fitwin_last_quote_idx';
   const STORAGE_KEY = 'fitwin_data_v1'; // Clave histórica para compatibilidad total
   const BACKUP_V1_KEY = 'fitwin_backup_v1';
@@ -1910,15 +1910,35 @@
     }, 2800);
   }
 
-  // -------------------- Modales (<dialog>) --------------------
+  // -------------------- Modales (<dialog>) y bloqueo de scroll --------------------
+  let lockedScrollY = 0;
+
+  function lockBodyScroll() {
+    if (document.body.classList.contains('modal-open')) return;
+    lockedScrollY = window.scrollY || window.pageYOffset || 0;
+    document.body.classList.add('modal-open');
+    document.body.style.top = `-${lockedScrollY}px`;
+  }
+
+  function unlockBodyScrollIfIdle() {
+    if (document.querySelector('dialog[open]')) return;
+    if (!document.body.classList.contains('modal-open')) return;
+    const restoreY = lockedScrollY;
+    document.body.classList.remove('modal-open');
+    document.body.style.top = '';
+    window.scrollTo(0, restoreY);
+  }
+
   function openDialog(id) {
     const dialog = document.getElementById(id);
     if (!dialog) return;
+    lockBodyScroll();
     if (typeof dialog.showModal === 'function') {
       if (!dialog.open) dialog.showModal();
     } else {
       dialog.setAttribute('open', '');
     }
+    if (!dialog.open && !dialog.hasAttribute('open')) unlockBodyScrollIfIdle();
   }
 
   function closeDialog(dialog) {
@@ -1926,8 +1946,10 @@
     if (dialog.id === 'modal-technique') stopTechAnimInterval();
     if (typeof dialog.close === 'function') {
       if (dialog.open) dialog.close();
+      else unlockBodyScrollIfIdle();
     } else {
       dialog.removeAttribute('open');
+      unlockBodyScrollIfIdle();
     }
   }
 
@@ -1952,8 +1974,12 @@
       dialog.addEventListener('click', (e) => {
         if (e.target === dialog) closeDialog(dialog);
       });
+    });
+
+    document.querySelectorAll('dialog').forEach((dialog) => {
       dialog.addEventListener('close', () => {
         if (dialog.id === 'modal-technique') stopTechAnimInterval();
+        unlockBodyScrollIfIdle();
       });
     });
 
@@ -2225,7 +2251,15 @@
     if (cfg.placeholder) searchInput.placeholder = cfg.placeholder;
     renderCustomSelectOptions('');
     const dlg = document.getElementById('modal-custom-select');
-    if (dlg && !dlg.open) dlg.showModal();
+    if (dlg) {
+      lockBodyScroll();
+      if (typeof dlg.showModal === 'function') {
+        if (!dlg.open) dlg.showModal();
+      } else {
+        dlg.setAttribute('open', '');
+      }
+      if (!dlg.open && !dlg.hasAttribute('open')) unlockBodyScrollIfIdle();
+    }
     if (cfg.search) setTimeout(() => searchInput.focus(), 60);
     else {
       setTimeout(() => {
