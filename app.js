@@ -6,7 +6,8 @@
   'use strict';
 
   // -------------------- Constantes globales --------------------
-  const APP_VERSION = '3.4.0';
+  const APP_VERSION = '3.5.0';
+  const LAST_QUOTE_IDX_KEY = 'fitwin_last_quote_idx';
   const STORAGE_KEY = 'fitwin_data_v1'; // Clave histórica para compatibilidad total
   const BACKUP_V1_KEY = 'fitwin_backup_v1';
   const BACKUP_V2_KEY = 'fitwin_backup_v2';
@@ -1135,16 +1136,42 @@
     };
   }
 
-  // -------------------- Helpers de avatar --------------------
-  function getAvatarMarkup(profileObj = state.profile) {
-    if (profileObj && profileObj.avatarType === 'custom' && profileObj.avatarDataUrl) {
-      return `<img src="${escapeHtml(profileObj.avatarDataUrl)}" alt="Foto de perfil">`;
+  // -------------------- Helpers de avatar (conserva foto personalizada) --------------------
+  function getProfileCustomPhoto(profileObj = state.profile) {
+    if (!profileObj) return '';
+    if (typeof profileObj.customPhoto === 'string' && profileObj.customPhoto.startsWith('data:image/')) {
+      return profileObj.customPhoto;
     }
-    const avId = (profileObj && profileObj.avatarId) || 'logo';
-    if (avId === 'logo') {
+    if (typeof profileObj.avatarDataUrl === 'string' && profileObj.avatarDataUrl.startsWith('data:image/')) {
+      return profileObj.avatarDataUrl;
+    }
+    return '';
+  }
+
+  function getProfileActiveAvatar(profileObj = state.profile) {
+    if (!profileObj) return 'logo';
+    const photo = getProfileCustomPhoto(profileObj);
+    if (profileObj.avatar === 'custom' && photo) return 'custom';
+    if (typeof profileObj.avatar === 'string' && AVATAR_PRESETS.some((a) => a.id === profileObj.avatar)) {
+      return profileObj.avatar;
+    }
+    if (profileObj.avatarType === 'custom' && photo) return 'custom';
+    if (typeof profileObj.avatarId === 'string' && AVATAR_PRESETS.some((a) => a.id === profileObj.avatarId)) {
+      return profileObj.avatarId;
+    }
+    return 'logo';
+  }
+
+  function getAvatarMarkup(profileObj = state.profile) {
+    const photo = getProfileCustomPhoto(profileObj);
+    const activeAv = getProfileActiveAvatar(profileObj);
+    if (activeAv === 'custom' && photo) {
+      return `<img src="${escapeHtml(photo)}" alt="Foto de perfil">`;
+    }
+    if (activeAv === 'logo') {
       return '<img src="icon.png.jpeg" alt="FITWIN" onerror="this.style.display=\'none\';">';
     }
-    const found = AVATAR_PRESETS.find((a) => a.id === avId);
+    const found = AVATAR_PRESETS.find((a) => a.id === activeAv);
     if (found && found.svg) return found.svg;
     return '<img src="icon.png.jpeg" alt="FITWIN">';
   }
@@ -1317,7 +1344,10 @@
     const routine = ROUTINES[targetId];
     if (!routine) return;
     // Revertir inmediatamente el selector para que si cancela conserve el valor actual
-    if (sourceSelectEl) sourceSelectEl.value = currentId;
+    if (sourceSelectEl) {
+      sourceSelectEl.value = currentId;
+      syncCustomSelect(sourceSelectEl);
+    }
 
     askConfirm(
       'Cambiar rutina',
@@ -1328,7 +1358,10 @@
         saveState();
         refreshAll();
         const prefSel = document.getElementById('pref-routine');
-        if (prefSel) prefSel.value = routine.id;
+        if (prefSel) {
+          prefSel.value = routine.id;
+          syncCustomSelect(prefSel);
+        }
         showToast(`Rutina "${routine.name}" cargada`);
       },
       'Cambiar rutina'
@@ -1353,6 +1386,8 @@
       },
       profile: {
         name: '',
+        avatar: 'logo',
+        customPhoto: '',
         avatarType: 'preset',
         avatarId: 'logo',
         avatarDataUrl: '',
@@ -1486,6 +1521,13 @@
       const wg = Number(m.settings.weeklyGoal);
       m.settings.weeklyGoal = Number.isInteger(wg) && wg >= 1 && wg <= 7 ? wg : null;
     }
+    // Migración segura v3.5.0: conservar foto personalizada independientemente del avatar activo
+    if (m.profile && typeof m.profile === 'object') {
+      const photo = getProfileCustomPhoto(m.profile);
+      m.profile.customPhoto = photo;
+      m.profile.avatarDataUrl = photo;
+      m.profile.avatar = getProfileActiveAvatar(m.profile);
+    }
 
     return m;
   }
@@ -1507,13 +1549,15 @@
     const rp = raw.profile || {};
     const validAct = ['sedentario', 'ligero', 'moderado', 'alto', 'muy_alto'];
     const validGoals = ['definicion', 'mantenimiento', 'fuerza', 'volumen'];
+    const customPhoto = getProfileCustomPhoto(rp);
+    const activeAv = getProfileActiveAvatar({ ...rp, customPhoto });
     const profile = {
       name: typeof rp.name === 'string' ? rp.name.trim().slice(0, 32) : '',
-      avatarType: rp.avatarType === 'custom' && typeof rp.avatarDataUrl === 'string' && rp.avatarDataUrl.startsWith('data:image/')
-        ? 'custom'
-        : 'preset',
-      avatarId: AVATAR_PRESETS.some((a) => a.id === rp.avatarId) ? rp.avatarId : 'logo',
-      avatarDataUrl: typeof rp.avatarDataUrl === 'string' && rp.avatarDataUrl.startsWith('data:image/') ? rp.avatarDataUrl : '',
+      avatar: activeAv,
+      customPhoto,
+      avatarType: activeAv === 'custom' && customPhoto ? 'custom' : 'preset',
+      avatarId: activeAv === 'custom' ? (AVATAR_PRESETS.some((a) => a.id === rp.avatarId) ? rp.avatarId : 'logo') : activeAv,
+      avatarDataUrl: customPhoto,
       weightKg: Number.isFinite(Number(rp.weightKg)) && Number(rp.weightKg) > 0 ? Number(rp.weightKg) : null,
       heightCm: Number.isFinite(Number(rp.heightCm)) && Number(rp.heightCm) > 0 ? Number(rp.heightCm) : null,
       age: Number.isFinite(Number(rp.age)) && Number(rp.age) > 0 ? Math.round(Number(rp.age)) : null,
@@ -1768,12 +1812,19 @@
   // Onboarding temporal
   let obStep = 1;
   let obTemp = {
+    avatar: getProfileActiveAvatar(state.profile),
+    customPhoto: getProfileCustomPhoto(state.profile),
     avatarType: state.profile.avatarType,
     avatarId: state.profile.avatarId,
-    avatarDataUrl: state.profile.avatarDataUrl,
+    avatarDataUrl: getProfileCustomPhoto(state.profile),
     goalType: state.profile.goalType || 'volumen',
     routine: normalizeRoutineId(state.settings.activeRoutine)
   };
+
+  let sessionQuoteIndex = 0;
+  let splashTimeoutId = null;
+  let splashDismissed = false;
+  let activeCustomSelectId = null;
 
   let toastTimeout = null;
   let pendingConfirmAction = null;
@@ -2059,12 +2110,204 @@
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
+  // -------------------- Selectores personalizados (Bottom-Sheet Lima Atlético) --------------------
+  const CUSTOM_SELECT_CONFIG = {
+    'routine-select': { title: 'Metodología de entrenamiento', search: false },
+    'progress-exercise-select': { title: 'Seleccionar ejercicio', search: true, placeholder: 'Buscar ejercicio o grupo...', parseCount: true },
+    'pref-routine': { title: 'Rutina predeterminada', search: false },
+    'pref-weekly-goal': { title: 'Meta semanal de entrenos', search: false },
+    'pref-rest': { title: 'Tiempo de descanso', search: false },
+    'prof-sex': { title: 'Sexo', search: false },
+    'ob-sex': { title: 'Sexo', search: false },
+    'calc-sex': { title: 'Sexo', search: false },
+    'group-muscle': { title: 'Ilustración muscular', search: true, placeholder: 'Buscar músculo...', showMuscleThumb: true },
+    'exercise-group': { title: 'Grupo muscular', search: false },
+    'calc-activity': { title: 'Nivel de actividad', search: false },
+    'cf-base': { title: 'Base de cálculo', search: false }
+  };
+
+  function syncCustomSelect(selectElOrId) {
+    const sel = typeof selectElOrId === 'string' ? document.getElementById(selectElOrId) : selectElOrId;
+    if (!sel || !sel.id) return;
+    const trigger = document.querySelector(`.custom-select-trigger[data-select-for="${CSS.escape(sel.id)}"]`);
+    if (!trigger) return;
+    const labelEl = trigger.querySelector('.cs-trigger-label');
+    if (!labelEl) return;
+    const selectedOpt = sel.options[sel.selectedIndex] || sel.options[0];
+    labelEl.textContent = selectedOpt ? selectedOpt.textContent : 'Seleccionar';
+  }
+
+  function syncAllCustomSelects() {
+    document.querySelectorAll('.custom-select-trigger[data-select-for]').forEach((btn) => {
+      syncCustomSelect(btn.dataset.selectFor);
+    });
+  }
+
+  function renderCustomSelectOptions(query = '') {
+    const optionsEl = document.getElementById('cs-options');
+    const sel = activeCustomSelectId ? document.getElementById(activeCustomSelectId) : null;
+    if (!optionsEl || !sel) return;
+    const cfg = CUSTOM_SELECT_CONFIG[activeCustomSelectId] || {};
+    const q = normalizeText(query);
+    const currentVal = sel.value;
+
+    let html = '';
+    let matchCount = 0;
+
+    const buildOptionBtn = (opt) => {
+      const rawText = opt.textContent || '';
+      let mainText = rawText;
+      let countBadge = '';
+      if (cfg.parseCount) {
+        const m = rawText.match(/^(.*?)\s+\((\d+)\)$/);
+        if (m) {
+          mainText = m[1];
+          countBadge = `${m[2]} ses.`;
+        }
+      }
+      const isSelected = opt.value === currentVal;
+      const thumb = cfg.showMuscleThumb
+        ? `<img src="${getMuscleImage(opt.value)}" alt="" class="sheet-option-thumb" loading="lazy">`
+        : '';
+      matchCount += 1;
+      return `
+        <button
+          type="button"
+          class="sheet-option ${isSelected ? 'is-selected' : ''}"
+          role="option"
+          aria-selected="${isSelected}"
+          data-cs-value="${escapeHtml(opt.value)}"
+          ${opt.disabled ? 'disabled' : ''}
+        >
+          <span class="sheet-option-main">
+            ${thumb}
+            <span class="sheet-option-text">${escapeHtml(mainText)}</span>
+          </span>
+          <span class="sheet-option-right">
+            ${countBadge ? `<span class="sheet-option-count">${escapeHtml(countBadge)}</span>` : ''}
+            ${isSelected ? `<span class="sheet-option-check" aria-hidden="true">${icon('check', 18)}</span>` : ''}
+          </span>
+        </button>
+      `;
+    };
+
+    for (const child of Array.from(sel.children)) {
+      if (child.tagName === 'OPTGROUP') {
+        const groupLabel = child.getAttribute('label') || '';
+        const groupOpts = Array.from(child.children).filter((o) => {
+          if (!q) return true;
+          return normalizeText(o.textContent).includes(q) || normalizeText(groupLabel).includes(q);
+        });
+        if (!groupOpts.length) continue;
+        html += `<div class="sheet-group-label">${escapeHtml(groupLabel)}</div>`;
+        html += groupOpts.map(buildOptionBtn).join('');
+      } else if (child.tagName === 'OPTION') {
+        if (q && !normalizeText(child.textContent).includes(q)) continue;
+        html += buildOptionBtn(child);
+      }
+    }
+
+    optionsEl.innerHTML = matchCount > 0
+      ? html
+      : '<div class="empty-state"><strong>Sin coincidencias</strong>Prueba con otro término de búsqueda.</div>';
+  }
+
+  function openCustomSelectSheet(selectId) {
+    const sel = document.getElementById(selectId);
+    if (!sel) return;
+    activeCustomSelectId = selectId;
+    const cfg = CUSTOM_SELECT_CONFIG[selectId] || { title: 'Seleccionar', search: false };
+    document.getElementById('cs-sheet-title').textContent = cfg.title;
+    const searchWrap = document.getElementById('cs-search-wrap');
+    const searchInput = document.getElementById('cs-search-input');
+    searchWrap.hidden = !cfg.search;
+    searchInput.value = '';
+    if (cfg.placeholder) searchInput.placeholder = cfg.placeholder;
+    renderCustomSelectOptions('');
+    const dlg = document.getElementById('modal-custom-select');
+    if (dlg && !dlg.open) dlg.showModal();
+    if (cfg.search) setTimeout(() => searchInput.focus(), 60);
+    else {
+      setTimeout(() => {
+        const selItem = dlg.querySelector('.sheet-option.is-selected');
+        if (selItem) selItem.scrollIntoView({ block: 'nearest' });
+      }, 40);
+    }
+  }
+
+  // -------------------- Splash in-app y frases aleatorias --------------------
+  function pickRandomQuoteIndex(excludeIdx = null) {
+    let prev = excludeIdx;
+    if (prev === null || !Number.isInteger(prev)) {
+      try {
+        const stored = parseInt(localStorage.getItem(LAST_QUOTE_IDX_KEY), 10);
+        prev = Number.isInteger(stored) ? stored : -1;
+      } catch (_err) {
+        prev = -1;
+      }
+    }
+    if (DAILY_QUOTES.length <= 1) return 0;
+    let next = Math.floor(Math.random() * DAILY_QUOTES.length);
+    if (next === prev) next = (next + 1 + Math.floor(Math.random() * (DAILY_QUOTES.length - 1))) % DAILY_QUOTES.length;
+    try { localStorage.setItem(LAST_QUOTE_IDX_KEY, String(next)); } catch (_err) { /* ignorar */ }
+    return next;
+  }
+
+  function dismissSplash() {
+    if (splashDismissed) return;
+    splashDismissed = true;
+    if (splashTimeoutId) {
+      clearTimeout(splashTimeoutId);
+      splashTimeoutId = null;
+    }
+    const overlay = document.getElementById('splash-overlay');
+    if (!overlay) return;
+    overlay.classList.add('is-hiding');
+    setTimeout(() => {
+      overlay.hidden = true;
+    }, 360);
+  }
+
+  function initSplashOverlay() {
+    sessionQuoteIndex = pickRandomQuoteIndex();
+    const splashQuote = document.getElementById('splash-quote');
+    if (splashQuote) splashQuote.textContent = DAILY_QUOTES[sessionQuoteIndex];
+    const overlay = document.getElementById('splash-overlay');
+    if (!overlay) return;
+    overlay.addEventListener('click', dismissSplash);
+    splashTimeoutId = setTimeout(dismissSplash, 1800);
+  }
+
+  function cycleHomeQuote() {
+    const quoteEl = document.getElementById('home-quote');
+    if (!quoteEl) return;
+    quoteEl.classList.add('is-swapping');
+    setTimeout(() => {
+      sessionQuoteIndex = pickRandomQuoteIndex(sessionQuoteIndex);
+      quoteEl.textContent = DAILY_QUOTES[sessionQuoteIndex];
+      quoteEl.classList.remove('is-swapping');
+    }, 150);
+  }
+
   // -------------------- Renderizar selector de avatares --------------------
-  function renderAvatarPicker(containerId, selectedType, selectedId, customDataUrl) {
+  function renderAvatarPicker(containerId, activeAvatar, customPhoto) {
     const el = document.getElementById(containerId);
     if (!el) return;
-    el.innerHTML = AVATAR_PRESETS.map((av) => {
-      const isActive = selectedType !== 'custom' && selectedId === av.id;
+    const hasCustom = Boolean(customPhoto && typeof customPhoto === 'string' && customPhoto.startsWith('data:image/'));
+    el.classList.toggle('has-custom-photo', hasCustom);
+
+    let html = '';
+    if (hasCustom) {
+      const isCustomActive = activeAvatar === 'custom';
+      html += `
+        <button type="button" class="avatar-choice ${isCustomActive ? 'is-active' : ''}" data-avatar-id="custom" title="Tu foto" aria-label="Usar tu foto personalizada">
+          <img src="${escapeHtml(customPhoto)}" alt="Tu foto">
+        </button>
+      `;
+    }
+
+    html += AVATAR_PRESETS.map((av) => {
+      const isActive = activeAvatar === av.id || (!hasCustom && activeAvatar === 'custom' && av.id === 'logo');
       const inner = av.id === 'logo'
         ? '<img src="icon.png.jpeg" alt="FITWIN">'
         : av.svg;
@@ -2074,14 +2317,16 @@
         </button>
       `;
     }).join('');
-    if (selectedType === 'custom' && customDataUrl && containerId === 'profile-avatar-picker') {
-      document.getElementById('profile-avatar-preview').innerHTML = `<img src="${escapeHtml(customDataUrl)}" alt="Foto subida">`;
-    } else if (containerId === 'profile-avatar-picker') {
+
+    el.innerHTML = html;
+
+    if (containerId === 'profile-avatar-picker') {
       document.getElementById('profile-avatar-preview').innerHTML = getAvatarMarkup({
-        avatarType: selectedType,
-        avatarId: selectedId,
-        avatarDataUrl: customDataUrl
+        avatar: activeAvatar,
+        customPhoto: hasCustom ? customPhoto : ''
       });
+      const remBtn = document.getElementById('btn-remove-custom-photo');
+      if (remBtn) remBtn.hidden = !hasCustom;
     }
   }
 
@@ -2090,10 +2335,14 @@
   // ==========================================================
   function showOnboarding() {
     obStep = 1;
+    const savedPhoto = getProfileCustomPhoto(state.profile);
+    const savedAv = getProfileActiveAvatar(state.profile);
     obTemp = {
-      avatarType: state.profile.avatarType || 'preset',
-      avatarId: state.profile.avatarId || 'logo',
-      avatarDataUrl: state.profile.avatarDataUrl || '',
+      avatar: savedAv,
+      customPhoto: savedPhoto,
+      avatarType: savedAv === 'custom' && savedPhoto ? 'custom' : 'preset',
+      avatarId: savedAv === 'custom' ? 'logo' : savedAv,
+      avatarDataUrl: savedPhoto,
       goalType: state.profile.goalType || 'volumen',
       routine: normalizeRoutineId(state.settings.activeRoutine)
     };
@@ -2101,10 +2350,11 @@
     document.getElementById('ob-name').value = state.profile.name || '';
     document.getElementById('ob-age').value = state.profile.age ? String(state.profile.age) : '';
     document.getElementById('ob-sex').value = state.profile.sex || 'h';
+    syncCustomSelect('ob-sex');
     document.getElementById('ob-height').value = state.profile.heightCm ? String(state.profile.heightCm) : '';
     document.getElementById('ob-weight').value = state.profile.weightKg ? formatWeight(state.profile.weightKg, false) : '';
 
-    renderAvatarPicker('ob-avatar-picker', obTemp.avatarType, obTemp.avatarId, obTemp.avatarDataUrl);
+    renderAvatarPicker('ob-avatar-picker', obTemp.avatar, obTemp.customPhoto);
 
     const routineGrid = document.getElementById('ob-routine-grid');
     routineGrid.innerHTML = Object.values(ROUTINES).map((r) => `
@@ -2225,9 +2475,11 @@
       state.profile = {
         ...state.profile,
         name,
-        avatarType: obTemp.avatarType,
-        avatarId: obTemp.avatarId,
-        avatarDataUrl: obTemp.avatarDataUrl,
+        avatar: obTemp.avatar,
+        customPhoto: obTemp.customPhoto || '',
+        avatarType: obTemp.avatar === 'custom' && obTemp.customPhoto ? 'custom' : 'preset',
+        avatarId: obTemp.avatar === 'custom' ? 'logo' : obTemp.avatar,
+        avatarDataUrl: obTemp.customPhoto || '',
         age: Number.isFinite(age) && age > 0 ? Math.round(age) : state.profile.age,
         sex,
         heightCm: hCm || state.profile.heightCm,
@@ -2277,7 +2529,7 @@
   }
 
   function openProfileModal() {
-    renderAvatarPicker('profile-avatar-picker', state.profile.avatarType, state.profile.avatarId, state.profile.avatarDataUrl);
+    renderAvatarPicker('profile-avatar-picker', getProfileActiveAvatar(state.profile), getProfileCustomPhoto(state.profile));
     document.getElementById('prof-name').value = state.profile.name || '';
     document.getElementById('prof-age').value = state.profile.age ? String(state.profile.age) : '';
     document.getElementById('prof-sex').value = state.profile.sex || 'h';
@@ -2299,6 +2551,10 @@
 
     document.getElementById('pref-rest').value = String(state.settings.restPreset || 90);
     document.getElementById('pref-auto-rest').checked = Boolean(state.settings.autoRestTimer);
+    syncCustomSelect('prof-sex');
+    syncCustomSelect('pref-routine');
+    syncCustomSelect('pref-weekly-goal');
+    syncCustomSelect('pref-rest');
 
     const totalMeals = Object.values(state.mealsByDate).reduce((acc, arr) => acc + arr.length, 0);
     document.getElementById('settings-stats').innerHTML = `
@@ -2518,7 +2774,7 @@
     const quoteEl = document.getElementById('home-quote');
     if (greetEl) greetEl.textContent = `${greetPrefix}${name}`;
     if (dateEl) dateEl.textContent = formatDateLong(todayISO);
-    if (quoteEl) quoteEl.textContent = DAILY_QUOTES[getDayOfYear(now) % DAILY_QUOTES.length];
+    if (quoteEl) quoteEl.textContent = DAILY_QUOTES[sessionQuoteIndex] || DAILY_QUOTES[0];
     if (activeTab === 'inicio') renderHomeView();
     else if (activeTab === 'entrenar') updateTrainSummaryBars();
   }
@@ -2530,7 +2786,7 @@
     const name = state.profile.name ? `, ${state.profile.name}` : '';
     document.getElementById('home-greeting').textContent = `${greetPrefix}${name}`;
     document.getElementById('home-date-label').textContent = formatDateLong(todayISO);
-    document.getElementById('home-quote').textContent = DAILY_QUOTES[getDayOfYear(now) % DAILY_QUOTES.length];
+    document.getElementById('home-quote').textContent = DAILY_QUOTES[sessionQuoteIndex] || DAILY_QUOTES[0];
 
     const trainProg = getWorkoutProgressForDate(todayISO);
     const kcalToday = computeDayNutritionTotals(todayISO).kcal;
@@ -2844,6 +3100,7 @@
       `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)}</option>`
     )).join('');
     sel.value = normalizeRoutineId(state.settings.activeRoutine);
+    syncCustomSelect(sel);
   }
 
   function openRoutineGuideModal() {
@@ -3245,6 +3502,7 @@
     }
 
     document.getElementById('group-svg-preview').innerHTML = muscleThumbHtml(muscleSelect.value, '', 'Vista previa');
+    syncCustomSelect(muscleSelect);
     openDialog('modal-group');
     setTimeout(() => nameInput.focus(), 60);
   }
@@ -3357,6 +3615,7 @@
       rirInput.value = activeRoutine.rir;
     }
 
+    syncCustomSelect(groupSelect);
     openDialog('modal-exercise');
     setTimeout(() => nameInput.focus(), 60);
   }
@@ -3492,6 +3751,7 @@
     } else {
       selectedProgressExerciseId = '';
     }
+    syncCustomSelect(select);
   }
 
   function getExerciseHistoryData(exerciseId) {
@@ -4401,6 +4661,8 @@
     });
 
     renderCalculatorResults();
+    syncCustomSelect('calc-sex');
+    syncCustomSelect('calc-activity');
     openDialog('modal-calculator');
   }
 
@@ -4632,13 +4894,45 @@
   // ENLACE GLOBAL DE EVENTOS
   // ==========================================================
   function bindEvents() {
-    // Switches locales kg | lb (delegación global para cubrir los generados dinámicamente)
+    // Switches locales kg | lb y triggers de selector personalizado
     document.addEventListener('click', (e) => {
       const unitBtn = e.target.closest('.js-unit-btn');
       if (unitBtn && unitBtn.dataset.unit) {
         setGlobalUnit(unitBtn.dataset.unit);
+        return;
+      }
+      const selTrigger = e.target.closest('.custom-select-trigger[data-select-for]');
+      if (selTrigger) {
+        openCustomSelectSheet(selTrigger.dataset.selectFor);
       }
     });
+
+    // Bottom-sheet selector personalizado
+    document.getElementById('cs-search-input').addEventListener('input', (e) => {
+      renderCustomSelectOptions(e.target.value);
+    });
+    document.getElementById('cs-options').addEventListener('click', (e) => {
+      const optBtn = e.target.closest('[data-cs-value]');
+      if (!optBtn || optBtn.disabled || !activeCustomSelectId) return;
+      const sel = document.getElementById(activeCustomSelectId);
+      const nextVal = optBtn.dataset.csValue;
+      const dlg = document.getElementById('modal-custom-select');
+      if (dlg && dlg.open) dlg.close();
+      if (!sel) return;
+      const changed = sel.value !== nextVal;
+      sel.value = nextVal;
+      syncCustomSelect(sel);
+      if (changed) sel.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    const csDlg = document.getElementById('modal-custom-select');
+    if (csDlg) {
+      csDlg.addEventListener('click', (e) => {
+        if (e.target === csDlg) csDlg.close();
+      });
+    }
+
+    // Cambiar frase motivacional al tocarla en Inicio
+    document.getElementById('home-quote').addEventListener('click', cycleHomeQuote);
 
     // Encabezado
     document.getElementById('btn-theme').addEventListener('click', () => {
@@ -4672,18 +4966,23 @@
     document.getElementById('ob-avatar-picker').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-avatar-id]');
       if (!btn) return;
-      obTemp.avatarType = 'preset';
-      obTemp.avatarId = btn.dataset.avatarId;
-      renderAvatarPicker('ob-avatar-picker', obTemp.avatarType, obTemp.avatarId, obTemp.avatarDataUrl);
+      const id = btn.dataset.avatarId;
+      obTemp.avatar = id;
+      obTemp.avatarType = id === 'custom' && obTemp.customPhoto ? 'custom' : 'preset';
+      if (id !== 'custom') obTemp.avatarId = id;
+      renderAvatarPicker('ob-avatar-picker', obTemp.avatar, obTemp.customPhoto);
     });
 
     document.getElementById('ob-avatar-file').addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
       try {
-        obTemp.avatarDataUrl = await compressAvatarFile(file);
+        const photo = await compressAvatarFile(file);
+        obTemp.customPhoto = photo;
+        obTemp.avatarDataUrl = photo;
+        obTemp.avatar = 'custom';
         obTemp.avatarType = 'custom';
-        renderAvatarPicker('ob-avatar-picker', obTemp.avatarType, obTemp.avatarId, obTemp.avatarDataUrl);
+        renderAvatarPicker('ob-avatar-picker', obTemp.avatar, obTemp.customPhoto);
         showToast('Foto lista');
       } catch (_err) {
         showToast('No se pudo procesar la imagen', true);
@@ -4713,10 +5012,19 @@
     document.getElementById('profile-avatar-picker').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-avatar-id]');
       if (!btn) return;
-      state.profile.avatarType = 'preset';
-      state.profile.avatarId = btn.dataset.avatarId;
+      const id = btn.dataset.avatarId;
+      const photo = getProfileCustomPhoto(state.profile);
+      if (id === 'custom' && photo) {
+        state.profile.avatar = 'custom';
+        state.profile.avatarType = 'custom';
+      } else {
+        state.profile.avatar = id;
+        state.profile.avatarType = 'preset';
+        state.profile.avatarId = id;
+      }
+      // Conservar customPhoto intacta para poder volver a ella sin resubir
       saveState();
-      renderAvatarPicker('profile-avatar-picker', state.profile.avatarType, state.profile.avatarId, state.profile.avatarDataUrl);
+      renderAvatarPicker('profile-avatar-picker', getProfileActiveAvatar(state.profile), photo);
       renderHeaderAvatar();
     });
 
@@ -4724,16 +5032,35 @@
       const file = e.target.files?.[0];
       if (!file) return;
       try {
-        state.profile.avatarDataUrl = await compressAvatarFile(file);
+        const photo = await compressAvatarFile(file);
+        state.profile.customPhoto = photo;
+        state.profile.avatarDataUrl = photo;
+        state.profile.avatar = 'custom';
         state.profile.avatarType = 'custom';
         saveState();
-        renderAvatarPicker('profile-avatar-picker', state.profile.avatarType, state.profile.avatarId, state.profile.avatarDataUrl);
+        renderAvatarPicker('profile-avatar-picker', state.profile.avatar, state.profile.customPhoto);
         renderHeaderAvatar();
         showToast('Foto de perfil actualizada');
       } catch (_err) {
         showToast('No se pudo procesar la imagen', true);
       }
       e.target.value = '';
+    });
+
+    document.getElementById('btn-remove-custom-photo').addEventListener('click', () => {
+      askConfirm('Eliminar foto', '¿Quitar tu foto personalizada guardada?', () => {
+        state.profile.customPhoto = '';
+        state.profile.avatarDataUrl = '';
+        if (state.profile.avatar === 'custom' || state.profile.avatarType === 'custom') {
+          state.profile.avatar = 'logo';
+          state.profile.avatarType = 'preset';
+          state.profile.avatarId = 'logo';
+        }
+        saveState();
+        renderAvatarPicker('profile-avatar-picker', getProfileActiveAvatar(state.profile), '');
+        renderHeaderAvatar();
+        showToast('Foto eliminada');
+      }, 'Eliminar');
     });
 
     ['prof-height', 'prof-weight'].forEach((id) => {
@@ -5487,6 +5814,7 @@
     document.getElementById('btn-new-custom-food').addEventListener('click', () => {
       document.getElementById('form-custom-food').reset();
       document.getElementById('cf-unit-label').value = 'g';
+      syncCustomSelect('cf-base');
       openDialog('modal-custom-food');
     });
     document.getElementById('cf-base').addEventListener('change', (e) => {
@@ -5746,7 +6074,9 @@
       bindEvents();
       updateTimerUI();
       startGlobalThumbAnimator();
+      initSplashOverlay();
       switchTab('inicio');
+      syncAllCustomSelects();
       registerServiceWorker();
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden) refreshTimeSensitiveUI();

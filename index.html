@@ -21,6 +21,16 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <!-- ==================== SPLASH IN-APP (v3.5.0) ==================== -->
+  <div class="splash-overlay" id="splash-overlay" role="dialog" aria-label="Bienvenida FITWIN">
+    <div class="splash-inner">
+      <img src="icon-fw-192.png" alt="FITWIN" class="splash-logo" width="88" height="88" onerror="this.onerror=null;this.src='icon-fw.jpeg';">
+      <div class="splash-line" aria-hidden="true"></div>
+      <p class="splash-quote" id="splash-quote">Solo compite con tu yo de ayer.</p>
+      <span class="splash-hint">Toca para continuar</span>
+    </div>
+  </div>
+
   <div class="app-shell">
     <!-- ==================== ENCABEZADO GLOBAL ==================== -->
     <header class="app-header">
@@ -81,7 +91,7 @@
         <div class="home-hero">
           <p class="home-date" id="home-date-label">Hoy</p>
           <h2 class="home-greeting" id="home-greeting">Buenos días</h2>
-          <p class="home-quote" id="home-quote">Consistencia diaria, resultados reales.</p>
+          <button type="button" class="home-quote" id="home-quote" title="Toca para ver otra frase" aria-label="Frase motivacional, toca para cambiar">Consistencia diaria, resultados reales.</button>
         </div>
 
         <div class="kpi-quad" id="home-kpis">
@@ -195,7 +205,11 @@
         <!-- Selector de rutina objetivo + Guía de rutina -->
         <div class="routine-bar">
           <label class="sr-only" for="routine-select">Metodología de entrenamiento</label>
-          <select id="routine-select" class="input select-input routine-select"></select>
+          <select id="routine-select" hidden tabindex="-1" aria-hidden="true"></select>
+          <button type="button" class="input custom-select-trigger routine-select" data-select-for="routine-select" aria-haspopup="listbox">
+            <span class="cs-trigger-label">PPL + Upper / Lower (5 días)</span>
+            <svg class="cs-trigger-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-routine-guide">
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
             <span>Guía de rutina</span>
@@ -302,7 +316,11 @@
           </div>
           <div class="form-field" style="margin-top:8px;">
             <label class="sr-only" for="progress-exercise-select">Seleccionar ejercicio</label>
-            <select id="progress-exercise-select" class="input select-input"></select>
+            <select id="progress-exercise-select" hidden tabindex="-1" aria-hidden="true"></select>
+            <button type="button" class="input custom-select-trigger" data-select-for="progress-exercise-select" aria-haspopup="listbox">
+              <span class="cs-trigger-label">Seleccionar ejercicio</span>
+              <svg class="cs-trigger-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
           </div>
 
           <div class="segmented" role="group" aria-label="Métrica de la gráfica">
@@ -601,10 +619,14 @@
             </div>
             <div class="form-field">
               <label class="field-label" for="ob-sex">Sexo</label>
-              <select id="ob-sex" class="input select-input">
+              <select id="ob-sex" hidden tabindex="-1" aria-hidden="true">
                 <option value="h">Hombre</option>
                 <option value="m">Mujer</option>
               </select>
+              <button type="button" class="input custom-select-trigger" data-select-for="ob-sex" aria-haspopup="listbox">
+                <span class="cs-trigger-label">Hombre</span>
+                <svg class="cs-trigger-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
             </div>
           </div>
 
@@ -692,11 +714,14 @@
           <div class="profile-avatar-row">
             <div class="profile-avatar-preview" id="profile-avatar-preview"></div>
             <div class="profile-avatar-actions">
-              <label class="btn btn-secondary btn-sm file-btn" for="profile-avatar-file">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                <span>Subir foto</span>
-                <input type="file" id="profile-avatar-file" accept="image/*" hidden>
-              </label>
+              <div class="profile-avatar-btn-row">
+                <label class="btn btn-secondary btn-sm file-btn" for="profile-avatar-file">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  <span>Subir foto</span>
+                  <input type="file" id="profile-avatar-file" accept="image/*" hidden>
+                </label>
+                <button type="button" class="btn-link-danger" id="btn-remove-custom-photo" hidden>Eliminar foto</button>
+              </div>
               <span class="field-help">Comprimida a 200×200 px</span>
             </div>
           </div>
@@ -714,10 +739,14 @@
               </div>
               <div class="form-field">
                 <label class="field-label" for="prof-sex">Sexo</label>
-                <select id="prof-sex" class="input select-input">
+                <select id="prof-sex" hidden tabindex="-1" aria-hidden="true">
                   <option value="h">Hombre</option>
                   <option value="m">Mujer</option>
                 </select>
+                <button type="button" class="input custom-select-trigger" data-select-for="prof-sex" aria-haspopup="listbox">
+                  <span class="cs-trigger-label">Hombre</span>
+                  <svg class="cs-trigger-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
               </div>
             </div>
             <div class="form-field">
@@ -745,11 +774,15 @@
           <h3 class="settings-section-title">Preferencias de entrenamiento</h3>
           <div class="form-field">
             <label class="field-label" for="pref-routine">Rutina predeterminada</label>
-            <select id="pref-routine" class="input select-input"></select>
+            <select id="pref-routine" hidden tabindex="-1" aria-hidden="true"></select>
+            <button type="button" class="input custom-select-trigger" data-select-for="pref-routine" aria-haspopup="listbox">
+              <span class="cs-trigger-label">PPL + Upper / Lower (5 días)</span>
+              <svg class="cs-trigger-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
           </div>
           <div class="form-field">
             <label class="field-label" for="pref-weekly-goal">Meta semanal de entrenos</label>
-            <select id="pref-weekly-goal" class="input select-input">
+            <select id="pref-weekly-goal" hidden tabindex="-1" aria-hidden="true">
               <option value="">Automática según rutina</option>
               <option value="1">1 día / semana</option>
               <option value="2">2 días / semana</option>
@@ -759,6 +792,10 @@
               <option value="6">6 días / semana</option>
               <option value="7">7 días / semana</option>
             </select>
+            <button type="button" class="input custom-select-trigger" data-select-for="pref-weekly-goal" aria-haspopup="listbox">
+              <span class="cs-trigger-label">Automática según rutina</span>
+              <svg class="cs-trigger-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
           </div>
           <div class="two-col-grid">
             <div class="form-field">
@@ -770,12 +807,16 @@
             </div>
             <div class="form-field">
               <label class="field-label" for="pref-rest">Descanso (seg)</label>
-              <select id="pref-rest" class="input select-input">
+              <select id="pref-rest" hidden tabindex="-1" aria-hidden="true">
                 <option value="60">60 s</option>
                 <option value="90">90 s</option>
                 <option value="120">120 s</option>
                 <option value="180">180 s</option>
               </select>
+              <button type="button" class="input custom-select-trigger" data-select-for="pref-rest" aria-haspopup="listbox">
+                <span class="cs-trigger-label">120 s</span>
+                <svg class="cs-trigger-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
             </div>
           </div>
           <label class="check-inline" for="pref-auto-rest">
@@ -821,7 +862,7 @@
           </div>
           <p class="settings-hint">FITWIN · Almacenamiento local offline. Los pesos se guardan internamente en kg y se convierten automáticamente entre kg y lb.</p>
           <div class="app-version-footer" aria-label="Versión de la aplicación">
-            <span class="app-version-badge">v3.4.0</span>
+            <span class="app-version-badge">v3.5.0</span>
           </div>
         </div>
       </div>
@@ -930,7 +971,11 @@
         </div>
         <div class="form-field">
           <label class="field-label" for="group-muscle">Ilustración muscular</label>
-          <select id="group-muscle" class="input select-input"></select>
+          <select id="group-muscle" hidden tabindex="-1" aria-hidden="true"></select>
+          <button type="button" class="input custom-select-trigger" data-select-for="group-muscle" aria-haspopup="listbox">
+            <span class="cs-trigger-label">Pecho</span>
+            <svg class="cs-trigger-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
         </div>
         <div class="group-svg-preview" id="group-svg-preview"></div>
         <div class="modal-footer modal-footer-split">
@@ -982,7 +1027,11 @@
         </div>
         <div class="form-field">
           <label class="field-label" for="exercise-group">Grupo muscular</label>
-          <select id="exercise-group" class="input select-input"></select>
+          <select id="exercise-group" hidden tabindex="-1" aria-hidden="true"></select>
+          <button type="button" class="input custom-select-trigger" data-select-for="exercise-group" aria-haspopup="listbox">
+            <span class="cs-trigger-label">Seleccionar grupo</span>
+            <svg class="cs-trigger-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
         </div>
         <div class="three-col-grid">
           <div class="form-field">
@@ -1175,22 +1224,30 @@
           </div>
           <div class="form-field">
             <label class="field-label" for="calc-sex">Sexo</label>
-            <select id="calc-sex" class="input select-input">
+            <select id="calc-sex" hidden tabindex="-1" aria-hidden="true">
               <option value="h">Hombre</option>
               <option value="m">Mujer</option>
             </select>
+            <button type="button" class="input custom-select-trigger" data-select-for="calc-sex" aria-haspopup="listbox">
+              <span class="cs-trigger-label">Hombre</span>
+              <svg class="cs-trigger-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
           </div>
         </div>
 
         <div class="form-field">
           <label class="field-label" for="calc-activity">Nivel de actividad</label>
-          <select id="calc-activity" class="input select-input">
+          <select id="calc-activity" hidden tabindex="-1" aria-hidden="true">
             <option value="sedentario">Sedentario (poco o nada de ejercicio)</option>
             <option value="ligero">Ligero (1–3 días/semana)</option>
             <option value="moderado" selected>Moderado (3–5 días/semana)</option>
             <option value="alto">Alto (6–7 días/semana)</option>
             <option value="muy_alto">Muy alto (entreno intenso diario)</option>
           </select>
+          <button type="button" class="input custom-select-trigger" data-select-for="calc-activity" aria-haspopup="listbox">
+            <span class="cs-trigger-label">Moderado (3–5 días/semana)</span>
+            <svg class="cs-trigger-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
         </div>
 
         <div class="form-field">
@@ -1287,10 +1344,14 @@
         <div class="two-col-grid">
           <div class="form-field">
             <label class="field-label" for="cf-base">Base de cálculo</label>
-            <select id="cf-base" class="input select-input">
+            <select id="cf-base" hidden tabindex="-1" aria-hidden="true">
               <option value="100g">Por 100 g</option>
               <option value="unidad">Por unidad / porción</option>
             </select>
+            <button type="button" class="input custom-select-trigger" data-select-for="cf-base" aria-haspopup="listbox">
+              <span class="cs-trigger-label">Por 100 g</span>
+              <svg class="cs-trigger-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
           </div>
           <div class="form-field">
             <label class="field-label" for="cf-unit-label">Etiqueta</label>
@@ -1320,6 +1381,24 @@
           <button type="submit" class="btn btn-primary">Guardar alimento</button>
         </div>
       </form>
+    </div>
+  </dialog>
+
+  <!-- Selector personalizado reutilizable (Bottom-Sheet Lima Atlético) -->
+  <dialog class="bottom-sheet-dialog" id="modal-custom-select" aria-labelledby="cs-sheet-title">
+    <div class="bottom-sheet-content">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h2 class="modal-title" id="cs-sheet-title">Seleccionar</h2>
+        <button type="button" class="icon-btn-tiny" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="sheet-search-wrap" id="cs-search-wrap" hidden>
+        <label class="sr-only" for="cs-search-input">Buscar opción</label>
+        <input type="search" id="cs-search-input" class="input" placeholder="Buscar..." autocomplete="off">
+      </div>
+      <div class="sheet-options" id="cs-options" role="listbox"></div>
     </div>
   </dialog>
 
