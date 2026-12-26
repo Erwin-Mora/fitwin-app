@@ -5,7 +5,7 @@
    Al publicar cambios en GitHub Pages, incrementa CACHE_NAME.
    ========================================================== */
 
-const CACHE_NAME = 'fitwin-cache-v3.1';
+const CACHE_NAME = 'fitwin-cache-v3.2';
 const EX_IMG_CACHE = 'fitwin-ex-img-v1';
 
 const CORE_ASSETS = [
@@ -13,7 +13,9 @@ const CORE_ASSETS = [
   './index.html',
   './styles.css',
   './app.js',
-  './manifest.json'
+  './manifest.json',
+  './icon-fw-192.png',
+  './icon-fw-512.png'
 ];
 
 const OPTIONAL_ASSETS = [
@@ -84,18 +86,19 @@ self.addEventListener('fetch', (event) => {
 
   if (url.origin !== self.location.origin) return;
 
-  // Navegación: red primero con respaldo offline en index.html
-  if (request.mode === 'navigate') {
+  // Navegación y manifest.json: red primero con respaldo offline en caché
+  if (request.mode === 'navigate' || url.pathname.endsWith('/manifest.json')) {
+    const cacheKey = url.pathname.endsWith('/manifest.json') ? './manifest.json' : './index.html';
     event.respondWith(
       fetch(request)
         .then((response) => {
           if (response.ok) {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
+            caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, copy));
           }
           return response;
         })
-        .catch(() => caches.match('./index.html'))
+        .catch(() => caches.match(cacheKey))
     );
     return;
   }
