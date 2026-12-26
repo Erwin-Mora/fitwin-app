@@ -3706,7 +3706,7 @@ input[type="number"] {
   }
 }
 
-/* ---------- Splash in-app (v3.5.0) ---------- */
+/* ---------- Splash in-app (v3.5.1) ---------- */
 .splash-overlay {
   position: fixed;
   inset: 0;
@@ -3716,7 +3716,6 @@ input[type="number"] {
   align-items: center;
   justify-content: center;
   padding: 28px;
-  cursor: pointer;
   opacity: 1;
   transition: opacity 0.36s ease;
 }
@@ -3737,12 +3736,14 @@ input[type="number"] {
 }
 
 .splash-logo {
-  width: 88px;
-  height: 88px;
-  border-radius: 22px;
-  object-fit: cover;
-  border: 1px solid #262A2E;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  width: 204px;
+  height: auto;
+  display: block;
+  object-fit: contain;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .splash-line {
@@ -3759,13 +3760,6 @@ input[type="number"] {
   line-height: 1.45;
   color: #F5F7FA;
   letter-spacing: -0.01em;
-}
-
-.splash-hint {
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: #717782;
-  margin-top: 6px;
 }
 
 /* ---------- Selectores personalizados (Bottom-Sheet Lima Atlético) ---------- */

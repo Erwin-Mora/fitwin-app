@@ -5,7 +5,8 @@
    Al publicar cambios en GitHub Pages, incrementa CACHE_NAME.
    ========================================================== */
 
-const CACHE_NAME = 'fitwin-cache-v3.5.0';
+const CACHE_NAME = 'fitwin-cache-v3.5.1';
+const ASSETS_CACHE = 'fitwin-assets-v1';
 const EX_IMG_CACHE = 'fitwin-ex-img-v1';
 
 const CORE_ASSETS = [
@@ -15,13 +16,15 @@ const CORE_ASSETS = [
   './app.js',
   './manifest.json',
   './icon-fw-192.png',
-  './icon-fw-512.png'
+  './icon-fw-512.png',
+  './icon.png.jpeg'
 ];
 
 const OPTIONAL_ASSETS = [
-  './icon-fw.jpeg',
-  './icon.png.jpeg',
-  './assets/logo.jpeg',
+  './assets/logo.jpeg'
+];
+
+const MUSCLE_ASSETS = [
   './assets/muscles/pecho.jpeg',
   './assets/muscles/espalda.jpeg',
   './assets/muscles/hombros.jpeg',
@@ -41,18 +44,28 @@ const OPTIONAL_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(async (cache) => {
-      await cache.addAll(CORE_ASSETS);
-      // Recursos visuales opcionales: nunca bloquean la instalación
-      await Promise.allSettled(
-        OPTIONAL_ASSETS.map((asset) => cache.add(asset).catch(() => null))
-      );
-    }).then(() => self.skipWaiting())
+    Promise.all([
+      caches.open(CACHE_NAME).then(async (cache) => {
+        await cache.addAll(CORE_ASSETS);
+        await Promise.allSettled(
+          OPTIONAL_ASSETS.map((asset) => cache.add(asset).catch(() => null))
+        );
+      }),
+      caches.open(ASSETS_CACHE).then(async (assetsCache) => {
+        // Caché persistente de ilustraciones musculares: no se re-descarga al subir CACHE_NAME
+        await Promise.allSettled(
+          MUSCLE_ASSETS.map(async (asset) => {
+            const exists = await assetsCache.match(asset);
+            if (!exists) await assetsCache.add(asset).catch(() => null);
+          })
+        );
+      })
+    ]).then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', (event) => {
-  const keep = new Set([CACHE_NAME, EX_IMG_CACHE]);
+  const keep = new Set([CACHE_NAME, ASSETS_CACHE, EX_IMG_CACHE]);
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(
@@ -94,6 +107,24 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (url.origin !== self.location.origin) return;
+
+  // Ilustraciones musculares locales: caché independiente ASSETS_CACHE (cache-first)
+  if (url.pathname.includes('/assets/muscles/')) {
+    event.respondWith(
+      caches.open(ASSETS_CACHE).then((cache) =>
+        cache.match(request).then((cached) => {
+          if (cached) return cached;
+          return fetch(request)
+            .then((response) => {
+              if (response && response.ok) cache.put(request, response.clone());
+              return response;
+            })
+            .catch(() => cached);
+        })
+      )
+    );
+    return;
+  }
 
   // Navegación y manifest.json: red primero con respaldo offline en caché
   if (request.mode === 'navigate' || url.pathname.endsWith('/manifest.json')) {

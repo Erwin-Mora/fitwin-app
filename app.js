@@ -6,7 +6,7 @@
   'use strict';
 
   // -------------------- Constantes globales --------------------
-  const APP_VERSION = '3.5.0';
+  const APP_VERSION = '3.5.1';
   const LAST_QUOTE_IDX_KEY = 'fitwin_last_quote_idx';
   const STORAGE_KEY = 'fitwin_data_v1'; // Clave histórica para compatibilidad total
   const BACKUP_V1_KEY = 'fitwin_backup_v1';
@@ -2274,7 +2274,6 @@
     if (splashQuote) splashQuote.textContent = DAILY_QUOTES[sessionQuoteIndex];
     const overlay = document.getElementById('splash-overlay');
     if (!overlay) return;
-    overlay.addEventListener('click', dismissSplash);
     splashTimeoutId = setTimeout(dismissSplash, 1800);
   }
 
