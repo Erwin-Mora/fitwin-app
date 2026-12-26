@@ -6,6 +6,7 @@
   'use strict';
 
   // -------------------- Constantes globales --------------------
+  const APP_VERSION = '3.3.0';
   const STORAGE_KEY = 'fitwin_data_v1'; // Clave histórica para compatibilidad total
   const BACKUP_V1_KEY = 'fitwin_backup_v1';
   const BACKUP_V2_KEY = 'fitwin_backup_v2';
@@ -59,226 +60,567 @@
     { id: 'av_user', label: 'Minimal', svg: '<svg viewBox="0 0 64 64" fill="none"><rect width="64" height="64" fill="#1F2226"/><circle cx="32" cy="24" r="9" stroke="#F5F7FA" stroke-width="3"/><path d="M15 51c2-9 9-14 17-14s15 5 17 14" stroke="#C8F53B" stroke-width="3" stroke-linecap="round"/></svg>' }
   ];
 
-  // -------------------- Grupos musculares e imágenes reales --------------------
-  const MUSCLE_KEYS = [
-    'pecho', 'espalda', 'cuadriceps', 'isquiotibiales', 'gluteos',
-    'hombros', 'biceps', 'triceps', 'antebrazos', 'core', 'pantorrillas'
-  ];
-
-  const MUSCLE_COMPOSITE = {
-    piernas: ['cuadriceps', 'isquiotibiales', 'gluteos', 'pantorrillas'],
-    brazos: ['biceps', 'triceps', 'antebrazos'],
-    torso: ['pecho', 'espalda', 'hombros'],
-    fullbody: [...MUSCLE_KEYS]
+  // -------------------- Grupos musculares: mapeo exacto 1 a 1 (15 imágenes) --------------------
+  const MUSCLE_IMAGE_MAP = {
+    pecho: 'assets/muscles/pecho.jpeg',
+    espalda: 'assets/muscles/espalda.jpeg',
+    hombros: 'assets/muscles/hombros.jpeg',
+    'hombro-posterior': 'assets/muscles/hombro-posterior.jpeg',
+    trapecio: 'assets/muscles/trapecio.jpeg',
+    lumbar: 'assets/muscles/lumbar.jpeg',
+    biceps: 'assets/muscles/biceps.jpeg',
+    triceps: 'assets/muscles/triceps.jpeg',
+    antebrazos: 'assets/muscles/antebrazos.jpeg',
+    abdomen: 'assets/muscles/abdomen.jpeg',
+    cuadriceps: 'assets/muscles/cuadriceps.jpeg',
+    isquiotibiales: 'assets/muscles/isquiotibiales.jpeg',
+    gluteos: 'assets/muscles/gluteos.jpeg',
+    pantorrillas: 'assets/muscles/pantorrillas.jpeg',
+    fullbody: 'assets/muscles/fullbody.jpeg'
   };
+
+  const MUSCLE_KEYS = Object.keys(MUSCLE_IMAGE_MAP);
 
   const MUSCLE_LABELS = {
     pecho: 'Pecho',
     espalda: 'Espalda',
-    cuadriceps: 'Cuádriceps',
-    isquiotibiales: 'Isquiotibiales',
-    gluteos: 'Glúteos',
     hombros: 'Hombros',
+    'hombro-posterior': 'Hombro posterior',
+    trapecio: 'Trapecio',
+    lumbar: 'Lumbar',
     biceps: 'Bíceps',
     triceps: 'Tríceps',
     antebrazos: 'Antebrazos',
-    core: 'Core / Abdomen',
+    abdomen: 'Abdomen',
+    cuadriceps: 'Cuádriceps',
+    isquiotibiales: 'Isquiotibiales',
+    gluteos: 'Glúteos',
     pantorrillas: 'Pantorrillas',
-    piernas: 'Piernas',
-    brazos: 'Brazos',
-    torso: 'Torso',
-    fullbody: 'Cuerpo completo'
+    fullbody: 'Full Body'
+  };
+
+  const MUSCLE_ALIAS_MAP = {
+    pecho: 'pecho',
+    pectorales: 'pecho',
+    espalda: 'espalda',
+    dorsales: 'espalda',
+    hombros: 'hombros',
+    hombro: 'hombros',
+    deltoides: 'hombros',
+    'hombro posterior': 'hombro-posterior',
+    'hombro-posterior': 'hombro-posterior',
+    'deltoide posterior': 'hombro-posterior',
+    'deltoides posterior': 'hombro-posterior',
+    trapecio: 'trapecio',
+    trapecios: 'trapecio',
+    lumbar: 'lumbar',
+    lumbares: 'lumbar',
+    'espalda baja': 'lumbar',
+    biceps: 'biceps',
+    triceps: 'triceps',
+    antebrazos: 'antebrazos',
+    antebrazo: 'antebrazos',
+    abdomen: 'abdomen',
+    abdominales: 'abdomen',
+    core: 'abdomen',
+    'core/abdomen': 'abdomen',
+    'core / abdomen': 'abdomen',
+    cuadriceps: 'cuadriceps',
+    isquiotibiales: 'isquiotibiales',
+    femoral: 'isquiotibiales',
+    femorales: 'isquiotibiales',
+    gluteos: 'gluteos',
+    gluteo: 'gluteos',
+    pantorrillas: 'pantorrillas',
+    gemelos: 'pantorrillas',
+    'full body': 'fullbody',
+    fullbody: 'fullbody',
+    'cuerpo completo': 'fullbody'
   };
 
   const GROUP_PRESETS = [
     { name: 'Pecho', muscle: 'pecho' },
     { name: 'Espalda', muscle: 'espalda' },
-    { name: 'Piernas', muscle: 'piernas' },
-    { name: 'Cuádriceps', muscle: 'cuadriceps' },
-    { name: 'Isquiotibiales', muscle: 'isquiotibiales' },
-    { name: 'Glúteos', muscle: 'gluteos' },
     { name: 'Hombros', muscle: 'hombros' },
+    { name: 'Hombro posterior', muscle: 'hombro-posterior' },
+    { name: 'Trapecio', muscle: 'trapecio' },
+    { name: 'Lumbar', muscle: 'lumbar' },
     { name: 'Bíceps', muscle: 'biceps' },
     { name: 'Tríceps', muscle: 'triceps' },
     { name: 'Antebrazos', muscle: 'antebrazos' },
-    { name: 'Core', muscle: 'core' },
+    { name: 'Abdomen', muscle: 'abdomen' },
+    { name: 'Cuádriceps', muscle: 'cuadriceps' },
+    { name: 'Isquiotibiales', muscle: 'isquiotibiales' },
+    { name: 'Glúteos', muscle: 'gluteos' },
     { name: 'Pantorrillas', muscle: 'pantorrillas' },
-    { name: 'Torso', muscle: 'torso' },
-    { name: 'Brazos', muscle: 'brazos' },
     { name: 'Full Body', muscle: 'fullbody' }
   ];
 
-  // -------------------- Metodologías / Guías de rutina --------------------
+  // -------------------- Metodologías / Guías de rutina (v3.3.0) --------------------
   const ROUTINES = {
-    ppl: {
-      id: 'ppl',
-      name: 'Hipertrofia PPL',
-      shortName: 'PPL',
-      summary: 'Divide el entrenamiento en Empuje (pecho, hombros, tríceps), Tirón (espalda, bíceps) y Pierna para maximizar el volumen semanal y la recuperación.',
+    full_body: {
+      id: 'full_body',
+      name: 'Full Body (3 días)',
+      shortName: 'Full Body',
+      daysPerWeek: 3,
+      frequency: '3× / músculo',
       sets: 3,
-      reps: '8-12',
-      rir: '1-2',
-      rest: 90,
+      setsDetail: '2–3 series efectivas (2 en compuestos pesados)',
+      reps: '6-10 / 8-15',
+      repsDetail: '6–10 compuestos · 8–15 aislamientos',
+      rir: '0-2',
+      rest: 120,
+      restDetail: '2–3 min compuestos · 60–90 s aislamientos',
+      highlightNote: 'Prioriza técnica y progresión de cargas: realiza 2 series muy exigentes (RIR 0–2) en los básicos pesados para controlar la fatiga entre sesiones.',
+      summary: 'Trabaja todo el cuerpo en cada sesión 3 días por semana. Máxima eficiencia y frecuencia para principiantes e intermedios con tiempo limitado.',
       week: [
-        { day: 'Lun', label: 'Empuje', isRest: false },
-        { day: 'Mar', label: 'Tirón', isRest: false },
-        { day: 'Mié', label: 'Pierna', isRest: false },
+        { day: 'Lun', label: 'Full A', isRest: false },
+        { day: 'Mar', label: 'Libre', isRest: true },
+        { day: 'Mié', label: 'Full B', isRest: false },
         { day: 'Jue', label: 'Libre', isRest: true },
-        { day: 'Vie', label: 'Empuje', isRest: false },
-        { day: 'Sáb', label: 'Tirón', isRest: false },
+        { day: 'Vie', label: 'Full C', isRest: false },
+        { day: 'Sáb', label: 'Libre', isRest: true },
         { day: 'Dom', label: 'Libre', isRest: true }
       ],
       days: [
-        { title: 'Día de Empuje', groupMuscle: 'pecho', items: [
-          { name: 'Press de banca', sets: 4, reps: '6-8' },
-          { name: 'Press inclinado con mancuernas', sets: 3, reps: '8-12' },
-          { name: 'Elevaciones laterales', sets: 4, reps: '12-15' },
-          { name: 'Extensión de tríceps', sets: 3, reps: '10-12' }
+        { title: 'Sesión A', weekIndices: [0], items: [
+          { name: 'Sentadilla con barra', muscle: 'cuadriceps', sets: 2, reps: '6-8', rir: '1-2', type: 'compuesto' },
+          { name: 'Press de banca', muscle: 'pecho', sets: 2, reps: '6-8', rir: '1-2', type: 'compuesto' },
+          { name: 'Remo con barra', muscle: 'espalda', sets: 3, reps: '8-10', rir: '1-2', type: 'compuesto' },
+          { name: 'Elevaciones laterales', muscle: 'hombros', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Curl de bíceps', muscle: 'biceps', sets: 2, reps: '10-12', rir: '0-1', type: 'aislamiento' },
+          { name: 'Plancha abdominal', muscle: 'abdomen', sets: 3, reps: '45-60s', rir: '1-2', type: 'aislamiento' }
         ] },
-        { title: 'Día de Tirón', groupMuscle: 'espalda', items: [
-          { name: 'Jalón al pecho', sets: 4, reps: '8-12' },
-          { name: 'Remo con mancuerna', sets: 3, reps: '10-12' },
-          { name: 'Face pull', sets: 3, reps: '12-15' },
-          { name: 'Curl de bíceps', sets: 3, reps: '10-12' }
+        { title: 'Sesión B', weekIndices: [2], items: [
+          { name: 'Peso muerto rumano', muscle: 'isquiotibiales', sets: 2, reps: '6-10', rir: '1-2', type: 'compuesto' },
+          { name: 'Press inclinado con mancuernas', muscle: 'pecho', sets: 3, reps: '8-10', rir: '1-2', type: 'compuesto' },
+          { name: 'Jalón al pecho', muscle: 'espalda', sets: 3, reps: '8-12', rir: '1-2', type: 'compuesto' },
+          { name: 'Prensa de piernas', muscle: 'cuadriceps', sets: 2, reps: '8-10', rir: '1-2', type: 'compuesto' },
+          { name: 'Extensión de tríceps', muscle: 'triceps', sets: 2, reps: '10-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Elevación de talones de pie', muscle: 'pantorrillas', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' }
         ] },
-        { title: 'Día de Pierna', groupMuscle: 'piernas', items: [
-          { name: 'Sentadilla con barra', sets: 4, reps: '6-8' },
-          { name: 'Peso muerto rumano', sets: 3, reps: '8-10' },
-          { name: 'Prensa de piernas', sets: 3, reps: '10-12' },
-          { name: 'Elevación de talones de pie', sets: 4, reps: '12-15' }
-        ] }
-      ]
-    },
-    heavy_duty: {
-      id: 'heavy_duty',
-      name: 'Heavy Duty',
-      shortName: 'Heavy Duty',
-      summary: 'Alta intensidad y muy bajo volumen: pocas series efectivas llevadas cerca o al fallo muscular, priorizando días completos de recuperación.',
-      sets: 2,
-      reps: '6-10',
-      rir: '0-1',
-      rest: 180,
-      week: [
-        { day: 'Lun', label: 'Pecho/Esp', isRest: false },
-        { day: 'Mar', label: 'Desc.', isRest: true },
-        { day: 'Mié', label: 'Desc.', isRest: true },
-        { day: 'Jue', label: 'Piernas', isRest: false },
-        { day: 'Vie', label: 'Desc.', isRest: true },
-        { day: 'Sáb', label: 'Hom/Bra', isRest: false },
-        { day: 'Dom', label: 'Desc.', isRest: true }
-      ],
-      days: [
-        { title: 'Pecho y Espalda', groupMuscle: 'pecho', items: [
-          { name: 'Press inclinado con barra', sets: 2, reps: '6-10' },
-          { name: 'Pec deck', sets: 2, reps: '8-10' },
-          { name: 'Jalón agarre estrecho', sets: 2, reps: '6-10' },
-          { name: 'Remo en polea baja', sets: 2, reps: '6-10' }
-        ] },
-        { title: 'Piernas', groupMuscle: 'piernas', items: [
-          { name: 'Extensión de cuádriceps', sets: 2, reps: '8-12' },
-          { name: 'Prensa de piernas', sets: 2, reps: '8-10' },
-          { name: 'Curl femoral sentado', sets: 2, reps: '8-10' }
-        ] },
-        { title: 'Hombros y Brazos', groupMuscle: 'brazos', items: [
-          { name: 'Elevaciones laterales', sets: 2, reps: '8-12' },
-          { name: 'Curl con barra', sets: 2, reps: '6-10' },
-          { name: 'Extensión de tríceps', sets: 2, reps: '6-10' }
+        { title: 'Sesión C', weekIndices: [4], items: [
+          { name: 'Sentadilla búlgara', muscle: 'cuadriceps', sets: 2, reps: '8-10', rir: '1-2', type: 'compuesto' },
+          { name: 'Press militar con mancuernas', muscle: 'hombros', sets: 2, reps: '6-10', rir: '1-2', type: 'compuesto' },
+          { name: 'Remo en polea baja', muscle: 'espalda', sets: 3, reps: '8-12', rir: '1-2', type: 'compuesto' },
+          { name: 'Curl femoral sentado', muscle: 'isquiotibiales', sets: 3, reps: '10-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Face pull', muscle: 'hombro-posterior', sets: 2, reps: '12-15', rir: '0-2', type: 'aislamiento' },
+          { name: 'Crunch en polea', muscle: 'abdomen', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' }
         ] }
       ]
     },
     upper_lower: {
       id: 'upper_lower',
-      name: 'Upper / Lower',
+      name: 'Upper / Lower (4 días)',
       shortName: 'Upper/Lower',
-      summary: 'Alterna sesiones de tren superior y tren inferior 4 días por semana. Equilibrio excelente entre frecuencia, fuerza e hipertrofia.',
-      sets: 3,
-      reps: '8-10',
-      rir: '1-2',
+      daysPerWeek: 4,
+      frequency: '2× / músculo',
+      sets: 2,
+      setsDetail: '2–3 series (2 de alta intensidad en compuestos)',
+      reps: '6-10 / 8-15',
+      repsDetail: '6–10 compuestos · 8–15 aislamientos',
+      rir: '0-2',
       rest: 120,
+      restDetail: '2–3 min compuestos · 60–90 s aislamientos',
+      highlightNote: 'En Upper/Lower destaca realizar 2 series efectivas de alta intensidad (RIR 0–1) en ejercicios compuestos pesados, y 2–3 series en aislamientos para recuperar rápido y progresar cada semana.',
+      summary: 'Alterna sesiones de tren superior y tren inferior 4 días por semana. Equilibrio sobresaliente entre frecuencia, intensidad, fuerza e hipertrofia.',
       week: [
-        { day: 'Lun', label: 'Superior', isRest: false },
-        { day: 'Mar', label: 'Inferior', isRest: false },
-        { day: 'Mié', label: 'Desc.', isRest: true },
-        { day: 'Jue', label: 'Superior', isRest: false },
-        { day: 'Vie', label: 'Inferior', isRest: false },
-        { day: 'Sáb', label: 'Desc.', isRest: true },
-        { day: 'Dom', label: 'Desc.', isRest: true }
+        { day: 'Lun', label: 'Torso A', isRest: false },
+        { day: 'Mar', label: 'Pierna A', isRest: false },
+        { day: 'Mié', label: 'Libre', isRest: true },
+        { day: 'Jue', label: 'Torso B', isRest: false },
+        { day: 'Vie', label: 'Pierna B', isRest: false },
+        { day: 'Sáb', label: 'Libre', isRest: true },
+        { day: 'Dom', label: 'Libre', isRest: true }
       ],
       days: [
-        { title: 'Tren Superior', groupMuscle: 'torso', items: [
-          { name: 'Press de banca', sets: 3, reps: '6-10' },
-          { name: 'Remo con barra', sets: 3, reps: '8-10' },
-          { name: 'Press militar con mancuernas', sets: 3, reps: '8-12' },
-          { name: 'Jalón al pecho', sets: 3, reps: '10-12' }
+        { title: 'Torso A', weekIndices: [0], items: [
+          { name: 'Press de banca', muscle: 'pecho', sets: 2, reps: '6-8', rir: '0-1', type: 'compuesto' },
+          { name: 'Remo con barra', muscle: 'espalda', sets: 2, reps: '6-10', rir: '0-1', type: 'compuesto' },
+          { name: 'Press militar con mancuernas', muscle: 'hombros', sets: 2, reps: '8-10', rir: '1-2', type: 'compuesto' },
+          { name: 'Jalón al pecho', muscle: 'espalda', sets: 3, reps: '8-12', rir: '0-1', type: 'compuesto' },
+          { name: 'Elevaciones laterales', muscle: 'hombros', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Extensión de tríceps', muscle: 'triceps', sets: 2, reps: '10-15', rir: '0-1', type: 'aislamiento' }
         ] },
-        { title: 'Tren Inferior', groupMuscle: 'piernas', items: [
-          { name: 'Sentadilla con barra', sets: 4, reps: '6-8' },
-          { name: 'Peso muerto rumano', sets: 3, reps: '8-10' },
-          { name: 'Sentadilla búlgara', sets: 3, reps: '10-12' },
-          { name: 'Plancha abdominal', sets: 3, reps: '45-60s' }
+        { title: 'Pierna A', weekIndices: [1], items: [
+          { name: 'Sentadilla con barra', muscle: 'cuadriceps', sets: 2, reps: '6-8', rir: '0-1', type: 'compuesto' },
+          { name: 'Peso muerto rumano', muscle: 'isquiotibiales', sets: 2, reps: '6-10', rir: '0-1', type: 'compuesto' },
+          { name: 'Prensa de piernas', muscle: 'cuadriceps', sets: 2, reps: '8-12', rir: '0-1', type: 'compuesto' },
+          { name: 'Curl femoral sentado', muscle: 'isquiotibiales', sets: 3, reps: '10-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Elevación de talones de pie', muscle: 'pantorrillas', sets: 3, reps: '10-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Crunch en polea', muscle: 'abdomen', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' }
+        ] },
+        { title: 'Torso B', weekIndices: [3], items: [
+          { name: 'Press inclinado con mancuernas', muscle: 'pecho', sets: 2, reps: '6-10', rir: '0-1', type: 'compuesto' },
+          { name: 'Dominadas', muscle: 'espalda', sets: 2, reps: '6-10', rir: '0-2', type: 'compuesto' },
+          { name: 'Remo en polea baja', muscle: 'espalda', sets: 2, reps: '8-12', rir: '0-1', type: 'compuesto' },
+          { name: 'Pec deck', muscle: 'pecho', sets: 2, reps: '10-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Face pull', muscle: 'hombro-posterior', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Curl martillo', muscle: 'biceps', sets: 2, reps: '10-12', rir: '0-1', type: 'aislamiento' }
+        ] },
+        { title: 'Pierna B', weekIndices: [4], items: [
+          { name: 'Hack squat', muscle: 'cuadriceps', sets: 2, reps: '6-10', rir: '0-1', type: 'compuesto' },
+          { name: 'Hip thrust con barra', muscle: 'gluteos', sets: 2, reps: '8-10', rir: '0-1', type: 'compuesto' },
+          { name: 'Curl femoral acostado', muscle: 'isquiotibiales', sets: 3, reps: '10-12', rir: '0-1', type: 'aislamiento' },
+          { name: 'Extensión de cuádriceps', muscle: 'cuadriceps', sets: 3, reps: '10-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Elevación de talones sentado', muscle: 'pantorrillas', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Elevación de piernas colgado', muscle: 'abdomen', sets: 3, reps: '10-15', rir: '0-2', type: 'aislamiento' }
+        ] }
+      ]
+    },
+    ppl_3: {
+      id: 'ppl_3',
+      name: 'PPL (3 días)',
+      shortName: 'PPL 3d',
+      daysPerWeek: 3,
+      frequency: '1× / músculo',
+      sets: 3,
+      setsDetail: '2–3 series efectivas de alta calidad',
+      reps: '6-10 / 8-15',
+      repsDetail: '6–10 compuestos · 8–15 aislamientos',
+      rir: '0-2',
+      rest: 120,
+      restDetail: '2–3 min compuestos · 60–90 s aislamientos',
+      highlightNote: 'Al entrenar cada músculo una vez por semana, asegúrate de llevar tus 2–3 series efectivas cerca del fallo (RIR 0–1) con técnica estricta.',
+      summary: 'Versión compacta de Empuje, Tirón y Pierna. Ideal si solo dispones de 3 días pero quieres sesiones enfocadas por patrón de movimiento.',
+      week: [
+        { day: 'Lun', label: 'Empuje', isRest: false },
+        { day: 'Mar', label: 'Libre', isRest: true },
+        { day: 'Mié', label: 'Tirón', isRest: false },
+        { day: 'Jue', label: 'Libre', isRest: true },
+        { day: 'Vie', label: 'Pierna', isRest: false },
+        { day: 'Sáb', label: 'Libre', isRest: true },
+        { day: 'Dom', label: 'Libre', isRest: true }
+      ],
+      days: [
+        { title: 'Día de Empuje', weekIndices: [0], items: [
+          { name: 'Press de banca', muscle: 'pecho', sets: 3, reps: '6-8', rir: '0-1', type: 'compuesto' },
+          { name: 'Press inclinado con mancuernas', muscle: 'pecho', sets: 3, reps: '8-10', rir: '0-2', type: 'compuesto' },
+          { name: 'Press militar con mancuernas', muscle: 'hombros', sets: 2, reps: '8-10', rir: '1-2', type: 'compuesto' },
+          { name: 'Pec deck', muscle: 'pecho', sets: 2, reps: '10-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Elevaciones laterales', muscle: 'hombros', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Extensión en polea con cuerda', muscle: 'triceps', sets: 3, reps: '10-15', rir: '0-1', type: 'aislamiento' }
+        ] },
+        { title: 'Día de Tirón', weekIndices: [2], items: [
+          { name: 'Jalón al pecho', muscle: 'espalda', sets: 3, reps: '6-10', rir: '0-1', type: 'compuesto' },
+          { name: 'Remo con barra', muscle: 'espalda', sets: 2, reps: '6-10', rir: '0-2', type: 'compuesto' },
+          { name: 'Remo en polea baja', muscle: 'espalda', sets: 3, reps: '8-12', rir: '0-1', type: 'compuesto' },
+          { name: 'Pájaros en polea', muscle: 'hombro-posterior', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Encogimientos con mancuernas', muscle: 'trapecio', sets: 2, reps: '10-12', rir: '0-1', type: 'aislamiento' },
+          { name: 'Curl con barra Z', muscle: 'biceps', sets: 3, reps: '8-12', rir: '0-1', type: 'aislamiento' }
+        ] },
+        { title: 'Día de Pierna', weekIndices: [4], items: [
+          { name: 'Sentadilla con barra', muscle: 'cuadriceps', sets: 3, reps: '6-8', rir: '0-1', type: 'compuesto' },
+          { name: 'Peso muerto rumano', muscle: 'isquiotibiales', sets: 2, reps: '6-10', rir: '0-2', type: 'compuesto' },
+          { name: 'Prensa de piernas', muscle: 'cuadriceps', sets: 2, reps: '8-12', rir: '0-1', type: 'compuesto' },
+          { name: 'Curl femoral sentado', muscle: 'isquiotibiales', sets: 3, reps: '10-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Elevación de talones de pie', muscle: 'pantorrillas', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Crunch en polea', muscle: 'abdomen', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' }
+        ] }
+      ]
+    },
+    ppl_6: {
+      id: 'ppl_6',
+      name: 'PPL (6 días)',
+      shortName: 'PPL 6d',
+      daysPerWeek: 6,
+      frequency: '2× / músculo',
+      sets: 3,
+      setsDetail: '2–3 series efectivas por ejercicio',
+      reps: '6-10 / 8-15',
+      repsDetail: '6–10 compuestos · 8–15 aislamientos',
+      rir: '0-2',
+      rest: 90,
+      restDetail: '2–3 min compuestos · 60–90 s aislamientos',
+      highlightNote: 'Al entrenar 6 días, mantén el volumen diario controlado (2–3 series por ejercicio) y duerme bien para sostener el rendimiento en la segunda vuelta de la semana.',
+      summary: 'Empuje, Tirón y Pierna dos veces por semana para maximizar el volumen semanal de calidad en usuarios con buena recuperación.',
+      week: [
+        { day: 'Lun', label: 'Empuje A', isRest: false },
+        { day: 'Mar', label: 'Tirón A', isRest: false },
+        { day: 'Mié', label: 'Pierna A', isRest: false },
+        { day: 'Jue', label: 'Empuje B', isRest: false },
+        { day: 'Vie', label: 'Tirón B', isRest: false },
+        { day: 'Sáb', label: 'Pierna B', isRest: false },
+        { day: 'Dom', label: 'Libre', isRest: true }
+      ],
+      days: [
+        { title: 'Empuje A', weekIndices: [0], items: [
+          { name: 'Press de banca', muscle: 'pecho', sets: 2, reps: '6-8', rir: '0-2', type: 'compuesto' },
+          { name: 'Press inclinado con mancuernas', muscle: 'pecho', sets: 3, reps: '8-12', rir: '0-1', type: 'compuesto' },
+          { name: 'Press militar con mancuernas', muscle: 'hombros', sets: 2, reps: '8-10', rir: '1-2', type: 'compuesto' },
+          { name: 'Elevaciones laterales', muscle: 'hombros', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Extensión de tríceps', muscle: 'triceps', sets: 3, reps: '10-12', rir: '0-1', type: 'aislamiento' }
+        ] },
+        { title: 'Tirón A', weekIndices: [1], items: [
+          { name: 'Jalón al pecho', muscle: 'espalda', sets: 3, reps: '8-12', rir: '0-1', type: 'compuesto' },
+          { name: 'Remo con barra', muscle: 'espalda', sets: 2, reps: '6-10', rir: '1-2', type: 'compuesto' },
+          { name: 'Remo en polea baja', muscle: 'espalda', sets: 2, reps: '8-12', rir: '0-1', type: 'compuesto' },
+          { name: 'Face pull', muscle: 'hombro-posterior', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Curl con barra Z', muscle: 'biceps', sets: 3, reps: '8-12', rir: '0-1', type: 'aislamiento' }
+        ] },
+        { title: 'Pierna A', weekIndices: [2], items: [
+          { name: 'Sentadilla con barra', muscle: 'cuadriceps', sets: 2, reps: '6-8', rir: '1-2', type: 'compuesto' },
+          { name: 'Peso muerto rumano', muscle: 'isquiotibiales', sets: 2, reps: '6-10', rir: '1-2', type: 'compuesto' },
+          { name: 'Prensa de piernas', muscle: 'cuadriceps', sets: 3, reps: '8-12', rir: '0-1', type: 'compuesto' },
+          { name: 'Curl femoral sentado', muscle: 'isquiotibiales', sets: 3, reps: '10-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Elevación de talones de pie', muscle: 'pantorrillas', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' }
+        ] },
+        { title: 'Empuje B', weekIndices: [3], items: [
+          { name: 'Press inclinado con barra', muscle: 'pecho', sets: 2, reps: '6-10', rir: '0-2', type: 'compuesto' },
+          { name: 'Press plano con mancuernas', muscle: 'pecho', sets: 2, reps: '8-12', rir: '0-1', type: 'compuesto' },
+          { name: 'Aperturas en polea', muscle: 'pecho', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Elevaciones laterales en polea', muscle: 'hombros', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Press francés', muscle: 'triceps', sets: 3, reps: '8-12', rir: '0-1', type: 'aislamiento' }
+        ] },
+        { title: 'Tirón B', weekIndices: [4], items: [
+          { name: 'Dominadas', muscle: 'espalda', sets: 2, reps: '6-10', rir: '1-2', type: 'compuesto' },
+          { name: 'Remo con mancuerna', muscle: 'espalda', sets: 3, reps: '8-12', rir: '0-1', type: 'compuesto' },
+          { name: 'Pullover en polea', muscle: 'espalda', sets: 2, reps: '10-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Reverse pec deck', muscle: 'hombro-posterior', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Curl martillo', muscle: 'biceps', sets: 3, reps: '10-12', rir: '0-1', type: 'aislamiento' }
+        ] },
+        { title: 'Pierna B', weekIndices: [5], items: [
+          { name: 'Hack squat', muscle: 'cuadriceps', sets: 2, reps: '6-10', rir: '0-1', type: 'compuesto' },
+          { name: 'Hip thrust con barra', muscle: 'gluteos', sets: 3, reps: '8-10', rir: '0-1', type: 'compuesto' },
+          { name: 'Extensión de cuádriceps', muscle: 'cuadriceps', sets: 3, reps: '10-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Curl femoral acostado', muscle: 'isquiotibiales', sets: 3, reps: '10-12', rir: '0-1', type: 'aislamiento' },
+          { name: 'Elevación de talones sentado', muscle: 'pantorrillas', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Crunch en polea', muscle: 'abdomen', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' }
+        ] }
+      ]
+    },
+    ppl_ul: {
+      id: 'ppl_ul',
+      name: 'PPL + Upper / Lower (5 días)',
+      shortName: 'PPL + U/L',
+      daysPerWeek: 5,
+      frequency: '2× / músculo',
+      sets: 2,
+      setsDetail: '2–3 series (2 de alta intensidad en compuestos)',
+      reps: '6-10 / 8-15',
+      repsDetail: '6–10 compuestos · 8–15 aislamientos',
+      rir: '0-2',
+      rest: 120,
+      restDetail: '2–3 min compuestos · 60–90 s aislamientos',
+      highlightNote: 'En PPL + Upper/Lower se recomienda aplicar 2 series de alta intensidad (RIR 0–1) en los compuestos pesados para sostener frecuencia 2× sin acumular fatiga innecesaria.',
+      summary: 'Combina la especialización de Empuje/Tirón/Pierna con dos días de Torso y Pierna. Uno de los splits de 5 días más equilibrados y sostenibles.',
+      week: [
+        { day: 'Lun', label: 'Empuje', isRest: false },
+        { day: 'Mar', label: 'Tirón', isRest: false },
+        { day: 'Mié', label: 'Pierna A', isRest: false },
+        { day: 'Jue', label: 'Libre', isRest: true },
+        { day: 'Vie', label: 'Torso', isRest: false },
+        { day: 'Sáb', label: 'Pierna B', isRest: false },
+        { day: 'Dom', label: 'Libre', isRest: true }
+      ],
+      days: [
+        { title: 'Empuje', weekIndices: [0], items: [
+          { name: 'Press de banca', muscle: 'pecho', sets: 2, reps: '6-8', rir: '0-1', type: 'compuesto' },
+          { name: 'Press inclinado con mancuernas', muscle: 'pecho', sets: 2, reps: '8-10', rir: '0-1', type: 'compuesto' },
+          { name: 'Press militar con mancuernas', muscle: 'hombros', sets: 2, reps: '8-10', rir: '1-2', type: 'compuesto' },
+          { name: 'Elevaciones laterales', muscle: 'hombros', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Extensión de tríceps', muscle: 'triceps', sets: 3, reps: '10-12', rir: '0-1', type: 'aislamiento' },
+          { name: 'Press francés', muscle: 'triceps', sets: 2, reps: '8-12', rir: '0-1', type: 'aislamiento' }
+        ] },
+        { title: 'Tirón', weekIndices: [1], items: [
+          { name: 'Jalón al pecho', muscle: 'espalda', sets: 2, reps: '6-10', rir: '0-1', type: 'compuesto' },
+          { name: 'Remo con barra', muscle: 'espalda', sets: 2, reps: '6-10', rir: '0-1', type: 'compuesto' },
+          { name: 'Remo en polea baja', muscle: 'espalda', sets: 2, reps: '8-12', rir: '0-1', type: 'compuesto' },
+          { name: 'Face pull', muscle: 'hombro-posterior', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Curl con barra Z', muscle: 'biceps', sets: 3, reps: '8-12', rir: '0-1', type: 'aislamiento' },
+          { name: 'Curl martillo', muscle: 'biceps', sets: 2, reps: '10-12', rir: '0-1', type: 'aislamiento' }
+        ] },
+        { title: 'Pierna A', weekIndices: [2], items: [
+          { name: 'Sentadilla con barra', muscle: 'cuadriceps', sets: 2, reps: '6-8', rir: '0-1', type: 'compuesto' },
+          { name: 'Peso muerto rumano', muscle: 'isquiotibiales', sets: 2, reps: '6-10', rir: '0-1', type: 'compuesto' },
+          { name: 'Prensa de piernas', muscle: 'cuadriceps', sets: 2, reps: '8-12', rir: '0-1', type: 'compuesto' },
+          { name: 'Curl femoral sentado', muscle: 'isquiotibiales', sets: 3, reps: '10-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Elevación de talones de pie', muscle: 'pantorrillas', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Crunch en polea', muscle: 'abdomen', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' }
+        ] },
+        { title: 'Torso', weekIndices: [4], items: [
+          { name: 'Press inclinado con barra', muscle: 'pecho', sets: 2, reps: '6-10', rir: '0-1', type: 'compuesto' },
+          { name: 'Dominadas', muscle: 'espalda', sets: 2, reps: '6-10', rir: '0-2', type: 'compuesto' },
+          { name: 'Pec deck', muscle: 'pecho', sets: 2, reps: '10-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Remo con mancuerna', muscle: 'espalda', sets: 2, reps: '8-12', rir: '0-1', type: 'compuesto' },
+          { name: 'Elevaciones laterales en polea', muscle: 'hombros', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Reverse pec deck', muscle: 'hombro-posterior', sets: 2, reps: '12-15', rir: '0-1', type: 'aislamiento' }
+        ] },
+        { title: 'Pierna B', weekIndices: [5], items: [
+          { name: 'Hack squat', muscle: 'cuadriceps', sets: 2, reps: '6-10', rir: '0-1', type: 'compuesto' },
+          { name: 'Hip thrust con barra', muscle: 'gluteos', sets: 2, reps: '8-10', rir: '0-1', type: 'compuesto' },
+          { name: 'Extensión de cuádriceps', muscle: 'cuadriceps', sets: 3, reps: '10-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Curl femoral acostado', muscle: 'isquiotibiales', sets: 3, reps: '10-12', rir: '0-1', type: 'aislamiento' },
+          { name: 'Elevación de talones sentado', muscle: 'pantorrillas', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Elevación de piernas colgado', muscle: 'abdomen', sets: 3, reps: '10-15', rir: '0-2', type: 'aislamiento' }
+        ] }
+      ]
+    },
+    bro_split: {
+      id: 'bro_split',
+      name: 'Bro Split (5 días)',
+      shortName: 'Bro Split',
+      daysPerWeek: 5,
+      frequency: '1× / músculo',
+      sets: 3,
+      setsDetail: '2–3 series efectivas con alto enfoque local',
+      reps: '6-10 / 8-15',
+      repsDetail: '6–10 compuestos · 8–15 aislamientos',
+      rir: '0-2',
+      rest: 90,
+      restDetail: '2–3 min compuestos · 60–90 s aislamientos',
+      highlightNote: 'Dedica cada sesión a un grupo principal: prioriza 2–3 series muy sólidas por ejercicio y evita acumular series basura.',
+      summary: 'Un día específico por grupo muscular (Pecho, Espalda, Pierna, Hombros y Brazos). Excelente conexión mente-músculo y sesiones dinámicas.',
+      week: [
+        { day: 'Lun', label: 'Pecho', isRest: false },
+        { day: 'Mar', label: 'Espalda', isRest: false },
+        { day: 'Mié', label: 'Pierna', isRest: false },
+        { day: 'Jue', label: 'Hombros', isRest: false },
+        { day: 'Vie', label: 'Brazos', isRest: false },
+        { day: 'Sáb', label: 'Libre', isRest: true },
+        { day: 'Dom', label: 'Libre', isRest: true }
+      ],
+      days: [
+        { title: 'Pecho', weekIndices: [0], items: [
+          { name: 'Press de banca', muscle: 'pecho', sets: 3, reps: '6-8', rir: '0-1', type: 'compuesto' },
+          { name: 'Press inclinado con mancuernas', muscle: 'pecho', sets: 3, reps: '8-10', rir: '0-1', type: 'compuesto' },
+          { name: 'Press en máquina', muscle: 'pecho', sets: 2, reps: '8-12', rir: '0-1', type: 'compuesto' },
+          { name: 'Aperturas en polea', muscle: 'pecho', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Pec deck', muscle: 'pecho', sets: 2, reps: '12-15', rir: '0-1', type: 'aislamiento' }
+        ] },
+        { title: 'Espalda', weekIndices: [1], items: [
+          { name: 'Dominadas', muscle: 'espalda', sets: 3, reps: '6-10', rir: '0-2', type: 'compuesto' },
+          { name: 'Remo con barra', muscle: 'espalda', sets: 3, reps: '6-10', rir: '0-1', type: 'compuesto' },
+          { name: 'Jalón agarre estrecho', muscle: 'espalda', sets: 3, reps: '8-12', rir: '0-1', type: 'compuesto' },
+          { name: 'Remo en polea baja', muscle: 'espalda', sets: 2, reps: '10-12', rir: '0-1', type: 'compuesto' },
+          { name: 'Pullover en polea', muscle: 'espalda', sets: 2, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Hiperextensiones lumbares', muscle: 'lumbar', sets: 2, reps: '12-15', rir: '0-2', type: 'aislamiento' }
+        ] },
+        { title: 'Pierna', weekIndices: [2], items: [
+          { name: 'Sentadilla con barra', muscle: 'cuadriceps', sets: 3, reps: '6-8', rir: '0-1', type: 'compuesto' },
+          { name: 'Peso muerto rumano', muscle: 'isquiotibiales', sets: 3, reps: '8-10', rir: '0-1', type: 'compuesto' },
+          { name: 'Prensa de piernas', muscle: 'cuadriceps', sets: 2, reps: '8-12', rir: '0-1', type: 'compuesto' },
+          { name: 'Extensión de cuádriceps', muscle: 'cuadriceps', sets: 3, reps: '10-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Curl femoral sentado', muscle: 'isquiotibiales', sets: 3, reps: '10-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Elevación de talones de pie', muscle: 'pantorrillas', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' }
+        ] },
+        { title: 'Hombros y Trapecio', weekIndices: [3], items: [
+          { name: 'Press militar con mancuernas', muscle: 'hombros', sets: 3, reps: '6-10', rir: '0-1', type: 'compuesto' },
+          { name: 'Elevaciones laterales', muscle: 'hombros', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Elevaciones laterales en polea', muscle: 'hombros', sets: 2, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Reverse pec deck', muscle: 'hombro-posterior', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Encogimientos con mancuernas', muscle: 'trapecio', sets: 3, reps: '10-12', rir: '0-1', type: 'aislamiento' }
+        ] },
+        { title: 'Brazos y Abdomen', weekIndices: [4], items: [
+          { name: 'Curl con barra Z', muscle: 'biceps', sets: 3, reps: '8-12', rir: '0-1', type: 'aislamiento' },
+          { name: 'Curl martillo', muscle: 'biceps', sets: 2, reps: '10-12', rir: '0-1', type: 'aislamiento' },
+          { name: 'Press francés', muscle: 'triceps', sets: 3, reps: '8-12', rir: '0-1', type: 'aislamiento' },
+          { name: 'Extensión en polea con cuerda', muscle: 'triceps', sets: 2, reps: '10-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Curl de muñeca', muscle: 'antebrazos', sets: 2, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Crunch en polea', muscle: 'abdomen', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' }
+        ] }
+      ]
+    },
+    heavy_duty: {
+      id: 'heavy_duty',
+      name: 'Heavy Duty (Alta intensidad)',
+      shortName: 'Heavy Duty',
+      daysPerWeek: 3,
+      frequency: '1× cada 5–7 días',
+      sets: 2,
+      setsDetail: '1–2 series efectivas al fallo técnico',
+      reps: '6-10',
+      repsDetail: '6–10 reps lentas y controladas',
+      rir: '0-1',
+      rest: 180,
+      restDetail: '2–3 min compuestos · 90–120 s aislamientos',
+      highlightNote: 'Muy bajo volumen y máxima intensidad: calienta bien antes de cada movimiento y lleva solo 1–2 series efectivas al fallo controlado.',
+      summary: 'Enfoque clásico de alta intensidad y recuperación profunda: pocas series al límite y días completos de descanso entre sesiones.',
+      week: [
+        { day: 'Lun', label: 'Pecho/Esp', isRest: false },
+        { day: 'Mar', label: 'Libre', isRest: true },
+        { day: 'Mié', label: 'Libre', isRest: true },
+        { day: 'Jue', label: 'Piernas', isRest: false },
+        { day: 'Vie', label: 'Libre', isRest: true },
+        { day: 'Sáb', label: 'Hom/Bra', isRest: false },
+        { day: 'Dom', label: 'Libre', isRest: true }
+      ],
+      days: [
+        { title: 'Pecho y Espalda', weekIndices: [0], items: [
+          { name: 'Press inclinado con barra', muscle: 'pecho', sets: 2, reps: '6-10', rir: '0', type: 'compuesto' },
+          { name: 'Pec deck', muscle: 'pecho', sets: 2, reps: '8-12', rir: '0', type: 'aislamiento' },
+          { name: 'Jalón agarre estrecho', muscle: 'espalda', sets: 2, reps: '6-10', rir: '0', type: 'compuesto' },
+          { name: 'Remo en polea baja', muscle: 'espalda', sets: 2, reps: '6-10', rir: '0', type: 'compuesto' },
+          { name: 'Hiperextensiones lumbares', muscle: 'lumbar', sets: 1, reps: '10-12', rir: '0-1', type: 'aislamiento' }
+        ] },
+        { title: 'Piernas', weekIndices: [3], items: [
+          { name: 'Extensión de cuádriceps', muscle: 'cuadriceps', sets: 2, reps: '8-12', rir: '0', type: 'aislamiento' },
+          { name: 'Prensa de piernas', muscle: 'cuadriceps', sets: 2, reps: '8-10', rir: '0', type: 'compuesto' },
+          { name: 'Curl femoral sentado', muscle: 'isquiotibiales', sets: 2, reps: '8-10', rir: '0', type: 'aislamiento' },
+          { name: 'Hip thrust con barra', muscle: 'gluteos', sets: 1, reps: '8-10', rir: '0-1', type: 'compuesto' },
+          { name: 'Elevación de talones de pie', muscle: 'pantorrillas', sets: 2, reps: '10-15', rir: '0', type: 'aislamiento' }
+        ] },
+        { title: 'Hombros y Brazos', weekIndices: [5], items: [
+          { name: 'Elevaciones laterales', muscle: 'hombros', sets: 2, reps: '8-12', rir: '0', type: 'aislamiento' },
+          { name: 'Reverse pec deck', muscle: 'hombro-posterior', sets: 2, reps: '10-12', rir: '0', type: 'aislamiento' },
+          { name: 'Encogimientos con barra', muscle: 'trapecio', sets: 2, reps: '8-12', rir: '0', type: 'aislamiento' },
+          { name: 'Curl con barra', muscle: 'biceps', sets: 2, reps: '6-10', rir: '0', type: 'aislamiento' },
+          { name: 'Extensión de tríceps', muscle: 'triceps', sets: 2, reps: '6-10', rir: '0', type: 'aislamiento' }
         ] }
       ]
     },
     fuerza: {
       id: 'fuerza',
-      name: 'Fuerza / Powerlifting',
+      name: 'Fuerza / Powerlifting (4 días)',
       shortName: 'Fuerza',
-      summary: 'Enfoque en básicos pesados (sentadilla, banca, peso muerto) con bajas repeticiones y descansos largos para progresar en fuerza máxima.',
-      sets: 4,
-      reps: '3-6',
+      daysPerWeek: 4,
+      frequency: '2× en básicos',
+      sets: 3,
+      setsDetail: '3–4 series básicos · 2–3 accesorios',
+      reps: '3-6 / 8-12',
+      repsDetail: '3–6 básicos · 8–12 accesorios',
       rir: '1-2',
       rest: 180,
+      restDetail: '3 min básicos · 90–120 s accesorios',
+      highlightNote: 'Prioriza velocidad técnica y descansos completos (3 min) en Sentadilla, Press de banca y Peso muerto. Deja 1–2 reps en recámara.',
+      summary: 'Enfoque orientado a fuerza máxima en los tres levantamientos principales acompañado de accesorios inteligentes para masa y estabilidad.',
       week: [
         { day: 'Lun', label: 'Sentad.', isRest: false },
         { day: 'Mar', label: 'Banca', isRest: false },
-        { day: 'Mié', label: 'Desc.', isRest: true },
+        { day: 'Mié', label: 'Libre', isRest: true },
         { day: 'Jue', label: 'P.Muerto', isRest: false },
-        { day: 'Vie', label: 'Desc.', isRest: true },
+        { day: 'Vie', label: 'Libre', isRest: true },
         { day: 'Sáb', label: 'Accesor.', isRest: false },
-        { day: 'Dom', label: 'Desc.', isRest: true }
+        { day: 'Dom', label: 'Libre', isRest: true }
       ],
       days: [
-        { title: 'Básicos de fuerza', groupMuscle: 'piernas', items: [
-          { name: 'Sentadilla con barra', sets: 5, reps: '3-5' },
-          { name: 'Press de banca', sets: 5, reps: '3-5' },
-          { name: 'Peso muerto convencional', sets: 4, reps: '3-5' }
+        { title: 'Día de Sentadilla', weekIndices: [0], items: [
+          { name: 'Sentadilla con barra', muscle: 'cuadriceps', sets: 4, reps: '3-5', rir: '1-2', type: 'compuesto' },
+          { name: 'Sentadilla frontal', muscle: 'cuadriceps', sets: 2, reps: '6-8', rir: '1-2', type: 'compuesto' },
+          { name: 'Peso muerto rumano', muscle: 'isquiotibiales', sets: 3, reps: '6-8', rir: '1-2', type: 'compuesto' },
+          { name: 'Hiperextensiones lumbares', muscle: 'lumbar', sets: 2, reps: '10-12', rir: '1-2', type: 'aislamiento' },
+          { name: 'Plancha abdominal', muscle: 'abdomen', sets: 3, reps: '45-60s', rir: '1-2', type: 'aislamiento' }
         ] },
-        { title: 'Accesorios', groupMuscle: 'espalda', items: [
-          { name: 'Remo con barra', sets: 4, reps: '6-8' },
-          { name: 'Press militar con barra', sets: 4, reps: '5-8' },
-          { name: 'Dominadas', sets: 3, reps: '6-8' }
-        ] }
-      ]
-    },
-    resistencia: {
-      id: 'resistencia',
-      name: 'Resistencia / Definición',
-      shortName: 'Resistencia',
-      summary: 'Mayor número de repeticiones con descansos cortos para elevar el gasto calórico, mejorar la capacidad muscular y mantener masa en definición.',
-      sets: 3,
-      reps: '12-15',
-      rir: '2-3',
-      rest: 60,
-      week: [
-        { day: 'Lun', label: 'FullBody', isRest: false },
-        { day: 'Mar', label: 'Core/Car', isRest: false },
-        { day: 'Mié', label: 'FullBody', isRest: false },
-        { day: 'Jue', label: 'Desc.', isRest: true },
-        { day: 'Vie', label: 'FullBody', isRest: false },
-        { day: 'Sáb', label: 'Core/Car', isRest: false },
-        { day: 'Dom', label: 'Desc.', isRest: true }
-      ],
-      days: [
-        { title: 'Circuito Full Body', groupMuscle: 'torso', items: [
-          { name: 'Sentadilla goblet', sets: 3, reps: '12-15' },
-          { name: 'Flexiones de pecho', sets: 3, reps: '12-20' },
-          { name: 'Remo en polea baja', sets: 3, reps: '12-15' },
-          { name: 'Zancadas', sets: 3, reps: '12-15' }
+        { title: 'Día de Banca', weekIndices: [1], items: [
+          { name: 'Press de banca', muscle: 'pecho', sets: 4, reps: '3-5', rir: '1-2', type: 'compuesto' },
+          { name: 'Press inclinado con barra', muscle: 'pecho', sets: 3, reps: '6-8', rir: '1-2', type: 'compuesto' },
+          { name: 'Remo con barra', muscle: 'espalda', sets: 3, reps: '6-8', rir: '1-2', type: 'compuesto' },
+          { name: 'Press cerrado', muscle: 'triceps', sets: 2, reps: '6-10', rir: '1-2', type: 'compuesto' },
+          { name: 'Face pull', muscle: 'hombro-posterior', sets: 3, reps: '12-15', rir: '1-2', type: 'aislamiento' }
         ] },
-        { title: 'Core y acondicionamiento', groupMuscle: 'core', items: [
-          { name: 'Plancha abdominal', sets: 3, reps: '45-60s' },
-          { name: 'Mountain climbers', sets: 3, reps: '20-30' },
-          { name: 'Saltos a la cuerda', sets: 3, reps: '60s' }
+        { title: 'Día de Peso Muerto', weekIndices: [3], items: [
+          { name: 'Peso muerto convencional', muscle: 'espalda', sets: 4, reps: '3-5', rir: '1-2', type: 'compuesto' },
+          { name: 'Rack pull', muscle: 'lumbar', sets: 2, reps: '5-8', rir: '1-2', type: 'compuesto' },
+          { name: 'Prensa de piernas', muscle: 'cuadriceps', sets: 3, reps: '8-10', rir: '1-2', type: 'compuesto' },
+          { name: 'Curl femoral sentado', muscle: 'isquiotibiales', sets: 2, reps: '10-12', rir: '0-1', type: 'aislamiento' },
+          { name: 'Encogimientos con barra', muscle: 'trapecio', sets: 3, reps: '8-10', rir: '0-1', type: 'aislamiento' }
+        ] },
+        { title: 'Accesorios y Torso', weekIndices: [5], items: [
+          { name: 'Press militar con barra', muscle: 'hombros', sets: 3, reps: '5-8', rir: '1-2', type: 'compuesto' },
+          { name: 'Dominadas', muscle: 'espalda', sets: 3, reps: '6-10', rir: '1-2', type: 'compuesto' },
+          { name: 'Elevaciones laterales', muscle: 'hombros', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+          { name: 'Curl con barra', muscle: 'biceps', sets: 2, reps: '8-12', rir: '0-1', type: 'aislamiento' },
+          { name: 'Crunch en polea', muscle: 'abdomen', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' }
         ] }
       ]
     },
@@ -286,23 +628,36 @@
       id: 'personalizado',
       name: 'Personalizado',
       shortName: 'Propia',
-      summary: 'Configura tus propios grupos, ejercicios, series, repeticiones y tiempos de descanso a tu ritmo.',
+      daysPerWeek: 0,
+      frequency: 'Flexible',
       sets: 3,
-      reps: '8-12',
-      rir: '1-2',
+      setsDetail: '2–3 series efectivas recomendadas',
+      reps: '6-10 / 8-15',
+      repsDetail: '6–10 compuestos · 8–15 aislamientos',
+      rir: '0-2',
       rest: 90,
+      restDetail: '2–3 min compuestos · 60–90 s aislamientos',
+      highlightNote: 'Diseña tu propia estructura añadiendo grupos y ejercicios desde la biblioteca filtrada por músculo.',
+      summary: 'Configura tus propios grupos, ejercicios, series, repeticiones y tiempos de descanso a tu ritmo.',
       week: [
         { day: 'Lun', label: 'Libre', isRest: false },
         { day: 'Mar', label: 'Libre', isRest: false },
-        { day: 'Mié', label: 'Desc.', isRest: true },
+        { day: 'Mié', label: 'Libre', isRest: true },
         { day: 'Jue', label: 'Libre', isRest: false },
         { day: 'Vie', label: 'Libre', isRest: false },
         { day: 'Sáb', label: 'Libre', isRest: false },
-        { day: 'Dom', label: 'Desc.', isRest: true }
+        { day: 'Dom', label: 'Libre', isRest: true }
       ],
       days: []
     }
   };
+
+  function normalizeRoutineId(id) {
+    if (id && ROUTINES[id]) return id;
+    if (id === 'ppl') return 'ppl_6';
+    if (id === 'resistencia') return 'full_body';
+    return 'ppl_ul';
+  }
 
   // -------------------- Biblioteca de ejercicios mapeada a free-exercise-db --------------------
   // Formato: [nombre, posiciónInicial, ejecución, tipSeguridad, dbId|null]
@@ -331,8 +686,24 @@
       ['Pullover en polea', 'De pie frente a la polea alta, ligera inclinación y brazos casi rectos.', 'Baja la barra hasta los muslos usando los dorsales.', 'No flexiones mucho los codos para no convertirlo en tríceps.', 'Straight-Arm_Pulldown'],
       ['Peso muerto convencional', 'Barra sobre el mediopié, espalda recta y caderas algo más altas que rodillas.', 'Empuja el suelo manteniendo la barra pegada a las piernas.', 'No tires con la espalda encorvada ni hiperextiendas arriba.', 'Barbell_Deadlift'],
       ['Remo T', 'Torso inclinado y espalda firme sujetando el agarre en T.', 'Tira hacia el pecho bajo o abdomen y controla el descenso.', 'Usa discos medianos si los grandes recortan el recorrido.', 'T-Bar_Row_with_Handle'],
-      ['Jalón agarre estrecho', 'Agarre neutro/estrecho sentado bajo la polea alta.', 'Tira hacia la parte alta del pecho sacando el pecho ligeramente.', 'Controla la subida para estirar bien el dorsal.', 'Close-Grip_Front_Lat_Pulldown'],
-      ['Hiperextensiones lumbares', 'Cadera apoyada sobre el cojín y brazos cruzados al pecho.', 'Baja con espalda neutra y sube hasta alinear el cuerpo.', 'No arquees la espalda hacia atrás al subir.', 'Hyperextensions_Back_Extensions']
+      ['Jalón agarre estrecho', 'Agarre neutro/estrecho sentado bajo la polea alta.', 'Tira hacia la parte alta del pecho sacando el pecho ligeramente.', 'Controla la subida para estirar bien el dorsal.', 'Close-Grip_Front_Lat_Pulldown']
+    ],
+    lumbar: [
+      ['Hiperextensiones lumbares', 'Cadera apoyada sobre el cojín y brazos cruzados al pecho.', 'Baja con espalda neutra y sube hasta alinear el cuerpo.', 'No arquees la espalda hacia atrás al subir.', 'Hyperextensions_Back_Extensions'],
+      ['Superman', 'Tumbado boca abajo con brazos y piernas extendidos.', 'Eleva pecho y muslos ligeramente sosteniendo 1–2 segundos.', 'Mantén el cuello neutro mirando al suelo.', 'Superman'],
+      ['Rack pull', 'Barra sobre los soportes del rack a altura de rodillas.', 'Extiende cadera y espalda manteniendo la barra pegada.', 'No hiperextiendas la zona lumbar al bloquear arriba.', 'Rack_Pulls'],
+      ['Buenos días sentado', 'Sentado en banco firme con barra sobre la espalda alta.', 'Inclina el torso hacia adelante manteniendo la espalda recta.', 'Usa poco peso priorizando el control lumbar.', 'Seated_Good_Mornings'],
+      ['Hiperextensión en pelota', 'Abdomen apoyado sobre fitball con pies estables.', 'Desciende controlado y sube alineando tronco y piernas.', 'Evita subir con impulso brusco.', 'Weighted_Ball_Hyperextension'],
+      ['Peso muerto con déficit', 'Parado sobre una plataforma baja con barra pegada a espinillas.', 'Despega empujando el suelo con espalda neutra firme.', 'Reduce la carga respecto al peso muerto convencional.', 'Deficit_Deadlift']
+    ],
+    trapecio: [
+      ['Encogimientos con barra', 'De pie sujetando la barra frente a los muslos.', 'Eleva los hombros recto hacia las orejas y sostén 1 segundo.', 'No gires los hombros en círculos para cuidar la articulación.', 'Barbell_Shrug'],
+      ['Encogimientos con mancuernas', 'Mancuernas a los lados del cuerpo con brazos relajados.', 'Sube los hombros de forma vertical y baja lento.', 'Evita flexionar los codos al encoger.', 'Dumbbell_Shrug'],
+      ['Encogimientos en polea', 'Polea baja con barra recta o agarre neutro.', 'Eleva los trapecios manteniendo tensión constante.', 'Mantén el torso quieto sin impulsarte con las rodillas.', 'Cable_Shrugs'],
+      ['Encogimientos tras espalda con barra', 'Barra sostenida detrás de los glúteos con agarre firme.', 'Eleva los hombros verticalmente apretando trapecio superior.', 'Usa un peso cómodo que permita rango completo.', 'Barbell_Shrug_Behind_The_Back'],
+      ['Encogimientos en máquina', 'De pie o sentado en máquina de trapecios con espalda neutra.', 'Sube verticalmente hasta la contracción máxima y baja despacio.', 'No inclines la cabeza hacia adelante al subir.', 'Leverage_Shrug'],
+      ['Remo al mentón en polea', 'Polea baja con barra recta o cuerda al ancho de hombros.', 'Sube los codos hasta la altura del pecho alto o hombros.', 'Detén el movimiento si sientes pinzamiento en el hombro.', 'Upright_Cable_Row'],
+      ['Remo al mentón con mancuernas', 'Mancuernas frente a los muslos con agarre algo abierto.', 'Eleva liderando con los codos y controla la bajada.', 'Evita balancear la espalda baja.', 'Standing_Dumbbell_Upright_Row']
     ],
     cuadriceps: [
       ['Sentadilla con barra', 'Barra sobre trapecios, pies al ancho de hombros con puntas algo afuera.', 'Baja llevando cadera atrás y abajo, y sube empujando todo el pie.', 'Evita que las rodillas colapsen hacia adentro.', 'Barbell_Squat'],
@@ -377,11 +748,17 @@
       ['Elevaciones laterales', 'De pie con mancuernas a los lados y codos semiflexionados.', 'Eleva hasta la altura de hombros liderando con los codos.', 'Evita balancear el torso o encoger los trapecios.', 'Side_Lateral_Raise'],
       ['Elevaciones laterales en polea', 'Polea baja cruzando por delante o detrás del cuerpo.', 'Eleva el brazo con control hasta formar una línea horizontal.', 'Mantén la tensión constante sin dejar caer el peso.', 'Cable_Seated_Lateral_Raise'],
       ['Elevaciones frontales', 'Mancuernas o disco frente a los muslos.', 'Sube un brazo o ambos hasta el nivel de los ojos y baja lento.', 'No uses impulso con la cadera al elevar.', 'Front_Dumbbell_Raise'],
+      ['Remo al mentón', 'Barra o mancuernas frente a los muslos con agarre medio.', 'Sube los codos hasta la altura de hombros y baja despacio.', 'Si molesta el hombro, abre el agarre o cambia a elevaciones.', 'Upright_Barbell_Row'],
+      ['Press de hombro en máquina', 'Asiento ajustado para iniciar con manos a nivel de orejas.', 'Empuja firme hacia arriba y desciende controlado.', 'Mantén la cabeza apoyada sin empujarla hacia adelante.', 'Machine_Shoulder_Military_Press']
+    ],
+    'hombro-posterior': [
       ['Pájaros', 'Torso inclinado hacia adelante con espalda neutra.', 'Abre los brazos hacia los lados apretando el hombro posterior.', 'Evita subir el peso con trapecios encogiendo hombros.', 'Reverse_Flyes'],
       ['Face pull', 'Polea a la altura de la cara con agarre de cuerda.', 'Tira hacia la frente separando las manos y rotando hacia atrás.', 'Mantén los codos altos y sin inclinarte demasiado.', 'Face_Pull'],
-      ['Remo al mentón', 'Barra o mancuernas frente a los muslos con agarre medio.', 'Sube los codos hasta la altura de hombros y baja despacio.', 'Si molesta el hombro, abre el agarre o cambia a elevaciones.', 'Upright_Barbell_Row'],
-      ['Press de hombro en máquina', 'Asiento ajustado para iniciar con manos a nivel de orejas.', 'Empuja firme hacia arriba y desciende controlado.', 'Mantén la cabeza apoyada sin empujarla hacia adelante.', 'Machine_Shoulder_Military_Press'],
-      ['Reverse pec deck', 'Pecho contra el respaldo sujetando los agarres frontales.', 'Abre los brazos hacia atrás apretando el deltoides posterior.', 'No dejes que el pecho se separe del soporte.', 'Reverse_Machine_Flyes']
+      ['Reverse pec deck', 'Pecho contra el respaldo sujetando los agarres frontales.', 'Abre los brazos hacia atrás apretando el deltoides posterior.', 'No dejes que el pecho se separe del soporte.', 'Reverse_Machine_Flyes'],
+      ['Pájaros en polea', 'Poleas cruzadas a altura de hombros o pecho.', 'Abre los brazos en diagonal hacia atrás manteniendo codos estables.', 'Controla el regreso sin perder tensión.', 'Cable_Rear_Delt_Fly'],
+      ['Remo con cuerda al deltoide posterior', 'Polea alta o media con agarre de cuerda.', 'Tira abriendo los codos hacia afuera a la altura de los hombros.', 'No arquees la espalda baja para completar el recorrido.', 'Cable_Rope_Rear-Delt_Rows'],
+      ['Remo al deltoide posterior con barra', 'Torso inclinado y agarre amplio en la barra.', 'Lleva la barra hacia la parte alta del pecho abriendo los codos.', 'Usa peso moderado para aislar el deltoide posterior.', 'Barbell_Rear_Delt_Row'],
+      ['Pájaros sentado con mancuernas', 'Sentado al borde del banco inclinando el pecho sobre los muslos.', 'Eleva las mancuernas hacia los lados apretando detrás del hombro.', 'Evita rebotar con el torso.', 'Seated_Bent-Over_Rear_Delt_Raise']
     ],
     biceps: [
       ['Curl de bíceps', 'De pie con mancuernas o barra, codos pegados al cuerpo.', 'Flexiona los brazos sin mover los codos hacia adelante y baja lento.', 'Evita balancear la espalda para levantar más peso.', 'Dumbbell_Bicep_Curl'],
@@ -419,7 +796,7 @@
       ['Pronación y supinación con mancuerna', 'Antebrazo apoyado sujetando una mancuerna por un extremo.', 'Gira la mano suavemente de palma arriba a palma abajo.', 'Hazlo con poco peso para fortalecer con seguridad.', 'Dumbbell_Lying_Pronation'],
       ['Apretón de mano', 'Sujeta un gripper o pelota firme en la palma.', 'Aprieta al máximo 2 segundos y abre con control.', 'No sobreentrenes si sientes molestias en los dedos.', 'Standing_Olympic_Plate_Hand_Squeeze']
     ],
-    core: [
+    abdomen: [
       ['Plancha abdominal', 'Antebrazos apoyados bajo hombros y cuerpo recto.', 'Aprieta abdomen y glúteos manteniendo la línea firme.', 'No dejes caer la cadera ni eleves demasiado el glúteo.', 'Plank'],
       ['Plancha lateral', 'Apoya un antebrazo y el costado del pie alineando el cuerpo.', 'Eleva la cadera y sostén respirando constante.', 'Evita girar el hombro superior hacia adelante.', 'Side_Bridge'],
       ['Crunch abdominal', 'Boca arriba con rodillas flexionadas y manos detrás de la cabeza.', 'Eleva los hombros enrollando el abdomen sin tirar del cuello.', 'Desciende controlado sin perder tensión.', 'Crunches'],
@@ -641,24 +1018,28 @@
     }
   }
 
-  // -------------------- Mapeo de ilustraciones anatómicas reales --------------------
-  function getMuscleImage(muscle) {
-    if (muscle === 'pecho' || muscle === 'torso') return 'assets/muscles/pecho.jpeg';
-    if (muscle === 'espalda') return 'assets/muscles/espalda.jpeg';
-    if (['piernas', 'cuadriceps', 'isquiotibiales', 'gluteos', 'pantorrillas'].includes(muscle)) {
-      return 'assets/muscles/piernas.jpeg';
-    }
-    if (['brazos', 'biceps', 'triceps', 'antebrazos'].includes(muscle)) {
-      return 'assets/muscles/brazos.jpeg';
-    }
-    if (muscle === 'hombros') return 'assets/muscles/hombros.jpeg';
-    if (muscle === 'core') return 'assets/muscles/core.jpeg';
-    return 'assets/logo.jpeg';
+  // -------------------- Mapeo exacto 1 a 1 de ilustraciones anatómicas --------------------
+  function resolveCanonicalMuscleKey(muscle, groupName = '') {
+    const rawM = normalizeText(muscle);
+    const rawName = normalizeText(groupName);
+    if (MUSCLE_IMAGE_MAP[rawM]) return rawM;
+    if (MUSCLE_ALIAS_MAP[rawM]) return MUSCLE_ALIAS_MAP[rawM];
+    // Compatibilidad con grupos heredados (ej. "brazos" llamado "Tríceps", o "core")
+    if (MUSCLE_ALIAS_MAP[rawName]) return MUSCLE_ALIAS_MAP[rawName];
+    if (rawM === 'brazos') return 'biceps';
+    if (rawM === 'piernas') return 'cuadriceps';
+    if (rawM === 'torso') return 'pecho';
+    return 'fullbody';
+  }
+
+  function getMuscleImage(muscle, groupName = '') {
+    const key = resolveCanonicalMuscleKey(muscle, groupName);
+    return MUSCLE_IMAGE_MAP[key] || MUSCLE_IMAGE_MAP.fullbody;
   }
 
   function muscleThumbHtml(muscle, cls = 'group-card-img', alt = '') {
-    const src = getMuscleImage(muscle);
-    return `<img src="${src}" alt="${escapeHtml(alt)}" class="${cls}" loading="lazy" onerror="this.src='icon.png.jpeg';">`;
+    const src = getMuscleImage(muscle, alt);
+    return `<img src="${src}" alt="${escapeHtml(alt)}" class="${cls}" loading="lazy" onerror="this.src='assets/muscles/fullbody.jpeg';">`;
   }
 
   // -------------------- Índice plano del catálogo de ejercicios --------------------
@@ -687,12 +1068,11 @@
 
   function findGroupPresetByName(name) {
     const norm = normalizeText(name);
-    return GROUP_PRESETS.find((p) => {
-      const pNorm = normalizeText(p.name);
-      if (pNorm === norm) return true;
-      if (norm === 'core/abdomen' && pNorm === 'core') return true;
-      return false;
-    }) || null;
+    const aliasKey = MUSCLE_ALIAS_MAP[norm];
+    if (aliasKey) {
+      return GROUP_PRESETS.find((p) => p.muscle === aliasKey) || null;
+    }
+    return GROUP_PRESETS.find((p) => normalizeText(p.name) === norm) || null;
   }
 
   function getExerciseCatalogEntry(exercise) {
@@ -828,23 +1208,104 @@
     return { ...imcInfo, maintenance, goal: { kcal, protein, carbs, fat } };
   }
 
-  // -------------------- Estado inicial por defecto v3 --------------------
+  // -------------------- Construcción limpia de plantilla según rutina --------------------
+  function buildRoutineTemplate(routineId) {
+    const r = ROUTINES[normalizeRoutineId(routineId)] || ROUTINES.ppl_ul;
+    const sourceDays = r.days.length > 0 ? r.days : ROUTINES.ppl_ul.days;
+    const groupByMuscle = new Map();
+    const groups = [];
+    const exercises = [];
+    const exByKey = new Map();
+
+    for (const day of sourceDays) {
+      for (const it of day.items) {
+        const mKey = resolveCanonicalMuscleKey(it.muscle);
+        let grp = groupByMuscle.get(mKey);
+        if (!grp) {
+          grp = {
+            id: `grp_${mKey}`,
+            name: MUSCLE_LABELS[mKey] || 'Grupo',
+            muscle: mKey
+          };
+          groupByMuscle.set(mKey, grp);
+          groups.push(grp);
+        }
+        const exKey = `${mKey}::${normalizeText(it.name)}`;
+        if (exByKey.has(exKey)) {
+          const existing = exByKey.get(exKey);
+          const labels = existing.dayLabel ? existing.dayLabel.split(' · ') : [];
+          if (!labels.includes(day.title)) {
+            labels.push(day.title);
+            existing.dayLabel = labels.join(' · ');
+          }
+          continue;
+        }
+        const cat = CATALOG_BY_NAME.get(normalizeText(it.name));
+        const exObj = {
+          id: `ex_${slugify(it.name)}_${mKey}`,
+          groupId: grp.id,
+          name: it.name,
+          targetSets: it.sets || r.sets,
+          targetReps: it.reps || r.reps,
+          targetRir: it.rir || r.rir,
+          dayLabel: day.title || '',
+          catalogId: cat ? cat.id : null,
+          technique: null,
+          videoUrl: ''
+        };
+        exByKey.set(exKey, exObj);
+        exercises.push(exObj);
+      }
+    }
+
+    return { groups, exercises };
+  }
+
+  function replaceTemplateWithRoutine(routineId) {
+    const r = ROUTINES[normalizeRoutineId(routineId)] || ROUTINES.ppl_ul;
+    const tpl = buildRoutineTemplate(r.id);
+    // Limpieza total de la plantilla activa; historial, PRs y nutrición se conservan intactos
+    state.groups = tpl.groups;
+    state.exercises = tpl.exercises;
+    state.draft.setsByExercise = {};
+    state.draft.activeGroupId = tpl.groups[0]?.id || '';
+    state.settings.activeRoutine = r.id;
+    state.settings.restPreset = r.rest;
+    if (!state.exercises.some((e) => e.id === selectedProgressExerciseId)) {
+      selectedProgressExerciseId = state.exercises[0]?.id || '';
+    }
+  }
+
+  function requestRoutineSwitch(newRoutineId, sourceSelectEl = null) {
+    const targetId = normalizeRoutineId(newRoutineId);
+    const currentId = state.settings.activeRoutine;
+    if (targetId === currentId) return;
+    const routine = ROUTINES[targetId];
+    if (!routine) return;
+    // Revertir inmediatamente el selector para que si cancela conserve el valor actual
+    if (sourceSelectEl) sourceSelectEl.value = currentId;
+
+    askConfirm(
+      'Cambiar rutina',
+      `Cambiar a la rutina ${routine.name} reemplazará los ejercicios activos de tu plantilla actual. Tu historial y récords se conservarán. ¿Continuar?`,
+      () => {
+        replaceTemplateWithRoutine(routine.id);
+        setTimerPreset(routine.rest);
+        saveState();
+        refreshAll();
+        const prefSel = document.getElementById('pref-routine');
+        if (prefSel) prefSel.value = routine.id;
+        showToast(`Rutina "${routine.name}" cargada`);
+      },
+      'Cambiar rutina'
+    );
+  }
+
+  // -------------------- Estado inicial por defecto v3.3.0 --------------------
   function createDefaultState() {
     const today = toLocalISODate();
-    const makeEx = (id, groupId, name, targetSets, targetReps, targetRir = '1-2') => {
-      const cat = CATALOG_BY_NAME.get(normalizeText(name));
-      return {
-        id,
-        groupId,
-        name,
-        targetSets,
-        targetReps,
-        targetRir,
-        catalogId: cat ? cat.id : null,
-        technique: null,
-        videoUrl: ''
-      };
-    };
+    const defaultRoutineId = 'ppl_ul';
+    const tpl = buildRoutineTemplate(defaultRoutineId);
 
     return {
       version: 3,
@@ -852,8 +1313,8 @@
       settings: {
         unit: 'kg',
         autoRestTimer: false,
-        restPreset: 90,
-        activeRoutine: 'ppl'
+        restPreset: ROUTINES[defaultRoutineId].rest,
+        activeRoutine: defaultRoutineId
       },
       profile: {
         name: '',
@@ -868,40 +1329,15 @@
         goalType: 'volumen',
         onboardingDone: false
       },
-      groups: [
-        { id: 'grp_pecho', name: 'Pecho', muscle: 'pecho' },
-        { id: 'grp_espalda', name: 'Espalda', muscle: 'espalda' },
-        { id: 'grp_piernas', name: 'Piernas', muscle: 'piernas' },
-        { id: 'grp_hombros', name: 'Hombros', muscle: 'hombros' },
-        { id: 'grp_brazos', name: 'Brazos', muscle: 'brazos' },
-        { id: 'grp_core', name: 'Core', muscle: 'core' }
-      ],
-      exercises: [
-        makeEx('ex_press_banca', 'grp_pecho', 'Press de banca', 4, '6-8', '1-2'),
-        makeEx('ex_press_inclinado', 'grp_pecho', 'Press inclinado con mancuernas', 3, '8-12', '1-2'),
-        makeEx('ex_aperturas', 'grp_pecho', 'Aperturas en polea', 3, '12-15', '1-2'),
-        makeEx('ex_dominadas', 'grp_espalda', 'Dominadas', 3, '6-10', '1-2'),
-        makeEx('ex_jalon', 'grp_espalda', 'Jalón al pecho', 3, '10-12', '1-2'),
-        makeEx('ex_remo_polea', 'grp_espalda', 'Remo en polea baja', 3, '10-12', '1-2'),
-        makeEx('ex_sentadilla', 'grp_piernas', 'Sentadilla con barra', 4, '6-8', '1-2'),
-        makeEx('ex_pm_rumano', 'grp_piernas', 'Peso muerto rumano', 3, '8-10', '1-2'),
-        makeEx('ex_prensa', 'grp_piernas', 'Prensa de piernas', 3, '10-12', '1-2'),
-        makeEx('ex_press_militar', 'grp_hombros', 'Press militar con mancuernas', 3, '8-12', '1-2'),
-        makeEx('ex_elevaciones_lat', 'grp_hombros', 'Elevaciones laterales', 4, '12-15', '1-2'),
-        makeEx('ex_face_pull', 'grp_hombros', 'Face pull', 3, '12-15', '2'),
-        makeEx('ex_curl_biceps', 'grp_brazos', 'Curl de bíceps', 3, '10-12', '1-2'),
-        makeEx('ex_ext_triceps', 'grp_brazos', 'Extensión de tríceps', 3, '10-12', '1-2'),
-        makeEx('ex_curl_martillo', 'grp_brazos', 'Curl martillo', 3, '10-12', '1-2'),
-        makeEx('ex_plancha', 'grp_core', 'Plancha abdominal', 3, '45-60s', '2'),
-        makeEx('ex_crunch_polea', 'grp_core', 'Crunch en polea', 3, '12-15', '1-2'),
-        makeEx('ex_elev_piernas', 'grp_core', 'Elevación de piernas', 3, '12-15', '1-2')
-      ],
+      groups: tpl.groups,
+      exercises: tpl.exercises,
       draft: {
         date: today,
-        activeGroupId: 'grp_pecho',
+        activeGroupId: tpl.groups[0]?.id || '',
         setsByExercise: {}
       },
       sessions: [],
+      completedWorkoutDates: {},
       nutritionGoal: { kcal: 2400, protein: 160, carbs: 260, fat: 75 },
       mealsByDate: {},
       favoriteMeals: [
@@ -972,7 +1408,7 @@
         unit: m.settings?.unit === 'lb' ? 'lb' : 'kg',
         autoRestTimer: Boolean(m.settings?.autoRestTimer),
         restPreset: [60, 90, 120, 180].includes(Number(m.settings?.restPreset)) ? Number(m.settings.restPreset) : 90,
-        activeRoutine: ROUTINES[m.settings?.activeRoutine] ? m.settings.activeRoutine : 'ppl'
+        activeRoutine: normalizeRoutineId(m.settings?.activeRoutine)
       };
       m.profile = {
         name: typeof m.profile?.name === 'string' ? m.profile.name : '',
@@ -1000,6 +1436,20 @@
       m.version = 3;
     }
 
+    // Normalización segura v3.3.0 (sin borrar datos previos)
+    if (Array.isArray(m.groups)) {
+      m.groups = m.groups.map((g) => ({
+        ...g,
+        muscle: resolveCanonicalMuscleKey(g.muscle, g.name)
+      }));
+    }
+    if (!m.completedWorkoutDates || typeof m.completedWorkoutDates !== 'object') {
+      m.completedWorkoutDates = {};
+    }
+    if (m.settings) {
+      m.settings.activeRoutine = normalizeRoutineId(m.settings.activeRoutine);
+    }
+
     return m;
   }
 
@@ -1012,7 +1462,7 @@
       unit: raw.settings?.unit === 'lb' ? 'lb' : 'kg',
       autoRestTimer: Boolean(raw.settings?.autoRestTimer),
       restPreset: [60, 90, 120, 180].includes(Number(raw.settings?.restPreset)) ? Number(raw.settings.restPreset) : 90,
-      activeRoutine: ROUTINES[raw.settings?.activeRoutine] ? raw.settings.activeRoutine : 'ppl'
+      activeRoutine: normalizeRoutineId(raw.settings?.activeRoutine)
     };
 
     const rp = raw.profile || {};
@@ -1037,17 +1487,11 @@
     const groups = Array.isArray(raw.groups)
       ? raw.groups
           .filter((g) => g && typeof g.id === 'string' && typeof g.name === 'string')
-          .map((g) => {
-            const preset = findGroupPresetByName(g.name);
-            const validMuscle = (MUSCLE_KEYS.includes(g.muscle) || MUSCLE_COMPOSITE[g.muscle])
-              ? g.muscle
-              : (preset ? preset.muscle : 'fullbody');
-            return {
-              id: g.id,
-              name: g.name.trim().slice(0, 32) || 'Grupo',
-              muscle: validMuscle
-            };
-          })
+          .map((g) => ({
+            id: g.id,
+            name: g.name.trim().slice(0, 32) || 'Grupo',
+            muscle: resolveCanonicalMuscleKey(g.muscle, g.name)
+          }))
       : base.groups;
 
     const exercises = Array.isArray(raw.exercises)
@@ -1062,6 +1506,9 @@
                 }
               : null;
             const validVideo = detectVideoPlatform(e.videoUrl);
+            const cat = e.catalogId && CATALOG_BY_ID.has(e.catalogId)
+              ? CATALOG_BY_ID.get(e.catalogId)
+              : CATALOG_BY_NAME.get(normalizeText(e.name));
             return {
               id: e.id,
               groupId: typeof e.groupId === 'string' ? e.groupId : (groups[0]?.id || ''),
@@ -1069,7 +1516,8 @@
               targetSets: clamp(parseInt(e.targetSets, 10) || 3, 1, 15),
               targetReps: String(e.targetReps || '10-12').trim().slice(0, 16),
               targetRir: String(e.targetRir || '1-2').trim().slice(0, 10),
-              catalogId: typeof e.catalogId === 'string' ? e.catalogId : null,
+              dayLabel: typeof e.dayLabel === 'string' ? e.dayLabel.trim().slice(0, 60) : '',
+              catalogId: cat ? cat.id : (typeof e.catalogId === 'string' ? e.catalogId : null),
               technique: tech,
               videoUrl: validVideo ? validVideo.url : ''
             };
@@ -1114,6 +1562,7 @@
             id: s.id,
             date: s.date,
             createdAt: Number(s.createdAt) || Date.now(),
+            ...(typeof s.completed === 'boolean' ? { completed: s.completed } : {}),
             entries: s.entries
               .filter((en) => en && typeof en.exerciseId === 'string' && Array.isArray(en.sets))
               .map((en) => ({
@@ -1131,6 +1580,13 @@
               }))
           }))
       : [];
+
+    const completedWorkoutDates = {};
+    if (raw.completedWorkoutDates && typeof raw.completedWorkoutDates === 'object') {
+      for (const [k, v] of Object.entries(raw.completedWorkoutDates)) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(k) && v) completedWorkoutDates[k] = true;
+      }
+    }
 
     const g = raw.nutritionGoal || {};
     const nutritionGoal = {
@@ -1198,6 +1654,7 @@
       exercises,
       draft,
       sessions,
+      completedWorkoutDates,
       nutritionGoal,
       mealsByDate,
       favoriteMeals,
@@ -1262,7 +1719,6 @@
   let progressSearchTerm = '';
   let historyLimit = HISTORY_PAGE_SIZE;
 
-  let pickerScope = 'group';
   let activeTechniqueExerciseId = null;
   let editingSessionCopy = null;
   let selectedFoodId = null;
@@ -1276,7 +1732,7 @@
     avatarId: state.profile.avatarId,
     avatarDataUrl: state.profile.avatarDataUrl,
     goalType: state.profile.goalType || 'volumen',
-    routine: state.settings.activeRoutine || 'ppl'
+    routine: normalizeRoutineId(state.settings.activeRoutine)
   };
 
   let toastTimeout = null;
@@ -1599,7 +2055,7 @@
       avatarId: state.profile.avatarId || 'logo',
       avatarDataUrl: state.profile.avatarDataUrl || '',
       goalType: state.profile.goalType || 'volumen',
-      routine: state.settings.activeRoutine || 'ppl'
+      routine: normalizeRoutineId(state.settings.activeRoutine)
     };
 
     document.getElementById('ob-name').value = state.profile.name || '';
@@ -1671,7 +2127,7 @@
     const wKg = fromDisplayWeight(document.getElementById('ob-weight').value);
     const age = parseDecimal(document.getElementById('ob-age').value);
     const sex = document.getElementById('ob-sex').value;
-    const routine = ROUTINES[obTemp.routine] || ROUTINES.ppl;
+    const routine = ROUTINES[normalizeRoutineId(obTemp.routine)] || ROUTINES.ppl_ul;
     const plan = calcNutritionPlan({
       weightKg: wKg,
       heightCm: hCm,
@@ -1740,9 +2196,8 @@
         onboardingDone: true
       };
 
-      const routine = ROUTINES[obTemp.routine] || ROUTINES.ppl;
-      state.settings.activeRoutine = routine.id;
-      state.settings.restPreset = routine.rest;
+      const routine = ROUTINES[normalizeRoutineId(obTemp.routine)] || ROUTINES.ppl_ul;
+      replaceTemplateWithRoutine(routine.id);
       restTimer.preset = routine.rest;
       restTimer.total = routine.rest;
       restTimer.remaining = routine.rest;
@@ -1793,7 +2248,7 @@
     prefRoutine.innerHTML = Object.values(ROUTINES).map((r) => (
       `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)}</option>`
     )).join('');
-    prefRoutine.value = state.settings.activeRoutine || 'ppl';
+    prefRoutine.value = normalizeRoutineId(state.settings.activeRoutine);
 
     document.getElementById('pref-rest').value = String(state.settings.restPreset || 90);
     document.getElementById('pref-auto-rest').checked = Boolean(state.settings.autoRestTimer);
@@ -1813,11 +2268,127 @@
   }
 
   // ==========================================================
+  // ESTADO REAL DEL ENTRENO (Sin iniciar / En progreso / Completado)
+  // ==========================================================
+  function getPlannedWorkoutTargetForDate(iso) {
+    const r = ROUTINES[normalizeRoutineId(state.settings.activeRoutine)] || ROUTINES.ppl_ul;
+    const d = parseISODate(iso);
+    const monIdx = (d.getDay() + 6) % 7; // 0 = Lun ... 6 = Dom
+
+    // 1) Si hoy coincide con un día planificado de la rutina activa
+    if (r.days && r.days.length > 0) {
+      const plannedDay = r.days.find((day) => Array.isArray(day.weekIndices) && day.weekIndices.includes(monIdx));
+      if (plannedDay && Array.isArray(plannedDay.items) && plannedDay.items.length > 0) {
+        const plannedSets = plannedDay.items.reduce((acc, it) => acc + (Number(it.sets) || r.sets || 2), 0);
+        return { plannedSets, plannedExercises: plannedDay.items.length, dayTitle: plannedDay.title };
+      }
+    }
+
+    // 2) Día libre o rutina personalizada: usar el grupo activo actual
+    const activeGrp = getGroupById(state.draft.activeGroupId) || state.groups[0];
+    if (activeGrp) {
+      const exs = state.exercises.filter((e) => e.groupId === activeGrp.id);
+      if (exs.length > 0) {
+        const plannedSets = exs.reduce((acc, e) => acc + (Number(e.targetSets) || 3), 0);
+        return { plannedSets, plannedExercises: exs.length, dayTitle: activeGrp.name };
+      }
+    }
+
+    return { plannedSets: 12, plannedExercises: 4, dayTitle: '' };
+  }
+
+  function getWorkoutProgressForDate(iso) {
+    const todayISO = toLocalISODate();
+    const daySessions = state.sessions.filter((s) => s.date === iso);
+    let savedSets = 0;
+    const completedExIds = new Set();
+
+    for (const s of daySessions) {
+      for (const en of s.entries) {
+        const cnt = Array.isArray(en.sets) ? en.sets.length : 0;
+        savedSets += cnt;
+        if (cnt > 0) completedExIds.add(en.exerciseId || en.exerciseName);
+      }
+    }
+
+    let draftDoneSets = 0;
+    if (iso === todayISO && state.draft.date === iso) {
+      for (const [exId, list] of Object.entries(state.draft.setsByExercise)) {
+        if (!Array.isArray(list)) continue;
+        const cnt = list.filter((x) => x.done).length;
+        draftDoneSets += cnt;
+        if (cnt > 0) completedExIds.add(exId);
+      }
+    }
+
+    const totalSets = savedSets + draftDoneSets;
+    const completedExercises = completedExIds.size;
+    const { plannedSets, plannedExercises } = getPlannedWorkoutTargetForDate(iso);
+
+    const explicitCompleted = Boolean(state.completedWorkoutDates && state.completedWorkoutDates[iso])
+      || daySessions.some((s) => s.completed === true);
+    // Compatibilidad hacia atrás: sesiones históricas guardadas en días pasados sin completed === false cuentan como completadas
+    const isLegacyPastCompleted = iso < todayISO && daySessions.some((s) => s.completed !== false);
+    const setsThreshold = Math.max(1, Math.ceil(plannedSets * 0.8));
+    const exThreshold = Math.max(1, Math.ceil(plannedExercises * 0.8));
+    const reachedThreshold = (totalSets >= setsThreshold) || (completedExercises >= exThreshold && totalSets > 0);
+
+    if (explicitCompleted || isLegacyPastCompleted || reachedThreshold) {
+      return {
+        status: 'completed',
+        label: 'Entreno completado',
+        pillClass: 'is-done',
+        totalSets,
+        savedSets,
+        plannedSets,
+        completedExercises,
+        plannedExercises,
+        ratio: 1
+      };
+    }
+
+    if (totalSets === 0) {
+      return {
+        status: 'idle',
+        label: 'Sin iniciar',
+        pillClass: '',
+        totalSets: 0,
+        savedSets: 0,
+        plannedSets,
+        completedExercises: 0,
+        plannedExercises,
+        ratio: 0
+      };
+    }
+
+    return {
+      status: 'in_progress',
+      label: `En progreso · ${totalSets} / ${plannedSets} series`,
+      pillClass: 'is-progress',
+      totalSets,
+      savedSets,
+      plannedSets,
+      completedExercises,
+      plannedExercises,
+      ratio: clamp(totalSets / Math.max(1, plannedSets), 0.08, 0.79)
+    };
+  }
+
+  function isWorkoutCompletedOnDate(iso) {
+    return getWorkoutProgressForDate(iso).status === 'completed';
+  }
+
+  // ==========================================================
   // PESTAÑA 1: INICIO (DASHBOARD DIARIO)
   // ==========================================================
   function computeStreakDays() {
     const activeDates = new Set();
-    for (const s of state.sessions) activeDates.add(s.date);
+    for (const s of state.sessions) {
+      if (isWorkoutCompletedOnDate(s.date)) activeDates.add(s.date);
+    }
+    for (const d of Object.keys(state.completedWorkoutDates || {})) {
+      if (isWorkoutCompletedOnDate(d)) activeDates.add(d);
+    }
     for (const [d, meals] of Object.entries(state.mealsByDate)) {
       if (Array.isArray(meals) && meals.length > 0) activeDates.add(d);
     }
@@ -1852,30 +2423,22 @@
     ];
     document.getElementById('home-quote').textContent = quotes[now.getDate() % quotes.length];
 
-    // Series de hoy (sesiones guardadas hoy + series completadas en borrador si es hoy)
-    const todaySessions = state.sessions.filter((s) => s.date === todayISO);
-    let setsToday = todaySessions.reduce((acc, s) => acc + s.entries.reduce((ea, e) => ea + e.sets.length, 0), 0);
-    if (state.draft.date === todayISO) {
-      for (const list of Object.values(state.draft.setsByExercise)) {
-        if (Array.isArray(list)) setsToday += list.filter((x) => x.done).length;
-      }
-    }
-
+    const trainProg = getWorkoutProgressForDate(todayISO);
     const kcalToday = computeDayNutritionTotals(todayISO).kcal;
     const goalKcal = state.nutritionGoal.kcal || 2400;
     const weekDates = getMondayWeekDates(todayISO);
-    const weekSet = new Set(weekDates);
-    const workoutsWeek = state.sessions.filter((s) => weekSet.has(s.date)).length;
+    const workoutsWeek = weekDates.filter((iso) => isWorkoutCompletedOnDate(iso)).length;
     const streak = computeStreakDays();
 
-    document.getElementById('home-kpi-sets').textContent = String(setsToday);
+    document.getElementById('home-kpi-sets').textContent = String(trainProg.totalSets);
     document.getElementById('home-kpi-kcal').textContent = fmtNum(kcalToday, 0);
+    const kcalSubEl = document.getElementById('home-kpi-kcal-sub');
+    if (kcalSubEl) kcalSubEl.textContent = `${fmtNum(kcalToday, 0)} / ${goalKcal} kcal`;
     document.getElementById('home-kpi-streak').textContent = String(streak);
     document.getElementById('home-kpi-week').textContent = String(workoutsWeek);
 
-    // Anillo circular de progreso diario (50% entreno + 50% calorías)
-    const trainDone = todaySessions.length > 0 || setsToday >= 3;
-    const trainScore = trainDone ? 50 : clamp((setsToday / 3) * 50, 0, 50);
+    // Anillo circular de progreso diario (50% entreno real + 50% calorías)
+    const trainScore = trainProg.ratio * 50;
     const foodScore = clamp((kcalToday / goalKcal) * 50, 0, 50);
     const totalPct = Math.round(clamp(trainScore + foodScore, 0, 100));
 
@@ -1885,12 +2448,21 @@
     document.getElementById('home-ring-pct').textContent = `${totalPct}%`;
 
     let ringMsg = 'Empieza registrando una serie o tu primera comida del día.';
-    if (totalPct >= 90) ringMsg = 'Día completo. Excelente adherencia a tu plan.';
-    else if (totalPct >= 50) ringMsg = 'Buen avance. Completa lo que falta para cerrar el día.';
-    else if (totalPct > 0) ringMsg = 'Ya estás en marcha. Sigue sumando registros hoy.';
+    if (trainProg.status === 'completed' && totalPct >= 90) {
+      ringMsg = 'Día completo. Entreno finalizado y buena adherencia a tus calorías.';
+    } else if (trainProg.status === 'in_progress') {
+      ringMsg = `Entreno en progreso (${trainProg.totalSets} / ${trainProg.plannedSets} series). Sigue hasta completar o pulsa Finalizar entreno.`;
+    } else if (trainProg.status === 'completed') {
+      ringMsg = 'Entreno completado hoy. Ahora cuida tu meta de calorías.';
+    } else if (kcalToday > 0) {
+      ringMsg = 'Ya sumaste comidas hoy. Tu entreno sigue sin iniciar.';
+    }
     document.getElementById('home-ring-msg').textContent = ringMsg;
 
-    document.getElementById('home-pill-train').textContent = trainDone ? 'Entreno completado' : 'Entreno pendiente';
+    const pillTrain = document.getElementById('home-pill-train');
+    pillTrain.textContent = trainProg.label;
+    pillTrain.classList.remove('is-progress', 'is-done');
+    if (trainProg.pillClass) pillTrain.classList.add(trainProg.pillClass);
     document.getElementById('home-pill-food').textContent = `${fmtNum(kcalToday, 0)} / ${goalKcal} kcal`;
 
     // Actividad de la semana (7 barras Lun–Dom)
@@ -2127,9 +2699,21 @@
     const dateStr = state.draft.date || toLocalISODate();
     const tag = dateStr === toLocalISODate() ? 'Hoy' : formatDateShort(dateStr);
     const word = completedSets === 1 ? 'serie' : 'series';
-    document.getElementById('train-summary-text').textContent = `${tag} · ${completedSets} ${word} completadas · ${formatVolume(totalVolKg)}`;
-    document.getElementById('save-bar-sets').textContent = `${completedSets} ${word}`;
+    const prog = getWorkoutProgressForDate(dateStr);
+    const stateTxt = prog.status === 'completed'
+      ? ' · Completado'
+      : (prog.status === 'in_progress' ? ` · ${prog.totalSets}/${prog.plannedSets} plan` : '');
+    document.getElementById('train-summary-text').textContent = `${tag} · ${completedSets} ${word} en borrador · ${formatVolume(totalVolKg)}${stateTxt}`;
+    document.getElementById('save-bar-sets').textContent = `${completedSets} ${word} marcadas`;
     document.getElementById('save-bar-vol').textContent = `${formatVolume(totalVolKg)} volumen`;
+
+    const finishBtn = document.getElementById('btn-finish-workout');
+    if (finishBtn) {
+      const isDone = prog.status === 'completed';
+      finishBtn.classList.toggle('is-completed', isDone);
+      const labelSpan = finishBtn.querySelector('span');
+      if (labelSpan) labelSpan.textContent = isDone ? 'Entreno finalizado' : 'Finalizar entreno';
+    }
   }
 
   function renderRoutineSelector() {
@@ -2138,11 +2722,11 @@
     sel.innerHTML = Object.values(ROUTINES).map((r) => (
       `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)}</option>`
     )).join('');
-    sel.value = state.settings.activeRoutine || 'ppl';
+    sel.value = normalizeRoutineId(state.settings.activeRoutine);
   }
 
   function openRoutineGuideModal() {
-    const r = ROUTINES[state.settings.activeRoutine] || ROUTINES.ppl;
+    const r = ROUTINES[normalizeRoutineId(state.settings.activeRoutine)] || ROUTINES.ppl_ul;
     document.getElementById('modal-routine-guide-title').textContent = `Guía: ${r.name}`;
 
     const weekHtml = r.week.map((d) => `
@@ -2155,10 +2739,16 @@
     const daysHtml = r.days.length
       ? r.days.map((day) => `
           <div class="routine-day-block">
-            <h4>${escapeHtml(day.title)}</h4>
+            <h4>
+              <span>${escapeHtml(day.title)}</span>
+              <span class="routine-day-count">${day.items.length} ejercicios</span>
+            </h4>
             ${day.items.map((it) => `
               <div class="routine-day-item">
-                <span>${escapeHtml(it.name)}</span>
+                <span class="routine-item-info">
+                  <span>${escapeHtml(it.name)}</span>
+                  <span class="routine-item-type">${escapeHtml(MUSCLE_LABELS[it.muscle] || '')}${it.type ? ` · ${escapeHtml(it.type)}` : ''}</span>
+                </span>
                 <strong>${it.sets} × ${escapeHtml(it.reps)}</strong>
               </div>
             `).join('')}
@@ -2166,20 +2756,23 @@
         `).join('')
       : '<p class="muted-text">En modo personalizado puedes crear tus propios grupos, series y repeticiones objetivo.</p>';
 
+    const freqText = r.daysPerWeek > 0 ? `${r.daysPerWeek} días/sem · ${r.frequency}` : 'Flexible';
+
     document.getElementById('routine-guide-body').innerHTML = `
       <p class="modal-text">${escapeHtml(r.summary)}</p>
-      <div class="routine-meta-grid">
-        <div class="stat-chip"><span>Series objetivo</span><strong>${r.sets}</strong></div>
-        <div class="stat-chip"><span>Repeticiones</span><strong>${escapeHtml(r.reps)}</strong></div>
-        <div class="stat-chip"><span>RIR</span><strong>${escapeHtml(r.rir)}</strong></div>
-        <div class="stat-chip"><span>Descanso</span><strong>${r.rest} s</strong></div>
+      <div class="guide-meta-list">
+        <div class="guide-meta-item"><span>Frecuencia</span><strong>${escapeHtml(freqText)}</strong></div>
+        <div class="guide-meta-item"><span>Series efectivas</span><strong>${escapeHtml(r.setsDetail || `${r.sets} series`)}</strong></div>
+        <div class="guide-meta-item"><span>Repeticiones</span><strong>${escapeHtml(r.repsDetail || r.reps)}</strong></div>
+        <div class="guide-meta-item"><span>RIR / Descanso</span><strong>RIR ${escapeHtml(r.rir)} · ${escapeHtml(r.restDetail || `${r.rest} s`)}</strong></div>
       </div>
+      ${r.highlightNote ? `<div class="guide-highlight-note">${escapeHtml(r.highlightNote)}</div>` : ''}
       <div>
         <h3 class="settings-section-title" style="margin-bottom:7px;">Calendario semanal ilustrativo</h3>
         <div class="routine-week-grid">${weekHtml}</div>
       </div>
       <div class="stack-sm">
-        <h3 class="settings-section-title">Ejercicios recomendados</h3>
+        <h3 class="settings-section-title">Sesiones y ejercicios recomendados</h3>
         ${daysHtml}
       </div>
     `;
@@ -2188,55 +2781,41 @@
     openDialog('modal-routine-guide');
   }
 
-  function applyActiveRoutineObjectives(addRecommended = false) {
-    const r = ROUTINES[state.settings.activeRoutine] || ROUTINES.ppl;
+  function applyActiveRoutineObjectives(replaceExercises = false) {
+    const r = ROUTINES[normalizeRoutineId(state.settings.activeRoutine)] || ROUTINES.ppl_ul;
+    if (replaceExercises && r.days.length > 0) {
+      closeDialog(document.getElementById('modal-routine-guide'));
+      askConfirm(
+        'Reemplazar plantilla',
+        `Cambiar a la rutina ${r.name} reemplazará los ejercicios activos de tu plantilla actual. Tu historial y récords se conservarán. ¿Continuar?`,
+        () => {
+          replaceTemplateWithRoutine(r.id);
+          setTimerPreset(r.rest);
+          saveState();
+          refreshAll();
+          showToast(`Plantilla de ${r.shortName} cargada`);
+        },
+        'Reemplazar'
+      );
+      return;
+    }
+
     state.settings.restPreset = r.rest;
     restTimer.preset = r.rest;
     restTimer.total = r.rest;
     restTimer.remaining = r.rest;
 
-    // Actualizar objetivos de ejercicios existentes
+    // Actualizar objetivos de ejercicios existentes sin reemplazar plantilla
     state.exercises.forEach((ex) => {
       ex.targetSets = r.sets;
-      ex.targetReps = r.reps;
+      ex.targetReps = r.reps === '6-10 / 8-15' ? '8-12' : r.reps;
       ex.targetRir = r.rir;
     });
-
-    let addedCount = 0;
-    if (addRecommended && r.days.length > 0) {
-      for (const day of r.days) {
-        let targetGroup = state.groups.find((g) => g.muscle === day.groupMuscle)
-          || state.groups.find((g) => getMuscleImage(g.muscle) === getMuscleImage(day.groupMuscle))
-          || state.groups[0];
-        if (!targetGroup) {
-          targetGroup = { id: uid('grp'), name: MUSCLE_LABELS[day.groupMuscle] || 'General', muscle: day.groupMuscle };
-          state.groups.push(targetGroup);
-        }
-        for (const it of day.items) {
-          const exists = state.exercises.some((e) => normalizeText(e.name) === normalizeText(it.name));
-          if (exists) continue;
-          const cat = CATALOG_BY_NAME.get(normalizeText(it.name));
-          state.exercises.push({
-            id: uid('ex'),
-            groupId: targetGroup.id,
-            name: it.name,
-            targetSets: it.sets,
-            targetReps: it.reps,
-            targetRir: r.rir,
-            catalogId: cat ? cat.id : null,
-            technique: null,
-            videoUrl: ''
-          });
-          addedCount += 1;
-        }
-      }
-    }
 
     saveState();
     closeDialog(document.getElementById('modal-routine-guide'));
     refreshAll();
-    const extra = addedCount > 0 ? ` (${addedCount} ejercicios añadidos)` : '';
-    showToast(`Objetivos de ${r.shortName} aplicados${extra}`);
+    showToast(`Objetivos de ${r.shortName} aplicados`);
   }
 
   function renderTrainView() {
@@ -2316,7 +2895,7 @@
       const sets = ensureDraftSets(ex);
       const prevSets = getLastLoggedSetsForExercise(ex.id);
       const { doneCount, volKg } = computeExerciseDraftStats(ex.id);
-      const fallbackImg = getMuscleImage(activeGroup.muscle);
+      const fallbackImg = getMuscleImage(activeGroup.muscle, activeGroup.name);
       const animImgs = getExerciseAnimImages(ex);
       const thumbHtml = animImgs
         ? `<img class="exercise-thumb-img" src="${escapeHtml(animImgs[thumbPhase])}" data-img0="${escapeHtml(animImgs[0])}" data-img1="${escapeHtml(animImgs[1])}" alt="${escapeHtml(ex.name)}" loading="lazy" onerror="this.dataset.failed='1';this.src='${fallbackImg}';">`
@@ -2375,6 +2954,7 @@
               </div>
               <div class="exercise-meta-row">
                 <button type="button" class="target-badge-btn" data-action="edit-exercise" data-ex-id="${escapeHtml(ex.id)}" title="Toca para editar objetivo">${ex.targetSets} × ${escapeHtml(ex.targetReps)}${rirText}</button>
+                ${ex.dayLabel ? `<span class="exercise-day-tag">${escapeHtml(ex.dayLabel)}</span>` : ''}
                 <button type="button" class="tech-link-btn" data-action="view-technique" data-ex-id="${escapeHtml(ex.id)}">${icon('play', 12)}<span>Ver técnica</span></button>
               </div>
             </div>
@@ -2405,7 +2985,7 @@
     updateTrainSummaryBars();
   }
 
-  function saveCurrentSession() {
+  function saveCurrentSession(finalize = false) {
     const entries = [];
     const savedExIds = [];
 
@@ -2433,19 +3013,51 @@
       savedExIds.push(exerciseId);
     }
 
-    if (!entries.length) {
+    const sessionDate = state.draft.date || toLocalISODate();
+    const existingOnDate = state.sessions.filter((s) => s.date === sessionDate);
+
+    if (!entries.length && !finalize) {
       showToast('Marca al menos una serie completada para guardar', true);
       return;
     }
 
-    const sessionDate = state.draft.date || toLocalISODate();
-    state.sessions.push({ id: uid('ses'), date: sessionDate, createdAt: Date.now(), entries });
-    savedExIds.forEach((id) => delete state.draft.setsByExercise[id]);
+    if (!entries.length && finalize && !existingOnDate.length) {
+      showToast('Completa al menos una serie antes de finalizar el entreno', true);
+      return;
+    }
+
+    if (entries.length) {
+      state.sessions.push({
+        id: uid('ses'),
+        date: sessionDate,
+        createdAt: Date.now(),
+        completed: finalize,
+        entries
+      });
+      savedExIds.forEach((id) => delete state.draft.setsByExercise[id]);
+    }
+
+    if (!state.completedWorkoutDates) state.completedWorkoutDates = {};
+    const progAfter = getWorkoutProgressForDate(sessionDate);
+    if (finalize || progAfter.status === 'completed') {
+      state.completedWorkoutDates[sessionDate] = true;
+      state.sessions.forEach((s) => {
+        if (s.date === sessionDate) s.completed = true;
+      });
+    }
+
     saveState();
     selectedCalendarDate = sessionDate;
     const totalSets = entries.reduce((acc, en) => acc + en.sets.length, 0);
     refreshAll();
-    showToast(`Registro guardado · ${totalSets} series`);
+
+    if (finalize) {
+      showToast('Entreno finalizado y guardado');
+    } else if (progAfter.status === 'completed') {
+      showToast(`Registro guardado · Entreno completado (${totalSets} series)`);
+    } else {
+      showToast(`Registro guardado · En progreso (${progAfter.totalSets}/${progAfter.plannedSets} series)`);
+    }
   }
 
   // -------------------- Pickers y modales de grupos / ejercicios --------------------
@@ -2516,20 +3128,31 @@
     setTimeout(() => nameInput.focus(), 60);
   }
 
-  function getCatalogKeysForGroupMuscle(muscle) {
-    if (muscle === 'fullbody') return Object.keys(EXERCISE_CATALOG);
-    if (MUSCLE_COMPOSITE[muscle]) return [...MUSCLE_COMPOSITE[muscle]];
-    if (EXERCISE_CATALOG[muscle]) return [muscle];
-    return Object.keys(EXERCISE_CATALOG);
+  // Filtrado estricto de ejercicios según el grupo muscular principal
+  function getAllowedCatalogKeysForGroup(grp) {
+    if (!grp) return Object.keys(EXERCISE_CATALOG);
+    const key = resolveCanonicalMuscleKey(grp.muscle, grp.name);
+    if (key === 'fullbody') return Object.keys(EXERCISE_CATALOG);
+    // En "Hombros" se incluyen también ejercicios de deltoide posterior
+    if (key === 'hombros') return ['hombros', 'hombro-posterior'];
+    if (EXERCISE_CATALOG[key]) return [key];
+    return [key];
   }
 
   function renderExercisePickerList(query = '') {
     const q = normalizeText(query);
     const listEl = document.getElementById('exercise-picker-list');
+    const bannerEl = document.getElementById('picker-scope-banner');
     const activeGroup = getGroupById(state.draft.activeGroupId);
-    const allowed = (pickerScope === 'group' && activeGroup)
-      ? new Set(getCatalogKeysForGroupMuscle(activeGroup.muscle))
-      : null;
+    const allowedKeys = getAllowedCatalogKeysForGroup(activeGroup);
+    const allowed = new Set(allowedKeys);
+
+    if (bannerEl && activeGroup) {
+      const canonical = resolveCanonicalMuscleKey(activeGroup.muscle, activeGroup.name);
+      bannerEl.innerHTML = canonical === 'hombros'
+        ? `Mostrando solo ejercicios de <strong>Hombros</strong> y <strong>Hombro posterior</strong>.`
+        : `Mostrando solo ejercicios principales de <strong>${escapeHtml(activeGroup.name)}</strong>.`;
+    }
 
     const existing = new Set(
       state.exercises
@@ -2538,13 +3161,13 @@
     );
 
     const filtered = CATALOG_LIST.filter((item) => {
-      if (allowed && !allowed.has(item.muscleKey)) return false;
+      if (!allowed.has(item.muscleKey)) return false;
       if (!q) return true;
       return normalizeText(item.name).includes(q) || normalizeText(MUSCLE_LABELS[item.muscleKey]).includes(q);
     });
 
     if (!filtered.length) {
-      listEl.innerHTML = '<div class="empty-state"><strong>Sin resultados</strong>Cambia a "Todos los grupos" o crea uno personalizado.</div>';
+      listEl.innerHTML = '<div class="empty-state"><strong>Sin resultados</strong>Prueba otra búsqueda o crea un ejercicio personalizado para este grupo.</div>';
       return;
     }
 
@@ -2568,9 +3191,11 @@
       showToast('Crea primero un grupo muscular', true);
       return;
     }
-    pickerScope = 'group';
-    document.getElementById('picker-scope-group').classList.add('is-active');
-    document.getElementById('picker-scope-all').classList.remove('is-active');
+    const activeGroup = getGroupById(state.draft.activeGroupId);
+    const titleEl = document.getElementById('modal-exercise-picker-title');
+    if (titleEl) {
+      titleEl.textContent = activeGroup ? `Añadir ejercicio · ${activeGroup.name}` : 'Añadir ejercicio';
+    }
     const search = document.getElementById('exercise-picker-search');
     search.value = '';
     renderExercisePickerList('');
@@ -2591,7 +3216,7 @@
       `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`
     )).join('');
 
-    const activeRoutine = ROUTINES[state.settings.activeRoutine] || ROUTINES.ppl;
+    const activeRoutine = ROUTINES[normalizeRoutineId(state.settings.activeRoutine)] || ROUTINES.ppl_ul;
 
     if (exToEdit) {
       title.textContent = 'Editar ejercicio';
@@ -2636,8 +3261,8 @@
     const grp = getGroupById(ex.groupId);
     const tech = getEffectiveTechnique(ex);
     const cat = getExerciseCatalogEntry(ex);
-    const muscleKey = cat ? cat.muscleKey : (grp ? grp.muscle : 'fullbody');
-    const fallbackImg = getMuscleImage(muscleKey);
+    const muscleKey = cat ? cat.muscleKey : (grp ? resolveCanonicalMuscleKey(grp.muscle, grp.name) : 'fullbody');
+    const fallbackImg = getMuscleImage(muscleKey, grp ? grp.name : '');
 
     document.getElementById('modal-technique-title').textContent = ex.name;
 
@@ -3215,6 +3840,32 @@
     }).join('');
   }
 
+  // Helper reutilizable para tarjetas/chips de macros con nombres completos
+  function renderMacroChipsHtml({ kcal, protein, carbs, fat, kcalText = null, decimals = 1, compact = false }) {
+    const kDisplay = kcalText !== null ? kcalText : `${fmtNum(kcal, 0)}`;
+    const dMacro = compact ? 0 : decimals;
+    return `
+      <div class="macro-cards-grid ${compact ? 'is-compact' : ''}">
+        <div class="macro-chip macro-chip-kcal">
+          <span class="macro-chip-label">Calorías</span>
+          <strong class="macro-chip-val">${escapeHtml(kDisplay)}</strong>
+        </div>
+        <div class="macro-chip macro-chip-protein">
+          <span class="macro-chip-label">Proteína</span>
+          <strong class="macro-chip-val">${fmtNum(protein, dMacro)} g</strong>
+        </div>
+        <div class="macro-chip macro-chip-carbs">
+          <span class="macro-chip-label">Carbos</span>
+          <strong class="macro-chip-val">${fmtNum(carbs, dMacro)} g</strong>
+        </div>
+        <div class="macro-chip macro-chip-fat">
+          <span class="macro-chip-label">Grasas</span>
+          <strong class="macro-chip-val">${fmtNum(fat, dMacro)} g</strong>
+        </div>
+      </div>
+    `;
+  }
+
   function renderFoodResults(query = '') {
     const q = normalizeText(query);
     const listEl = document.getElementById('food-results');
@@ -3228,7 +3879,7 @@
     }
 
     listEl.innerHTML = filtered.map((f) => {
-      const baseText = f.base === '100g' ? `100 ${f.unitLabel}` : `1 ${f.unitLabel}`;
+      const baseText = f.base === '100g' ? `100\u00A0${f.unitLabel}` : `1\u00A0${f.unitLabel}`;
       return `
         <div class="food-item-row">
           <button type="button" class="food-item-btn" data-select-food="${escapeHtml(f.id)}">
@@ -3236,7 +3887,7 @@
               ${escapeHtml(f.name)}
               ${f.isCustom ? '<span class="food-custom-badge">Propio</span>' : ''}
             </span>
-            <span class="food-item-meta">${fmtNum(f.kcal, 0)} kcal · P ${fmtNum(f.p, 1)} · C ${fmtNum(f.c, 1)} · G ${fmtNum(f.f, 1)} / ${escapeHtml(baseText)}</span>
+            <span class="food-item-meta">${fmtNum(f.kcal, 0)}\u00A0kcal · Prot.\u00A0${fmtNum(f.p, 1)}\u00A0g · Carbos\u00A0${fmtNum(f.c, 1)}\u00A0g · Grasas\u00A0${fmtNum(f.f, 1)}\u00A0g / ${escapeHtml(baseText)}</span>
           </button>
           ${f.isCustom ? `<button type="button" class="icon-btn-tiny danger" data-delete-custom-food="${escapeHtml(f.id)}" aria-label="Eliminar ${escapeHtml(f.name)}">${icon('trash', 15)}</button>` : ''}
         </div>
@@ -3299,12 +3950,15 @@
       el.innerHTML = '<span class="muted-text">Ingresa una cantidad mayor a 0.</span>';
       return;
     }
-    el.innerHTML = `
-      <span class="macro-pill" style="color:var(--accent-fg)">${fmtNum(calc.kcal, 0)} kcal</span>
-      <span class="macro-pill">P ${fmtNum(calc.protein, 1)} g</span>
-      <span class="macro-pill">C ${fmtNum(calc.carbs, 1)} g</span>
-      <span class="macro-pill">G ${fmtNum(calc.fat, 1)} g</span>
-    `;
+    el.innerHTML = renderMacroChipsHtml({
+      kcal: calc.kcal,
+      protein: calc.protein,
+      carbs: calc.carbs,
+      fat: calc.fat,
+      kcalText: `${fmtNum(calc.kcal, 0)} kcal`,
+      decimals: 1,
+      compact: false
+    });
   }
 
   function renderNutritionView() {
@@ -3356,18 +4010,18 @@
     } else {
       mealsEl.innerHTML = meals.map((m) => `
         <article class="meal-card">
-          <div class="meal-info">
-            <h4 class="meal-name">${escapeHtml(m.name)}</h4>
-            <p class="meal-macros">
-              <span class="kcal-pill">${fmtNum(m.kcal, 0)} kcal</span> · P ${fmtNum(m.protein, 0)} · C ${fmtNum(m.carbs, 0)} · G ${fmtNum(m.fat, 0)}
-              ${m.time ? ` · ${escapeHtml(m.time)}` : ''}
-            </p>
+          <div class="meal-card-top">
+            <div class="meal-info">
+              <h4 class="meal-name">${escapeHtml(m.name)}</h4>
+              ${m.time ? `<span class="meal-time-sub">${escapeHtml(m.time)}</span>` : ''}
+            </div>
+            <div class="meal-actions">
+              <button type="button" class="icon-btn-tiny" data-action="save-meal-fav" data-meal-id="${escapeHtml(m.id)}" title="Guardar en favoritos" aria-label="Guardar en favoritos">${icon('star', 16)}</button>
+              <button type="button" class="icon-btn-tiny" data-action="edit-meal" data-meal-id="${escapeHtml(m.id)}" title="Editar" aria-label="Editar ${escapeHtml(m.name)}">${icon('edit', 15)}</button>
+              <button type="button" class="icon-btn-tiny danger" data-action="delete-meal" data-meal-id="${escapeHtml(m.id)}" title="Borrar" aria-label="Borrar ${escapeHtml(m.name)}">${icon('trash', 15)}</button>
+            </div>
           </div>
-          <div class="meal-actions">
-            <button type="button" class="icon-btn-tiny" data-action="save-meal-fav" data-meal-id="${escapeHtml(m.id)}" title="Guardar en favoritos" aria-label="Guardar en favoritos">${icon('star', 16)}</button>
-            <button type="button" class="icon-btn-tiny" data-action="edit-meal" data-meal-id="${escapeHtml(m.id)}" title="Editar" aria-label="Editar ${escapeHtml(m.name)}">${icon('edit', 15)}</button>
-            <button type="button" class="icon-btn-tiny danger" data-action="delete-meal" data-meal-id="${escapeHtml(m.id)}" title="Borrar" aria-label="Borrar ${escapeHtml(m.name)}">${icon('trash', 15)}</button>
-          </div>
+          ${renderMacroChipsHtml({ kcal: m.kcal, protein: m.protein, carbs: m.carbs, fat: m.fat, kcalText: `${fmtNum(m.kcal, 0)} kcal`, compact: true })}
         </article>
       `).join('');
     }
@@ -3378,15 +4032,17 @@
     } else {
       favEl.innerHTML = state.favoriteMeals.map((f) => `
         <article class="fav-card">
-          <div class="meal-info">
-            <h4 class="meal-name">${escapeHtml(f.name)}</h4>
-            <p class="meal-macros"><span class="kcal-pill">${fmtNum(f.kcal, 0)} kcal</span> · P ${fmtNum(f.protein, 0)} · C ${fmtNum(f.carbs, 0)} · G ${fmtNum(f.fat, 0)}</p>
+          <div class="meal-card-top">
+            <div class="meal-info">
+              <h4 class="meal-name">${escapeHtml(f.name)}</h4>
+            </div>
+            <div class="meal-actions">
+              <button type="button" class="btn btn-primary btn-sm" data-action="add-fav-to-day" data-fav-id="${escapeHtml(f.id)}">Añadir</button>
+              <button type="button" class="icon-btn-tiny" data-action="edit-fav" data-fav-id="${escapeHtml(f.id)}" aria-label="Editar ${escapeHtml(f.name)}">${icon('edit', 15)}</button>
+              <button type="button" class="icon-btn-tiny danger" data-action="delete-fav" data-fav-id="${escapeHtml(f.id)}" aria-label="Borrar ${escapeHtml(f.name)}">${icon('trash', 15)}</button>
+            </div>
           </div>
-          <div class="meal-actions">
-            <button type="button" class="btn btn-primary btn-sm" data-action="add-fav-to-day" data-fav-id="${escapeHtml(f.id)}">Añadir</button>
-            <button type="button" class="icon-btn-tiny" data-action="edit-fav" data-fav-id="${escapeHtml(f.id)}" aria-label="Editar ${escapeHtml(f.name)}">${icon('edit', 15)}</button>
-            <button type="button" class="icon-btn-tiny danger" data-action="delete-fav" data-fav-id="${escapeHtml(f.id)}" aria-label="Borrar ${escapeHtml(f.name)}">${icon('trash', 15)}</button>
-          </div>
+          ${renderMacroChipsHtml({ kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat, kcalText: `${fmtNum(f.kcal, 0)} kcal`, compact: true })}
         </article>
       `).join('');
     }
@@ -3519,12 +4175,7 @@
       </div>
       <div class="imc-legend"><span>Bajo</span><span>Normal</span><span>Sobrepeso</span><span>Obesidad</span></div>
       <p class="muted-text" style="margin-top:4px;">Mantenimiento: <strong>${data.maintenance} kcal/día</strong></p>
-      <div class="food-preview-pills">
-        <span class="macro-pill" style="color:var(--accent-fg)">Meta: ${data.goal.kcal} kcal</span>
-        <span class="macro-pill">${data.goal.protein}g P</span>
-        <span class="macro-pill">${data.goal.carbs}g C</span>
-        <span class="macro-pill">${data.goal.fat}g G</span>
-      </div>
+      ${renderMacroChipsHtml({ kcal: data.goal.kcal, protein: data.goal.protein, carbs: data.goal.carbs, fat: data.goal.fat, kcalText: `${data.goal.kcal} kcal`, decimals: 0, compact: true })}
     `;
   }
 
@@ -3613,11 +4264,8 @@
     } else {
       const pct = state.nutritionGoal.kcal > 0 ? clamp((totals.kcal / state.nutritionGoal.kcal) * 100, 0, 100) : 0;
       foodHtml = `
-        <div class="food-preview-pills" style="margin-bottom:8px;">
-          <span class="macro-pill" style="color:var(--accent-fg)">${fmtNum(totals.kcal, 0)} / ${state.nutritionGoal.kcal} kcal${goalMet ? ' · Meta' : ''}</span>
-          <span class="macro-pill">P ${fmtNum(totals.protein, 0)} g</span>
-          <span class="macro-pill">C ${fmtNum(totals.carbs, 0)} g</span>
-          <span class="macro-pill">G ${fmtNum(totals.fat, 0)} g</span>
+        <div style="margin-bottom:8px;">
+          ${renderMacroChipsHtml({ kcal: totals.kcal, protein: totals.protein, carbs: totals.carbs, fat: totals.fat, kcalText: `${fmtNum(totals.kcal, 0)}/${state.nutritionGoal.kcal}`, decimals: 0, compact: true })}
         </div>
         <div class="progress-track" style="margin-bottom:9px;">
           <div class="progress-fill fill-kcal" style="width:${pct}%"></div>
@@ -3626,7 +4274,7 @@
           <div class="day-meal-row">
             <div class="meal-info">
               <strong style="font-size:0.84rem;display:block;">${escapeHtml(m.name)}</strong>
-              <span class="muted-text" style="font-size:0.74rem;font-variant-numeric:tabular-nums;">${fmtNum(m.kcal, 0)} kcal · P ${fmtNum(m.protein, 0)} · C ${fmtNum(m.carbs, 0)} · G ${fmtNum(m.fat, 0)}</span>
+              <span class="muted-text" style="font-size:0.72rem;font-variant-numeric:tabular-nums;">${fmtNum(m.kcal, 0)} kcal · Prot. ${fmtNum(m.protein, 0)} g · Carbos ${fmtNum(m.carbs, 0)} g · Grasas ${fmtNum(m.fat, 0)} g</span>
             </div>
             <div class="card-corner-actions">
               <button type="button" class="icon-btn-tiny" data-cal-edit-meal="${escapeHtml(m.id)}" data-cal-meal-date="${iso}" aria-label="Editar ${escapeHtml(m.name)}">${icon('edit', 15)}</button>
@@ -3850,11 +4498,7 @@
     });
 
     document.getElementById('pref-routine').addEventListener('change', (e) => {
-      const r = ROUTINES[e.target.value];
-      if (!r) return;
-      state.settings.activeRoutine = r.id;
-      saveState();
-      if (activeTab === 'entrenar') renderTrainView();
+      requestRoutineSwitch(e.target.value, e.target);
     });
 
     document.getElementById('pref-rest').addEventListener('change', (e) => {
@@ -3911,9 +4555,7 @@
 
     // --- Entreno: rutina y cronómetro ---
     document.getElementById('routine-select').addEventListener('change', (e) => {
-      state.settings.activeRoutine = e.target.value;
-      saveState();
-      showToast(`Rutina: ${(ROUTINES[e.target.value] || ROUTINES.ppl).name}`);
+      requestRoutineSwitch(e.target.value, e.target);
     });
 
     document.getElementById('btn-routine-guide').addEventListener('click', openRoutineGuideModal);
@@ -4031,32 +4673,22 @@
 
     document.getElementById('btn-add-exercise').addEventListener('click', openExercisePicker);
     document.getElementById('exercise-picker-search').addEventListener('input', (e) => renderExercisePickerList(e.target.value));
-    document.getElementById('picker-scope-group').addEventListener('click', () => {
-      pickerScope = 'group';
-      document.getElementById('picker-scope-group').classList.add('is-active');
-      document.getElementById('picker-scope-all').classList.remove('is-active');
-      renderExercisePickerList(document.getElementById('exercise-picker-search').value);
-    });
-    document.getElementById('picker-scope-all').addEventListener('click', () => {
-      pickerScope = 'all';
-      document.getElementById('picker-scope-all').classList.add('is-active');
-      document.getElementById('picker-scope-group').classList.remove('is-active');
-      renderExercisePickerList(document.getElementById('exercise-picker-search').value);
-    });
 
     document.getElementById('exercise-picker-list').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-catalog-id]');
       if (!btn || btn.disabled) return;
       const cat = CATALOG_BY_ID.get(btn.dataset.catalogId);
       if (!cat) return;
-      const r = ROUTINES[state.settings.activeRoutine] || ROUTINES.ppl;
+      const r = ROUTINES[normalizeRoutineId(state.settings.activeRoutine)] || ROUTINES.ppl_ul;
+      const defaultReps = (cat.muscleKey === 'abdomen' || cat.muscleKey === 'pantorrillas') ? '12-15' : '8-12';
       state.exercises.push({
         id: uid('ex'),
         groupId: state.draft.activeGroupId,
         name: cat.name,
         targetSets: r.sets,
-        targetReps: (cat.muscleKey === 'core' || cat.muscleKey === 'pantorrillas') ? '12-15' : r.reps,
+        targetReps: r.reps === '6-10 / 8-15' ? defaultReps : r.reps,
         targetRir: r.rir,
+        dayLabel: '',
         catalogId: cat.id,
         technique: null,
         videoUrl: ''
@@ -4225,7 +4857,8 @@
       }
     });
 
-    document.getElementById('btn-save-session').addEventListener('click', saveCurrentSession);
+    document.getElementById('btn-save-session').addEventListener('click', () => saveCurrentSession(false));
+    document.getElementById('btn-finish-workout').addEventListener('click', () => saveCurrentSession(true));
 
     // --- Modal Técnica ---
     document.getElementById('btn-tech-play-toggle').addEventListener('click', () => {
@@ -4316,7 +4949,11 @@
       if (btn.dataset.action === 'edit-session') openEditSessionModal(sesId);
       else if (btn.dataset.action === 'delete-session') {
         askConfirm('Borrar sesión', 'Esta sesión se eliminará del historial y calendario.', () => {
+          const target = state.sessions.find((s) => s.id === sesId);
           state.sessions = state.sessions.filter((s) => s.id !== sesId);
+          if (target && !state.sessions.some((s) => s.date === target.date)) {
+            if (state.completedWorkoutDates) delete state.completedWorkoutDates[target.date];
+          }
           saveState();
           refreshAll();
           showToast('Sesión eliminada');
@@ -4720,7 +5357,11 @@
       if (delSes) {
         const id = delSes.dataset.calDelSes;
         askConfirm('Borrar sesión', 'Se eliminará esta sesión del calendario e historial.', () => {
+          const target = state.sessions.find((s) => s.id === id);
           state.sessions = state.sessions.filter((s) => s.id !== id);
+          if (target && !state.sessions.some((s) => s.date === target.date)) {
+            if (state.completedWorkoutDates) delete state.completedWorkoutDates[target.date];
+          }
           saveState();
           refreshAll();
           showToast('Sesión eliminada');

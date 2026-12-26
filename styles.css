@@ -864,6 +864,14 @@ input[type="number"] {
   font-variant-numeric: tabular-nums;
 }
 
+.kpi-tile-sub {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
 /* Anillo circular SVG */
 .card-ring {
   display: flex;
@@ -969,6 +977,16 @@ input[type="number"] {
   background: var(--surface);
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
+}
+
+.mini-pill.is-progress {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.mini-pill.is-done {
+  background: var(--accent-soft);
+  color: var(--accent-fg);
 }
 
 /* Gráfica de 7 barras semanales */
@@ -1416,6 +1434,16 @@ input[type="number"] {
   min-height: 28px;
 }
 
+.exercise-day-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: var(--surface);
+  padding: 3px 7px;
+  border-radius: 999px;
+  line-height: 1.2;
+}
+
 .tech-link-btn {
   border: none;
   background: var(--surface);
@@ -1619,7 +1647,7 @@ input[type="number"] {
   font-variant-numeric: tabular-nums;
 }
 
-/* Barra inferior Guardar registro */
+/* Barra inferior Guardar registro / Finalizar entreno */
 .save-session-bar {
   position: sticky;
   bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 10px);
@@ -1629,27 +1657,47 @@ input[type="number"] {
   border-radius: var(--radius);
   padding: 10px 12px;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  flex-direction: column;
+  gap: 8px;
   box-shadow: var(--shadow);
   margin-top: 6px;
 }
 
 .save-session-meta {
   display: flex;
-  flex-direction: column;
-  line-height: 1.25;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
 
 .save-session-meta strong {
-  font-size: 0.92rem;
+  font-size: 0.9rem;
 }
 
 .save-session-meta span {
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   color: var(--text-secondary);
+}
+
+.save-session-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.save-session-actions .btn {
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+#btn-finish-workout.is-completed {
+  background: var(--accent-soft);
+  color: var(--accent-fg);
+  border: 1px solid rgba(200, 245, 59, 0.45);
 }
 
 /* ---------- 3. PROGRESO ---------- */
@@ -2113,7 +2161,8 @@ input[type="number"] {
 }
 
 .food-item-meta {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
+  line-height: 1.35;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -2185,6 +2234,83 @@ input[type="number"] {
   font-variant-numeric: tabular-nums;
 }
 
+/* Chips / mini-tarjetas de macros con etiquetas completas */
+.macro-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+
+.macro-chip {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-top: 2px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 6px 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  text-align: center;
+}
+
+.macro-chip-kcal {
+  border-top-color: #C8F53B;
+}
+
+.macro-chip-protein {
+  border-top-color: var(--blue);
+}
+
+.macro-chip-carbs {
+  border-top-color: var(--amber);
+}
+
+.macro-chip-fat {
+  border-top-color: var(--purple);
+}
+
+.macro-chip-label {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.macro-chip-val {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.macro-chip-kcal .macro-chip-val {
+  color: var(--accent-fg);
+}
+
+.macro-cards-grid.is-compact .macro-chip {
+  background: var(--surface);
+  padding: 5px 4px;
+  border-radius: 9px;
+}
+
+.macro-cards-grid.is-compact .macro-chip-val {
+  font-size: 0.74rem;
+}
+
+[data-theme="light"] .macro-chip-kcal {
+  border-top-color: #84CC16;
+}
+
 /* Acordeón manual */
 .accordion-card {
   padding: 12px 15px;
@@ -2246,7 +2372,13 @@ input[type="number"] {
   border-radius: var(--radius-sm);
   padding: 11px 12px;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.meal-card-top {
+  display: flex;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
 }
@@ -2261,6 +2393,14 @@ input[type="number"] {
   font-size: 0.88rem;
   font-weight: 700;
   word-break: break-word;
+}
+
+.meal-time-sub {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .meal-macros {
@@ -2742,15 +2882,92 @@ input[type="number"] {
   margin: 0 0 6px;
   font-size: 0.84rem;
   color: var(--accent-fg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.routine-day-count {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-muted);
 }
 
 .routine-day-item {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  gap: 8px;
   font-size: 0.78rem;
-  padding: 4px 0;
+  padding: 5px 0;
   border-top: 1px solid var(--border);
   font-variant-numeric: tabular-nums;
+}
+
+.routine-item-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.routine-item-type {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+}
+
+.guide-highlight-note {
+  background: var(--accent-soft);
+  border-left: 3px solid #C8F53B;
+  border-radius: 8px;
+  padding: 9px 11px;
+  font-size: 0.78rem;
+  color: var(--text);
+  line-height: 1.4;
+}
+
+[data-theme="light"] .guide-highlight-note {
+  border-left-color: #84CC16;
+}
+
+.guide-meta-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.guide-meta-item {
+  background: var(--surface);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.guide-meta-item span {
+  font-size: 0.67rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.guide-meta-item strong {
+  font-size: 0.79rem;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.picker-scope-banner {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 11px;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.picker-scope-banner strong {
+  color: var(--accent-fg);
 }
 
 /* ---------- Onboarding ---------- */
@@ -3025,6 +3242,24 @@ input[type="number"] {
   font-size: 0.74rem;
   color: var(--text-muted);
   line-height: 1.4;
+}
+
+.app-version-footer {
+  display: flex;
+  justify-content: center;
+  padding-top: 6px;
+}
+
+.app-version-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
 }
 
 /* ---------- Pickers ---------- */

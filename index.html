@@ -99,9 +99,10 @@
               <span class="kpi-tile-icon icon-blue" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c.5 4 4 6 4 10a4 4 0 1 1-8 0c0-2.5 1.5-4.5 2-6 1 1 2 2 2 2s0-3 0-6z"/></svg>
               </span>
-              <span class="kpi-tile-label">Calorías</span>
+              <span class="kpi-tile-label">Calorías consumidas</span>
             </div>
             <strong class="kpi-tile-value" id="home-kpi-kcal">0</strong>
+            <span class="kpi-tile-sub" id="home-kpi-kcal-sub">0 / 2400 kcal</span>
           </div>
           <div class="kpi-tile">
             <div class="kpi-tile-head">
@@ -139,7 +140,7 @@
             <h3 class="card-title">Progreso diario</h3>
             <p class="muted-text" id="home-ring-msg">Registra un entreno o tus comidas de hoy para avanzar.</p>
             <div class="ring-pills">
-              <span class="mini-pill" id="home-pill-train">Entreno pendiente</span>
+              <span class="mini-pill" id="home-pill-train">Sin iniciar</span>
               <span class="mini-pill" id="home-pill-food">0 / 2400 kcal</span>
             </div>
           </div>
@@ -256,16 +257,21 @@
         <!-- Lista de ejercicios -->
         <div class="exercise-list" id="exercise-list"></div>
 
-        <!-- Barra de acción para guardar registro -->
+        <!-- Barra de acción para guardar registro o finalizar entreno -->
         <div class="save-session-bar">
           <div class="save-session-meta">
             <strong id="save-bar-sets">0 series</strong>
             <span id="save-bar-vol">0 kg volumen</span>
           </div>
-          <button type="button" class="btn btn-primary" id="btn-save-session">
-            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-            <span>Guardar registro</span>
-          </button>
+          <div class="save-session-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-save-session">
+              <span>Guardar registro</span>
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-finish-workout">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>Finalizar entreno</span>
+            </button>
+          </div>
         </div>
       </section>
 
@@ -420,15 +426,15 @@
                 <input type="number" inputmode="decimal" step="any" min="0" id="qm-kcal" class="input input-num" placeholder="0">
               </div>
               <div class="form-field">
-                <label class="mini-label" for="qm-protein">Prot (g)</label>
+                <label class="mini-label" for="qm-protein">Proteína (g)</label>
                 <input type="number" inputmode="decimal" step="any" min="0" id="qm-protein" class="input input-num" placeholder="0">
               </div>
               <div class="form-field">
-                <label class="mini-label" for="qm-carbs">Carb (g)</label>
+                <label class="mini-label" for="qm-carbs">Carbos (g)</label>
                 <input type="number" inputmode="decimal" step="any" min="0" id="qm-carbs" class="input input-num" placeholder="0">
               </div>
               <div class="form-field">
-                <label class="mini-label" for="qm-fat">Grasa (g)</label>
+                <label class="mini-label" for="qm-fat">Grasas (g)</label>
                 <input type="number" inputmode="decimal" step="any" min="0" id="qm-fat" class="input input-num" placeholder="0">
               </div>
             </div>
@@ -779,7 +785,10 @@
               <span>Limpiar todos los datos</span>
             </button>
           </div>
-          <p class="settings-hint">FITWIN v3.0 · Almacenamiento local offline. Los pesos se guardan internamente en kg y se convierten automáticamente entre kg y lb.</p>
+          <p class="settings-hint">FITWIN · Almacenamiento local offline. Los pesos se guardan internamente en kg y se convierten automáticamente entre kg y lb.</p>
+          <div class="app-version-footer" aria-label="Versión de la aplicación">
+            <span class="app-version-badge">v3.3.0</span>
+          </div>
         </div>
       </div>
     </div>
@@ -840,11 +849,11 @@
         <div id="routine-guide-body" class="stack-md"></div>
         <label class="check-inline" for="routine-load-exercises">
           <input type="checkbox" id="routine-load-exercises">
-          <span>Añadir ejercicios recomendados que falten en mis grupos</span>
+          <span>Reemplazar plantilla actual con los ejercicios de esta rutina</span>
         </label>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-close-dialog>Cerrar</button>
-          <button type="button" class="btn btn-primary" id="btn-apply-routine">Aplicar objetivos de esta rutina</button>
+          <button type="button" class="btn btn-primary" id="btn-apply-routine">Aplicar esta rutina</button>
         </div>
       </div>
     </div>
@@ -915,10 +924,7 @@
           <label class="sr-only" for="exercise-picker-search">Buscar ejercicio</label>
           <input type="search" id="exercise-picker-search" class="input" placeholder="Buscar Press, Curl, Sentadilla..." autocomplete="off">
         </div>
-        <div class="segmented" role="group" aria-label="Alcance de búsqueda">
-          <button type="button" class="seg-btn is-active" id="picker-scope-group" data-scope="group" aria-pressed="true">Grupo actual</button>
-          <button type="button" class="seg-btn" id="picker-scope-all" data-scope="all" aria-pressed="false">Todos los grupos</button>
-        </div>
+        <div class="picker-scope-banner" id="picker-scope-banner"></div>
         <div class="picker-list" id="exercise-picker-list"></div>
         <button type="button" class="btn btn-primary btn-block" id="btn-new-custom-exercise">Crear ejercicio personalizado</button>
       </div>
@@ -1210,15 +1216,15 @@
             <input type="number" inputmode="decimal" step="any" min="0" id="meal-kcal" class="input input-num" placeholder="0">
           </div>
           <div class="form-field">
-            <label class="mini-label" for="meal-protein">Prot (g)</label>
+            <label class="mini-label" for="meal-protein">Proteína (g)</label>
             <input type="number" inputmode="decimal" step="any" min="0" id="meal-protein" class="input input-num" placeholder="0">
           </div>
           <div class="form-field">
-            <label class="mini-label" for="meal-carbs">Carb (g)</label>
+            <label class="mini-label" for="meal-carbs">Carbos (g)</label>
             <input type="number" inputmode="decimal" step="any" min="0" id="meal-carbs" class="input input-num" placeholder="0">
           </div>
           <div class="form-field">
-            <label class="mini-label" for="meal-fat">Grasa (g)</label>
+            <label class="mini-label" for="meal-fat">Grasas (g)</label>
             <input type="number" inputmode="decimal" step="any" min="0" id="meal-fat" class="input input-num" placeholder="0">
           </div>
         </div>
@@ -1263,15 +1269,15 @@
             <input type="number" inputmode="decimal" step="any" min="0" id="cf-kcal" class="input input-num" placeholder="0">
           </div>
           <div class="form-field">
-            <label class="mini-label" for="cf-protein">Prot (g)</label>
+            <label class="mini-label" for="cf-protein">Proteína (g)</label>
             <input type="number" inputmode="decimal" step="any" min="0" id="cf-protein" class="input input-num" placeholder="0">
           </div>
           <div class="form-field">
-            <label class="mini-label" for="cf-carbs">Carb (g)</label>
+            <label class="mini-label" for="cf-carbs">Carbos (g)</label>
             <input type="number" inputmode="decimal" step="any" min="0" id="cf-carbs" class="input input-num" placeholder="0">
           </div>
           <div class="form-field">
-            <label class="mini-label" for="cf-fat">Grasa (g)</label>
+            <label class="mini-label" for="cf-fat">Grasas (g)</label>
             <input type="number" inputmode="decimal" step="any" min="0" id="cf-fat" class="input input-num" placeholder="0">
           </div>
         </div>

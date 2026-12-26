@@ -5,7 +5,7 @@
    Al publicar cambios en GitHub Pages, incrementa CACHE_NAME.
    ========================================================== */
 
-const CACHE_NAME = 'fitwin-cache-v3.2';
+const CACHE_NAME = 'fitwin-cache-v3.3.0';
 const EX_IMG_CACHE = 'fitwin-ex-img-v1';
 
 const CORE_ASSETS = [
@@ -24,10 +24,19 @@ const OPTIONAL_ASSETS = [
   './assets/logo.jpeg',
   './assets/muscles/pecho.jpeg',
   './assets/muscles/espalda.jpeg',
-  './assets/muscles/piernas.jpeg',
-  './assets/muscles/brazos.jpeg',
   './assets/muscles/hombros.jpeg',
-  './assets/muscles/core.jpeg'
+  './assets/muscles/hombro-posterior.jpeg',
+  './assets/muscles/trapecio.jpeg',
+  './assets/muscles/lumbar.jpeg',
+  './assets/muscles/biceps.jpeg',
+  './assets/muscles/triceps.jpeg',
+  './assets/muscles/antebrazos.jpeg',
+  './assets/muscles/abdomen.jpeg',
+  './assets/muscles/cuadriceps.jpeg',
+  './assets/muscles/isquiotibiales.jpeg',
+  './assets/muscles/gluteos.jpeg',
+  './assets/muscles/pantorrillas.jpeg',
+  './assets/muscles/fullbody.jpeg'
 ];
 
 self.addEventListener('install', (event) => {
