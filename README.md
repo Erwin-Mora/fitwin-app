@@ -11,9 +11,10 @@ Aplicación web progresiva (**PWA**) 100% HTML5, CSS3 y JavaScript puro (ES6+), 
 | `index.html` | Shell semántico, encabezado minimalista, 5 pestañas, onboarding paso a paso y modales `<dialog>`. |
 | `styles.css` | Sistema visual **Lima Atlético** (modo oscuro por defecto y modo claro vía `data-theme="light"`), áreas táctiles ≥44px y cero scroll horizontal. |
 | `app.js` | Lógica v3 completa: íconos SVG, migración automática v1/v2→v3, unidades `kg \| lb`, 6 guías de rutina, 123 ejercicios vinculados con `free-exercise-db`, base local de alimentos (~51), gráficas SVG, calculadora IMC inteligente y calendario interactivo. |
-| `manifest.json` | Configuración PWA (`standalone`, vertical, `#0C0D0E`, logo `icon.png.jpeg` 2048×2048 + iconos SVG fallback). |
-| `sw.js` | *Service Worker* offline-first (`fitwin-cache-v3` + caché de imágenes remotas `fitwin-ex-img-v1`). |
-| `icon.png.jpeg` | Logotipo circular usado en encabezado, favicon, `apple-touch-icon` y manifest. |
+| `manifest.json` | Configuración PWA (`standalone`, vertical, `#0C0D0E`, ícono principal `icon-fw.jpeg` 2048×2048 + iconos SVG fallback). |
+| `sw.js` | *Service Worker* offline-first (`fitwin-cache-v3.1` + caché de imágenes remotas `fitwin-ex-img-v1`). |
+| `icon-fw.jpeg` | Ícono principal de la app (manifest, favicon y `apple-touch-icon`, JPEG 2048×2048). |
+| `icon.png.jpeg` | Logotipo circular del brazo usado dentro de la interfaz (encabezado y avatares, JPEG 2048×2048). |
 | `assets/logo.jpeg` | Logotipo completo usado en la pantalla de bienvenida (onboarding). |
 | `assets/muscles/*.jpeg` | Ilustraciones anatómicas (`pecho.jpeg`, `espalda.jpeg`, `piernas.jpeg`, `brazos.jpeg`, `hombros.jpeg`, `core.jpeg`) cargadas con `loading="lazy"`. |
 | `data/exercises.json` | Fuente local (`yuhonas/free-exercise-db`) utilizada para extraer el mapa exacto y compacto de rutas `<id>/0.jpg` y `<id>/1.jpg` incluido en `app.js` (no se descarga en el celular al abrir la app). |
@@ -100,7 +101,7 @@ Aplicación web progresiva (**PWA**) 100% HTML5, CSS3 y JavaScript puro (ES6+), 
 
 ## Publicación en GitHub Pages
 
-1. Sube `index.html`, `styles.css`, `app.js`, `manifest.json`, `sw.js`, `icon.png.jpeg`, `assets/` y `README.md` a la raíz de tu repositorio. *(No es obligatorio subir `data/exercises.json` porque el mapa compacto ya está incluido en `app.js`).*
+1. Sube `index.html`, `styles.css`, `app.js`, `manifest.json`, `sw.js`, `icon-fw.jpeg`, `icon.png.jpeg`, `assets/` y `README.md` a la raíz de tu repositorio. *(No es obligatorio subir `data/exercises.json` porque el mapa compacto ya está incluido en `app.js`).*
 2. En GitHub: **Settings → Pages → Deploy from a branch → `main` / `/ (root)` → Save**.
 3. Abre la URL HTTPS en Chrome para Android → menú **Instalar aplicación**.
 4. En cada nueva versión que publiques, incrementa `CACHE_NAME` en `sw.js` (ej. `fitwin-cache-v4`).
