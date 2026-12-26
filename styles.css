@@ -502,6 +502,12 @@ input[type="number"] {
   min-height: 44px;
 }
 
+.btn-xs {
+  padding: 6px 11px;
+  font-size: 0.76rem;
+  min-height: 36px;
+}
+
 .btn-block {
   width: 100%;
 }
@@ -591,6 +597,11 @@ input[type="number"] {
   padding: 3px;
   gap: 2px;
   margin-top: 10px;
+}
+
+.segmented-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 2px;
 }
 
 .segmented-4 {
@@ -776,21 +787,33 @@ input[type="number"] {
 
 /* ---------- 1. INICIO (DASHBOARD) ---------- */
 .home-hero {
-  padding: 4px 0 2px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
 }
 
 .home-date {
   margin: 0;
-  font-size: 0.78rem;
-  font-weight: 600;
+  font-size: 0.68rem;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--accent-fg);
+  background: var(--accent-soft);
+  border: 1px solid rgba(200, 245, 59, 0.24);
+  border-radius: 999px;
+  padding: 4px 10px;
+  line-height: 1.2;
 }
 
 .home-greeting {
-  margin: 4px 0 4px;
-  font-size: 1.65rem;
+  margin: 0;
+  font-size: 1.55rem;
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.15;
@@ -798,8 +821,42 @@ input[type="number"] {
 
 .home-quote {
   margin: 0;
+  padding-left: 11px;
+  border-left: 3px solid #C8F53B;
   font-size: 0.86rem;
+  line-height: 1.4;
   color: var(--text-secondary);
+}
+
+[data-theme="light"] .home-quote {
+  border-left-color: #84CC16;
+}
+
+/* Indicador de día activo y alerta de fecha en Entreno */
+.train-day-label {
+  margin: 3px 0 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--accent-fg);
+  line-height: 1.25;
+}
+
+.train-date-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--amber-soft);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  border-radius: 12px;
+  padding: 8px 11px;
+}
+
+.train-date-alert-text {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--amber);
+  min-width: 0;
 }
 
 .kpi-quad {
@@ -1957,6 +2014,39 @@ input[type="number"] {
   gap: 5px;
 }
 
+.history-groups-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.history-group-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.history-group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--accent-fg);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 2px 0;
+}
+
+.history-group-head span {
+  color: var(--text-muted);
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
 .history-entries li {
   font-size: 0.78rem;
   color: var(--text-secondary);
@@ -2365,18 +2455,33 @@ input[type="number"] {
   gap: 8px;
 }
 
+.nutrition-top-macros {
+  margin-top: 12px;
+}
+
+.nutr-subtabs {
+  margin-top: 0;
+}
+
+.nutr-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .meal-card,
 .fav-card {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 11px 12px;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 5px;
 }
 
-.meal-card-top {
+.meal-card-top,
+.meal-compact-top {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -2392,15 +2497,34 @@ input[type="number"] {
   margin: 0;
   font-size: 0.88rem;
   font-weight: 700;
+  line-height: 1.25;
   word-break: break-word;
 }
 
-.meal-time-sub {
+.meal-time-sub,
+.meal-meta-muted {
   display: inline-block;
-  margin-top: 2px;
+  margin-top: 1px;
   font-size: 0.7rem;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+}
+
+.meal-compact-macros {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.35;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.meal-kcal-accent {
+  color: var(--accent-fg);
+  font-weight: 800;
 }
 
 .meal-macros {

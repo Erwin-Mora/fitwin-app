@@ -6,7 +6,7 @@
   'use strict';
 
   // -------------------- Constantes globales --------------------
-  const APP_VERSION = '3.3.0';
+  const APP_VERSION = '3.4.0';
   const STORAGE_KEY = 'fitwin_data_v1'; // Clave histórica para compatibilidad total
   const BACKUP_V1_KEY = 'fitwin_backup_v1';
   const BACKUP_V2_KEY = 'fitwin_backup_v2';
@@ -14,6 +14,40 @@
   const LB_PER_KG = 2.20462;
   const HISTORY_PAGE_SIZE = 20;
   const FREE_EX_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
+
+  // Exactamente 30 frases motivacionales diarias (cambia según día del año)
+  const DAILY_QUOTES = [
+    'Solo compite con tu yo de ayer.',
+    'La disciplina construye lo que la motivación promete.',
+    'Nadie entrena por ti. Haz que cuente.',
+    'Un entreno más cerca de quien quieres ser.',
+    'El peso no miente: el esfuerzo se nota.',
+    'Hoy se entrena, con ganas o sin ellas.',
+    'Cada serie bien hecha suma.',
+    'El progreso lento sigue siendo progreso.',
+    'Respeta el descanso, exige en la serie.',
+    'No busques perfección, busca constancia.',
+    'Lo difícil hoy será tu calentamiento mañana.',
+    'Entrena con propósito, no por cumplir.',
+    'Tu versión más fuerte se construye en silencio.',
+    'Sube el nivel, no las excusas.',
+    'La técnica primero, el ego después.',
+    'Cumple contigo antes que con nadie.',
+    'Paciencia en el proceso, intensidad en cada serie.',
+    'Un día a la vez, una serie a la vez.',
+    'Donde otros frenan, tú mejoras.',
+    'El hábito gana cuando las ganas fallan.',
+    'Haz que cada repetición valga.',
+    'No te saltes el trabajo que te da resultados.',
+    'Fuerza es volver incluso en los días pesados.',
+    'El cambio se nota cuando nadie está mirando.',
+    'Enfócate en ejecutar bien lo que toca hoy.',
+    'Pequeñas mejoras diarias crean grandes cambios.',
+    'Confía en tu plan y ejecútalo.',
+    'Menos dudas, más acción.',
+    'Tu cuerpo responde a lo que repites cada semana.',
+    'Termina hoy mejor de como empezaste.'
+  ];
 
   const MONTHS_ES = [
     'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
@@ -1314,7 +1348,8 @@
         unit: 'kg',
         autoRestTimer: false,
         restPreset: ROUTINES[defaultRoutineId].rest,
-        activeRoutine: defaultRoutineId
+        activeRoutine: defaultRoutineId,
+        weeklyGoal: null
       },
       profile: {
         name: '',
@@ -1448,6 +1483,8 @@
     }
     if (m.settings) {
       m.settings.activeRoutine = normalizeRoutineId(m.settings.activeRoutine);
+      const wg = Number(m.settings.weeklyGoal);
+      m.settings.weeklyGoal = Number.isInteger(wg) && wg >= 1 && wg <= 7 ? wg : null;
     }
 
     return m;
@@ -1458,11 +1495,13 @@
     if (!raw || typeof raw !== 'object') return base;
 
     const theme = raw.theme === 'light' ? 'light' : 'dark';
+    const rawWg = Number(raw.settings?.weeklyGoal);
     const settings = {
       unit: raw.settings?.unit === 'lb' ? 'lb' : 'kg',
       autoRestTimer: Boolean(raw.settings?.autoRestTimer),
       restPreset: [60, 90, 120, 180].includes(Number(raw.settings?.restPreset)) ? Number(raw.settings.restPreset) : 90,
-      activeRoutine: normalizeRoutineId(raw.settings?.activeRoutine)
+      activeRoutine: normalizeRoutineId(raw.settings?.activeRoutine),
+      weeklyGoal: Number.isInteger(rawWg) && rawWg >= 1 && rawWg <= 7 ? rawWg : null
     };
 
     const rp = raw.profile || {};
@@ -1708,6 +1747,7 @@
   // -------------------- Estado de UI en memoria --------------------
   let state = loadState();
   let activeTab = 'inicio';
+  let activeNutritionTab = 'hoy';
   let nutritionDate = toLocalISODate();
   let selectedCalendarDate = toLocalISODate();
   const todayObj = new Date();
@@ -2250,6 +2290,13 @@
     )).join('');
     prefRoutine.value = normalizeRoutineId(state.settings.activeRoutine);
 
+    const prefWeeklyGoal = document.getElementById('pref-weekly-goal');
+    if (prefWeeklyGoal) {
+      const autoOpt = prefWeeklyGoal.querySelector('option[value=""]');
+      if (autoOpt) autoOpt.textContent = `Automática según rutina (${getDefaultWeeklyGoal()} días/sem)`;
+      prefWeeklyGoal.value = state.settings.weeklyGoal ? String(state.settings.weeklyGoal) : '';
+    }
+
     document.getElementById('pref-rest').value = String(state.settings.restPreset || 90);
     document.getElementById('pref-auto-rest').checked = Boolean(state.settings.autoRestTimer);
 
@@ -2379,63 +2426,126 @@
   }
 
   // ==========================================================
-  // PESTAÑA 1: INICIO (DASHBOARD DIARIO)
+  // PESTAÑA 1: INICIO (DASHBOARD DIARIO + RACHA SEMANAL)
   // ==========================================================
-  function computeStreakDays() {
-    const activeDates = new Set();
+  function getDayOfYear(date = new Date()) {
+    const start = new Date(date.getFullYear(), 0, 0);
+    const current = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    return Math.floor((current - start) / 86400000);
+  }
+
+  function getGreetingPrefix(date = new Date()) {
+    const hr = date.getHours();
+    if (hr >= 5 && hr < 12) return 'Buenos días';
+    if (hr >= 12 && hr < 19) return 'Buenas tardes';
+    return 'Buenas noches';
+  }
+
+  function formatWeekdayDayMonth(iso) {
+    const d = parseISODate(iso);
+    const wd = WEEKDAYS_ES[d.getDay()];
+    return `${wd.charAt(0).toUpperCase()}${wd.slice(1)} ${d.getDate()} ${MONTHS_SHORT_ES[d.getMonth()]}`;
+  }
+
+  function getDefaultWeeklyGoal() {
+    const r = ROUTINES[normalizeRoutineId(state.settings.activeRoutine)] || ROUTINES.ppl_ul;
+    return r.daysPerWeek > 0 ? r.daysPerWeek : 3;
+  }
+
+  function getWeeklyWorkoutGoal() {
+    const g = Number(state.settings?.weeklyGoal);
+    return Number.isInteger(g) && g >= 1 && g <= 7 ? g : getDefaultWeeklyGoal();
+  }
+
+  function countCompletedWorkoutsInWeek(mondayDate) {
+    let count = 0;
+    for (let i = 0; i < 7; i++) {
+      const cur = new Date(mondayDate.getFullYear(), mondayDate.getMonth(), mondayDate.getDate() + i);
+      if (isWorkoutCompletedOnDate(toLocalISODate(cur))) count += 1;
+    }
+    return count;
+  }
+
+  // Opción A: Racha semanal por meta de entrenamientos (lunes a domingo)
+  function computeWeeklyStreak() {
+    const goal = getWeeklyWorkoutGoal();
+    const todayISO = toLocalISODate();
+    const curWeekDates = getMondayWeekDates(todayISO);
+    const curMon = parseISODate(curWeekDates[0]);
+
+    const currentWeekDone = countCompletedWorkoutsInWeek(curMon);
+    const currentWeekMet = currentWeekDone >= goal;
+
+    let oldestISO = null;
     for (const s of state.sessions) {
-      if (isWorkoutCompletedOnDate(s.date)) activeDates.add(s.date);
+      if (!oldestISO || s.date < oldestISO) oldestISO = s.date;
     }
     for (const d of Object.keys(state.completedWorkoutDates || {})) {
-      if (isWorkoutCompletedOnDate(d)) activeDates.add(d);
+      if (!oldestISO || d < oldestISO) oldestISO = d;
     }
-    for (const [d, meals] of Object.entries(state.mealsByDate)) {
-      if (Array.isArray(meals) && meals.length > 0) activeDates.add(d);
+
+    let pastConsecutive = 0;
+    if (oldestISO) {
+      const oldestMon = parseISODate(getMondayWeekDates(oldestISO)[0]);
+      const cursor = new Date(curMon.getFullYear(), curMon.getMonth(), curMon.getDate() - 7);
+      let safety = 0;
+      while (cursor >= oldestMon && safety < 520) {
+        if (countCompletedWorkoutsInWeek(cursor) >= goal) {
+          pastConsecutive += 1;
+          cursor.setDate(cursor.getDate() - 7);
+          safety += 1;
+        } else {
+          break;
+        }
+      }
     }
-    const today = new Date();
-    let cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-    if (!activeDates.has(toLocalISODate(cursor))) {
-      cursor.setDate(cursor.getDate() - 1);
-      if (!activeDates.has(toLocalISODate(cursor))) return 0;
-    }
-    let streak = 0;
-    while (activeDates.has(toLocalISODate(cursor))) {
-      streak += 1;
-      cursor.setDate(cursor.getDate() - 1);
-    }
-    return streak;
+
+    return {
+      weeks: pastConsecutive + (currentWeekMet ? 1 : 0),
+      currentWeekDone,
+      goal,
+      currentWeekMet
+    };
+  }
+
+  function refreshTimeSensitiveUI() {
+    const now = new Date();
+    const todayISO = toLocalISODate(now);
+    const greetPrefix = getGreetingPrefix(now);
+    const name = state.profile.name ? `, ${state.profile.name}` : '';
+    const greetEl = document.getElementById('home-greeting');
+    const dateEl = document.getElementById('home-date-label');
+    const quoteEl = document.getElementById('home-quote');
+    if (greetEl) greetEl.textContent = `${greetPrefix}${name}`;
+    if (dateEl) dateEl.textContent = formatDateLong(todayISO);
+    if (quoteEl) quoteEl.textContent = DAILY_QUOTES[getDayOfYear(now) % DAILY_QUOTES.length];
+    if (activeTab === 'inicio') renderHomeView();
+    else if (activeTab === 'entrenar') updateTrainSummaryBars();
   }
 
   function renderHomeView() {
     const now = new Date();
     const todayISO = toLocalISODate(now);
-    const hr = now.getHours();
-    const greetPrefix = hr < 12 ? 'Buenos días' : (hr < 19 ? 'Buenas tardes' : 'Buenas noches');
+    const greetPrefix = getGreetingPrefix(now);
     const name = state.profile.name ? `, ${state.profile.name}` : '';
     document.getElementById('home-greeting').textContent = `${greetPrefix}${name}`;
     document.getElementById('home-date-label').textContent = formatDateLong(todayISO);
-
-    const quotes = [
-      'Disciplina diaria, progreso medible.',
-      'Cada serie cuenta hacia tu mejor versión.',
-      'La constancia supera a la perfección.',
-      'Entrena con técnica, descansa con intención.'
-    ];
-    document.getElementById('home-quote').textContent = quotes[now.getDate() % quotes.length];
+    document.getElementById('home-quote').textContent = DAILY_QUOTES[getDayOfYear(now) % DAILY_QUOTES.length];
 
     const trainProg = getWorkoutProgressForDate(todayISO);
     const kcalToday = computeDayNutritionTotals(todayISO).kcal;
     const goalKcal = state.nutritionGoal.kcal || 2400;
     const weekDates = getMondayWeekDates(todayISO);
-    const workoutsWeek = weekDates.filter((iso) => isWorkoutCompletedOnDate(iso)).length;
-    const streak = computeStreakDays();
+    const weeklyStreak = computeWeeklyStreak();
 
     document.getElementById('home-kpi-sets').textContent = String(trainProg.totalSets);
     document.getElementById('home-kpi-kcal').textContent = fmtNum(kcalToday, 0);
     const kcalSubEl = document.getElementById('home-kpi-kcal-sub');
     if (kcalSubEl) kcalSubEl.textContent = `${fmtNum(kcalToday, 0)} / ${goalKcal} kcal`;
-    document.getElementById('home-kpi-streak').textContent = String(streak);
-    document.getElementById('home-kpi-week').textContent = String(workoutsWeek);
+    document.getElementById('home-kpi-streak').textContent = String(weeklyStreak.weeks);
+    const streakSubEl = document.getElementById('home-kpi-streak-sub');
+    if (streakSubEl) streakSubEl.textContent = `${weeklyStreak.currentWeekDone}/${weeklyStreak.goal} esta sem.`;
+    document.getElementById('home-kpi-week').textContent = String(weeklyStreak.currentWeekDone);
 
     // Anillo circular de progreso diario (50% entreno real + 50% calorías)
     const trainScore = trainProg.ratio * 50;
@@ -2696,14 +2806,25 @@
 
   function updateTrainSummaryBars() {
     const { completedSets, totalVolKg } = computeDraftStats();
-    const dateStr = state.draft.date || toLocalISODate();
-    const tag = dateStr === toLocalISODate() ? 'Hoy' : formatDateShort(dateStr);
+    const todayISO = toLocalISODate();
+    const dateStr = state.draft.date || todayISO;
+    const isToday = dateStr === todayISO;
+    const dayPretty = formatWeekdayDayMonth(dateStr);
+
+    const dayLabelEl = document.getElementById('train-day-label');
+    if (dayLabelEl) dayLabelEl.textContent = isToday ? `${dayPretty} · Hoy` : dayPretty;
+
+    const alertEl = document.getElementById('train-date-alert');
+    const alertTxt = document.getElementById('train-date-alert-text');
+    if (alertEl) alertEl.hidden = isToday;
+    if (alertTxt && !isToday) alertTxt.textContent = `Editando: ${dayPretty}`;
+
     const word = completedSets === 1 ? 'serie' : 'series';
     const prog = getWorkoutProgressForDate(dateStr);
     const stateTxt = prog.status === 'completed'
       ? ' · Completado'
       : (prog.status === 'in_progress' ? ` · ${prog.totalSets}/${prog.plannedSets} plan` : '');
-    document.getElementById('train-summary-text').textContent = `${tag} · ${completedSets} ${word} en borrador · ${formatVolume(totalVolKg)}${stateTxt}`;
+    document.getElementById('train-summary-text').textContent = `${completedSets} ${word} en borrador · ${formatVolume(totalVolKg)}${stateTxt}`;
     document.getElementById('save-bar-sets').textContent = `${completedSets} ${word} marcadas`;
     document.getElementById('save-bar-vol').textContent = `${formatVolume(totalVolKg)} volumen`;
 
@@ -3380,7 +3501,8 @@
       return (a.createdAt || 0) - (b.createdAt || 0);
     });
 
-    const points = [];
+    // Agrupar por fecha para mantener un único punto diario en la gráfica
+    const byDate = new Map();
     let prMaxWeightKg = 0;
     let prMaxWeightDate = '';
     let prBestSetScore = -1;
@@ -3393,20 +3515,22 @@
       const matches = ses.entries.filter((en) => en.exerciseId === exerciseId);
       if (!matches.length) continue;
 
-      let maxWeightKg = 0;
-      let totalVolKg = 0;
-      let bestSetText = '';
+      let dayAgg = byDate.get(ses.date);
+      if (!dayAgg) {
+        dayAgg = { date: ses.date, maxWeightKg: 0, totalVolKg: 0, bestSetText: '' };
+        byDate.set(ses.date, dayAgg);
+      }
 
       for (const en of matches) {
         for (const st of en.sets) {
           const w = Number(st.weight) || 0;
           const r = Number(st.reps) || 0;
           const score = w * r;
-          totalVolKg += score;
+          dayAgg.totalVolKg += score;
 
-          if (w > maxWeightKg || (w === maxWeightKg && !bestSetText)) {
-            maxWeightKg = w;
-            bestSetText = `${formatWeight(w)} × ${fmtNum(r, 0)}`;
+          if (w > dayAgg.maxWeightKg || (w === dayAgg.maxWeightKg && !dayAgg.bestSetText)) {
+            dayAgg.maxWeightKg = w;
+            dayAgg.bestSetText = `${formatWeight(w)} × ${fmtNum(r, 0)}`;
           }
           if (w > prMaxWeightKg || (w === prMaxWeightKg && !prMaxWeightDate)) {
             prMaxWeightKg = w;
@@ -3422,18 +3546,20 @@
           }
         }
       }
+    }
 
-      if (totalVolKg > prBestVolKg || (totalVolKg === prBestVolKg && !prBestVolDate)) {
-        prBestVolKg = totalVolKg;
-        prBestVolDate = ses.date;
+    const points = [];
+    for (const dayAgg of byDate.values()) {
+      if (dayAgg.totalVolKg > prBestVolKg || (dayAgg.totalVolKg === prBestVolKg && !prBestVolDate)) {
+        prBestVolKg = dayAgg.totalVolKg;
+        prBestVolDate = dayAgg.date;
       }
-
       points.push({
-        date: ses.date,
-        label: formatDateShort(ses.date),
-        maxWeightKg,
-        volumeKg: totalVolKg,
-        bestSetText
+        date: dayAgg.date,
+        label: formatDateShort(dayAgg.date),
+        maxWeightKg: dayAgg.maxWeightKg,
+        volumeKg: dayAgg.totalVolKg,
+        bestSetText: dayAgg.bestSetText
       });
     }
 
@@ -3671,42 +3797,92 @@
     const moreBtn = document.getElementById('btn-history-more');
 
     const sorted = [...state.sessions].sort((a, b) => {
-      if (a.date !== b.date) return b.date.localeCompare(a.date);
-      return (b.createdAt || 0) - (a.createdAt || 0);
+      if (a.date !== b.date) return a.date.localeCompare(b.date);
+      return (a.createdAt || 0) - (b.createdAt || 0);
     });
 
-    countEl.textContent = String(sorted.length);
-    if (!sorted.length) {
+    // Agrupar todas las sesiones de la misma fecha en UNA sola tarjeta por día
+    const dayMap = new Map();
+    for (const ses of sorted) {
+      let dayObj = dayMap.get(ses.date);
+      if (!dayObj) {
+        dayObj = { date: ses.date, sessions: [], entries: [] };
+        dayMap.set(ses.date, dayObj);
+      }
+      dayObj.sessions.push(ses);
+      for (const en of ses.entries) dayObj.entries.push(en);
+    }
+
+    const groupedDays = Array.from(dayMap.values()).sort((a, b) => b.date.localeCompare(a.date));
+
+    countEl.textContent = String(groupedDays.length);
+    if (!groupedDays.length) {
       moreBtn.hidden = true;
       listEl.innerHTML = '<div class="empty-state"><strong>Sin sesiones guardadas</strong>Cuando guardes un entrenamiento aparecerá aquí.</div>';
       return;
     }
 
-    const slice = sorted.slice(0, historyLimit);
-    moreBtn.hidden = sorted.length <= historyLimit;
+    const slice = groupedDays.slice(0, historyLimit);
+    moreBtn.hidden = groupedDays.length <= historyLimit;
 
     let lastMonth = '';
     let html = '';
 
-    for (const ses of slice) {
-      const mKey = ses.date.slice(0, 7);
+    for (const dayObj of slice) {
+      const mKey = dayObj.date.slice(0, 7);
       if (mKey !== lastMonth) {
         lastMonth = mKey;
-        html += `<h4 class="history-month-title">${escapeHtml(formatMonthYear(ses.date))}</h4>`;
+        html += `<h4 class="history-month-title">${escapeHtml(formatMonthYear(dayObj.date))}</h4>`;
       }
 
-      const d = parseISODate(ses.date);
-      const groupNames = [...new Set(ses.entries.map((en) => en.groupName || 'General'))];
-      const totalSets = ses.entries.reduce((acc, en) => acc + en.sets.length, 0);
-      const totalVolKg = ses.entries.reduce((acc, en) => acc + en.sets.reduce((sA, st) => sA + ((st.weight || 0) * (st.reps || 0)), 0), 0);
+      const d = parseISODate(dayObj.date);
+      // Agrupar entradas por grupo muscular y combinar series de un mismo ejercicio
+      const groupBuckets = new Map();
+      let totalSets = 0;
+      let totalVolKg = 0;
+      let totalUniqueExercises = 0;
 
-      const entriesHtml = ses.entries.map((en) => {
-        const summary = en.sets.map((st) => `${formatWeight(st.weight)}×${fmtNum(st.reps, 0)}`).join(', ');
-        return `<li><strong>${escapeHtml(en.exerciseName)}</strong><span>${escapeHtml(summary)}</span></li>`;
+      for (const en of dayObj.entries) {
+        const gName = en.groupName || 'General';
+        let gBucket = groupBuckets.get(gName);
+        if (!gBucket) {
+          gBucket = { groupName: gName, exMap: new Map(), setsCount: 0 };
+          groupBuckets.set(gName, gBucket);
+        }
+        const exKey = en.exerciseId || normalizeText(en.exerciseName);
+        let exAgg = gBucket.exMap.get(exKey);
+        if (!exAgg) {
+          exAgg = { exerciseName: en.exerciseName, sets: [] };
+          gBucket.exMap.set(exKey, exAgg);
+          totalUniqueExercises += 1;
+        }
+        for (const st of en.sets) {
+          exAgg.sets.push(st);
+          gBucket.setsCount += 1;
+          totalSets += 1;
+          totalVolKg += (Number(st.weight) || 0) * (Number(st.reps) || 0);
+        }
+      }
+
+      const groupNames = Array.from(groupBuckets.keys());
+      const groupsDetailHtml = Array.from(groupBuckets.values()).map((gb) => {
+        const exRows = Array.from(gb.exMap.values()).map((exAgg) => {
+          const summary = exAgg.sets.map((st) => `${formatWeight(st.weight)}×${fmtNum(st.reps, 0)}`).join(', ');
+          return `<li><strong>${escapeHtml(exAgg.exerciseName)}</strong><span>${escapeHtml(summary)}</span></li>`;
+        }).join('');
+        return `
+          <div class="history-group-block">
+            <div class="history-group-head">
+              <strong>${escapeHtml(gb.groupName)}</strong>
+              <span>${gb.setsCount} ${gb.setsCount === 1 ? 'serie' : 'series'}</span>
+            </div>
+            <ul class="history-entries">${exRows}</ul>
+          </div>
+        `;
       }).join('');
 
       html += `
-        <article class="history-card">
+        <article class="history-card" data-history-date="${escapeHtml(dayObj.date)}">
           <div class="history-head">
             <div class="history-date-badge">
               <span class="history-date-day">${d.getDate()}</span>
@@ -3714,16 +3890,16 @@
             </div>
             <div class="history-info">
               <div class="history-tags">${groupNames.map((g) => `<span class="tag">${escapeHtml(g)}</span>`).join('')}</div>
-              <p class="history-summary-line">${ses.entries.length} ejer · ${totalSets} series · ${formatVolume(totalVolKg)}</p>
+              <p class="history-summary-line">${totalUniqueExercises} ejer · ${totalSets} series · ${formatVolume(totalVolKg)}</p>
             </div>
             <div class="card-corner-actions">
-              <button type="button" class="icon-btn-tiny" data-action="edit-session" data-ses-id="${escapeHtml(ses.id)}" aria-label="Editar sesión" title="Editar">${icon('edit', 16)}</button>
-              <button type="button" class="icon-btn-tiny danger" data-action="delete-session" data-ses-id="${escapeHtml(ses.id)}" aria-label="Borrar sesión" title="Borrar">${icon('trash', 16)}</button>
+              <button type="button" class="icon-btn-tiny" data-action="edit-day" data-day-date="${escapeHtml(dayObj.date)}" aria-label="Editar día" title="Editar">${icon('edit', 16)}</button>
+              <button type="button" class="icon-btn-tiny danger" data-action="delete-day" data-day-date="${escapeHtml(dayObj.date)}" aria-label="Borrar día" title="Borrar">${icon('trash', 16)}</button>
             </div>
           </div>
           <details class="history-details">
             <summary>Ver detalle</summary>
-            <ul class="history-entries">${entriesHtml}</ul>
+            <div class="history-groups-stack">${groupsDetailHtml}</div>
           </details>
         </article>
       `;
@@ -3732,13 +3908,53 @@
     listEl.innerHTML = html;
   }
 
+  function openEditDayModal(dateStr) {
+    const daySessions = state.sessions
+      .filter((s) => s.date === dateStr)
+      .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    if (!daySessions.length) return;
+    const mergedEntries = [];
+    for (const s of daySessions) {
+      for (const en of s.entries) {
+        mergedEntries.push({
+          ...en,
+          sets: en.sets.map((st) => ({
+            weightDisplay: formatWeight(st.weight, false),
+            reps: st.reps !== '' && st.reps !== null && st.reps !== undefined ? String(st.reps) : '',
+            rir: st.rir !== '' && st.rir !== null && st.rir !== undefined ? String(st.rir) : '',
+            note: String(st.note || ''),
+            done: true
+          }))
+        });
+      }
+    }
+    editingSessionCopy = {
+      mode: 'day',
+      id: daySessions[0].id,
+      sessionIds: daySessions.map((s) => s.id),
+      originalDate: dateStr,
+      date: dateStr,
+      createdAt: daySessions[0].createdAt,
+      completed: daySessions.some((s) => s.completed === true) || Boolean(state.completedWorkoutDates?.[dateStr]),
+      entries: mergedEntries
+    };
+    document.getElementById('modal-session-title').textContent = 'Editar día';
+    document.getElementById('edit-session-id').value = daySessions[0].id;
+    document.getElementById('edit-session-date').value = dateStr;
+    renderEditSessionEntries();
+    openDialog('modal-session');
+  }
+
   function openEditSessionModal(sessionId) {
     const ses = state.sessions.find((s) => s.id === sessionId);
     if (!ses) return;
     editingSessionCopy = {
+      mode: 'session',
       id: ses.id,
+      originalDate: ses.date,
       date: ses.date,
       createdAt: ses.createdAt,
+      completed: ses.completed,
       entries: ses.entries.map((en) => ({
         ...en,
         sets: en.sets.map((st) => ({
@@ -3750,6 +3966,7 @@
         }))
       }))
     };
+    document.getElementById('modal-session-title').textContent = 'Editar sesión';
     document.getElementById('edit-session-id').value = ses.id;
     document.getElementById('edit-session-date').value = ses.date;
     renderEditSessionEntries();
@@ -3961,6 +4178,22 @@
     });
   }
 
+  function setNutritionSubTab(tabName) {
+    const valid = ['hoy', 'anadir', 'favoritas'];
+    activeNutritionTab = valid.includes(tabName) ? tabName : 'hoy';
+    document.querySelectorAll('[data-nutr-tab]').forEach((btn) => {
+      const isAct = btn.dataset.nutrTab === activeNutritionTab;
+      btn.classList.toggle('is-active', isAct);
+      btn.setAttribute('aria-selected', String(isAct));
+    });
+    const pHoy = document.getElementById('nutr-panel-hoy');
+    const pAdd = document.getElementById('nutr-panel-anadir');
+    const pFav = document.getElementById('nutr-panel-favoritas');
+    if (pHoy) pHoy.hidden = activeNutritionTab !== 'hoy';
+    if (pAdd) pAdd.hidden = activeNutritionTab !== 'anadir';
+    if (pFav) pFav.hidden = activeNutritionTab !== 'favoritas';
+  }
+
   function renderNutritionView() {
     document.getElementById('nutrition-date').value = nutritionDate;
     document.getElementById('nutrition-date-label').textContent = nutritionDate === toLocalISODate()
@@ -3996,6 +4229,20 @@
     document.getElementById('bar-carbs').style.width = `${goal.carbs > 0 ? clamp((totals.carbs / goal.carbs) * 100, 0, 100) : 0}%`;
     document.getElementById('bar-fat').style.width = `${goal.fat > 0 ? clamp((totals.fat / goal.fat) * 100, 0, 100) : 0}%`;
 
+    // 4 bloques visuales claros SOLO en el resumen superior de Nutrición
+    const topMacrosEl = document.getElementById('nutrition-top-macros');
+    if (topMacrosEl) {
+      topMacrosEl.innerHTML = renderMacroChipsHtml({
+        kcal: totals.kcal,
+        protein: totals.protein,
+        carbs: totals.carbs,
+        fat: totals.fat,
+        kcalText: `${fmtNum(totals.kcal, 0)} kcal`,
+        decimals: 0,
+        compact: false
+      });
+    }
+
     renderFoodResults(document.getElementById('food-search').value);
     if (!selectedFoodId || !findFoodById(selectedFoodId)) {
       selectedFoodId = null;
@@ -4004,26 +4251,37 @@
 
     const meals = getMealsForDate(nutritionDate);
     document.getElementById('meals-count').textContent = String(meals.length);
+    const hoyTabBtn = document.getElementById('nutr-tab-hoy');
+    if (hoyTabBtn) hoyTabBtn.textContent = meals.length > 0 ? `Hoy (${meals.length})` : 'Hoy';
+
     const mealsEl = document.getElementById('meals-list');
     if (!meals.length) {
-      mealsEl.innerHTML = '<div class="empty-state"><strong>Sin comidas registradas</strong>Busca un alimento arriba o usa un favorito.</div>';
+      mealsEl.innerHTML = '<div class="empty-state"><strong>Sin comidas registradas</strong>Usa la pestaña "Añadir" o "Favoritas" para sumar una comida.</div>';
     } else {
-      mealsEl.innerHTML = meals.map((m) => `
-        <article class="meal-card">
-          <div class="meal-card-top">
-            <div class="meal-info">
-              <h4 class="meal-name">${escapeHtml(m.name)}</h4>
-              ${m.time ? `<span class="meal-time-sub">${escapeHtml(m.time)}</span>` : ''}
+      mealsEl.innerHTML = meals.map((m) => {
+        const portionTxt = (Number.isFinite(Number(m.qty)) && m.qtyUnit) ? `${fmtNum(Number(m.qty), 1)} ${m.qtyUnit}` : '';
+        const metaParts = [portionTxt, m.time].filter(Boolean).join(' · ');
+        return `
+          <article class="meal-card meal-card-compact">
+            <div class="meal-compact-top">
+              <div class="meal-info">
+                <h4 class="meal-name">${escapeHtml(m.name)}</h4>
+                ${metaParts ? `<span class="meal-meta-muted">${escapeHtml(metaParts)}</span>` : ''}
+              </div>
+              <div class="meal-actions">
+                <button type="button" class="icon-btn-tiny" data-action="save-meal-fav" data-meal-id="${escapeHtml(m.id)}" title="Guardar en favoritos" aria-label="Guardar en favoritos">${icon('star', 16)}</button>
+                <button type="button" class="icon-btn-tiny" data-action="edit-meal" data-meal-id="${escapeHtml(m.id)}" title="Editar" aria-label="Editar ${escapeHtml(m.name)}">${icon('edit', 15)}</button>
+                <button type="button" class="icon-btn-tiny danger" data-action="delete-meal" data-meal-id="${escapeHtml(m.id)}" title="Borrar" aria-label="Borrar ${escapeHtml(m.name)}">${icon('trash', 15)}</button>
+              </div>
             </div>
-            <div class="meal-actions">
-              <button type="button" class="icon-btn-tiny" data-action="save-meal-fav" data-meal-id="${escapeHtml(m.id)}" title="Guardar en favoritos" aria-label="Guardar en favoritos">${icon('star', 16)}</button>
-              <button type="button" class="icon-btn-tiny" data-action="edit-meal" data-meal-id="${escapeHtml(m.id)}" title="Editar" aria-label="Editar ${escapeHtml(m.name)}">${icon('edit', 15)}</button>
-              <button type="button" class="icon-btn-tiny danger" data-action="delete-meal" data-meal-id="${escapeHtml(m.id)}" title="Borrar" aria-label="Borrar ${escapeHtml(m.name)}">${icon('trash', 15)}</button>
-            </div>
-          </div>
-          ${renderMacroChipsHtml({ kcal: m.kcal, protein: m.protein, carbs: m.carbs, fat: m.fat, kcalText: `${fmtNum(m.kcal, 0)} kcal`, compact: true })}
-        </article>
-      `).join('');
+            <p class="meal-compact-macros">
+              <strong class="meal-kcal-accent">${fmtNum(m.kcal, 0)}\u00A0kcal</strong>
+              <span aria-hidden="true">·</span>
+              <span>Prot\u00A0${fmtNum(m.protein, 0)}\u00A0g · Carbos\u00A0${fmtNum(m.carbs, 0)}\u00A0g · Grasas\u00A0${fmtNum(m.fat, 0)}\u00A0g</span>
+            </p>
+          </article>
+        `;
+      }).join('');
     }
 
     const favEl = document.getElementById('favorites-list');
@@ -4031,21 +4289,27 @@
       favEl.innerHTML = '<div class="empty-state"><strong>Sin comidas favoritas</strong>Guarda tus comidas frecuentes para sumarlas con un toque.</div>';
     } else {
       favEl.innerHTML = state.favoriteMeals.map((f) => `
-        <article class="fav-card">
-          <div class="meal-card-top">
+        <article class="fav-card meal-card-compact">
+          <div class="meal-compact-top">
             <div class="meal-info">
               <h4 class="meal-name">${escapeHtml(f.name)}</h4>
             </div>
             <div class="meal-actions">
-              <button type="button" class="btn btn-primary btn-sm" data-action="add-fav-to-day" data-fav-id="${escapeHtml(f.id)}">Añadir</button>
+              <button type="button" class="btn btn-primary btn-xs" data-action="add-fav-to-day" data-fav-id="${escapeHtml(f.id)}">Añadir</button>
               <button type="button" class="icon-btn-tiny" data-action="edit-fav" data-fav-id="${escapeHtml(f.id)}" aria-label="Editar ${escapeHtml(f.name)}">${icon('edit', 15)}</button>
               <button type="button" class="icon-btn-tiny danger" data-action="delete-fav" data-fav-id="${escapeHtml(f.id)}" aria-label="Borrar ${escapeHtml(f.name)}">${icon('trash', 15)}</button>
             </div>
           </div>
-          ${renderMacroChipsHtml({ kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat, kcalText: `${fmtNum(f.kcal, 0)} kcal`, compact: true })}
+          <p class="meal-compact-macros">
+            <strong class="meal-kcal-accent">${fmtNum(f.kcal, 0)}\u00A0kcal</strong>
+            <span aria-hidden="true">·</span>
+            <span>Prot\u00A0${fmtNum(f.protein, 0)}\u00A0g · Carbos\u00A0${fmtNum(f.carbs, 0)}\u00A0g · Grasas\u00A0${fmtNum(f.fat, 0)}\u00A0g</span>
+          </p>
         </article>
       `).join('');
     }
+
+    setNutritionSubTab(activeNutritionTab);
   }
 
   function addMealToDate(dateStr, meal) {
@@ -4501,6 +4765,15 @@
       requestRoutineSwitch(e.target.value, e.target);
     });
 
+    document.getElementById('pref-weekly-goal').addEventListener('change', (e) => {
+      const val = e.target.value;
+      state.settings.weeklyGoal = val ? clamp(parseInt(val, 10) || 3, 1, 7) : null;
+      saveState();
+      refreshAll();
+      const g = getWeeklyWorkoutGoal();
+      showToast(`Meta semanal: ${g} ${g === 1 ? 'día' : 'días'}`);
+    });
+
     document.getElementById('pref-rest').addEventListener('change', (e) => {
       setTimerPreset(Number(e.target.value));
     });
@@ -4582,6 +4855,15 @@
       state.draft.date = e.target.value || toLocalISODate();
       saveState();
       updateTrainSummaryBars();
+    });
+
+    document.getElementById('btn-train-back-today').addEventListener('click', () => {
+      const todayISO = toLocalISODate();
+      state.draft.date = todayISO;
+      document.getElementById('train-date').value = todayISO;
+      saveState();
+      renderTrainView();
+      showToast('Volviste a hoy');
     });
 
     document.getElementById('groups-list').addEventListener('click', (e) => {
@@ -4945,9 +5227,22 @@
     document.getElementById('history-list').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-action]');
       if (!btn) return;
-      const sesId = btn.dataset.sesId;
-      if (btn.dataset.action === 'edit-session') openEditSessionModal(sesId);
-      else if (btn.dataset.action === 'delete-session') {
+      const action = btn.dataset.action;
+      if (action === 'edit-day') {
+        openEditDayModal(btn.dataset.dayDate);
+      } else if (action === 'delete-day') {
+        const dayDate = btn.dataset.dayDate;
+        askConfirm('Borrar día', `Se eliminarán todos los registros de entrenamiento del ${formatDateMedium(dayDate)}.`, () => {
+          state.sessions = state.sessions.filter((s) => s.date !== dayDate);
+          if (state.completedWorkoutDates) delete state.completedWorkoutDates[dayDate];
+          saveState();
+          refreshAll();
+          showToast('Entrenamiento del día eliminado');
+        }, 'Borrar');
+      } else if (action === 'edit-session') {
+        openEditSessionModal(btn.dataset.sesId);
+      } else if (action === 'delete-session') {
+        const sesId = btn.dataset.sesId;
         askConfirm('Borrar sesión', 'Esta sesión se eliminará del historial y calendario.', () => {
           const target = state.sessions.find((s) => s.id === sesId);
           state.sessions = state.sessions.filter((s) => s.id !== sesId);
@@ -4985,37 +5280,73 @@
     document.getElementById('form-session').addEventListener('submit', (e) => {
       e.preventDefault();
       if (!editingSessionCopy) return;
-      const idx = state.sessions.findIndex((s) => s.id === editingSessionCopy.id);
-      if (idx === -1) return;
-      if (!editingSessionCopy.entries.length) {
-        state.sessions.splice(idx, 1);
-        showToast('Sesión vacía eliminada');
+      const newDate = document.getElementById('edit-session-date').value || editingSessionCopy.date;
+      const mappedEntries = editingSessionCopy.entries.map((en) => ({
+        exerciseId: en.exerciseId,
+        exerciseName: en.exerciseName,
+        groupId: en.groupId,
+        groupName: en.groupName,
+        sets: en.sets.map((st) => {
+          const wKg = fromDisplayWeight(st.weightDisplay);
+          const r = parseDecimal(st.reps);
+          const rir = parseDecimal(st.rir);
+          return {
+            weight: wKg !== null ? wKg : 0,
+            reps: Number.isFinite(r) && r >= 0 ? Math.round(r) : 0,
+            rir: Number.isFinite(rir) && rir >= 0 ? Math.round(rir) : '',
+            note: String(st.note || ''),
+            done: true
+          };
+        })
+      }));
+
+      if (editingSessionCopy.mode === 'day') {
+        const idsToRemove = new Set(editingSessionCopy.sessionIds || [editingSessionCopy.id]);
+        state.sessions = state.sessions.filter((s) => !idsToRemove.has(s.id));
+        if (!mappedEntries.length) {
+          if (state.completedWorkoutDates && !state.sessions.some((s) => s.date === editingSessionCopy.originalDate)) {
+            delete state.completedWorkoutDates[editingSessionCopy.originalDate];
+          }
+          showToast('Día vacío eliminado');
+        } else {
+          state.sessions.push({
+            id: editingSessionCopy.id,
+            createdAt: editingSessionCopy.createdAt,
+            date: newDate,
+            ...(editingSessionCopy.completed ? { completed: true } : {}),
+            entries: mappedEntries
+          });
+          if (editingSessionCopy.completed) {
+            if (!state.completedWorkoutDates) state.completedWorkoutDates = {};
+            state.completedWorkoutDates[newDate] = true;
+          }
+          if (newDate !== editingSessionCopy.originalDate && state.completedWorkoutDates && !state.sessions.some((s) => s.date === editingSessionCopy.originalDate)) {
+            delete state.completedWorkoutDates[editingSessionCopy.originalDate];
+          }
+          showToast('Día actualizado');
+        }
       } else {
-        state.sessions[idx] = {
-          id: editingSessionCopy.id,
-          createdAt: editingSessionCopy.createdAt,
-          date: document.getElementById('edit-session-date').value || editingSessionCopy.date,
-          entries: editingSessionCopy.entries.map((en) => ({
-            exerciseId: en.exerciseId,
-            exerciseName: en.exerciseName,
-            groupId: en.groupId,
-            groupName: en.groupName,
-            sets: en.sets.map((st) => {
-              const wKg = fromDisplayWeight(st.weightDisplay);
-              const r = parseDecimal(st.reps);
-              const rir = parseDecimal(st.rir);
-              return {
-                weight: wKg !== null ? wKg : 0,
-                reps: Number.isFinite(r) && r >= 0 ? Math.round(r) : 0,
-                rir: Number.isFinite(rir) && rir >= 0 ? Math.round(rir) : '',
-                note: String(st.note || ''),
-                done: true
-              };
-            })
-          }))
-        };
-        showToast('Sesión actualizada');
+        const idx = state.sessions.findIndex((s) => s.id === editingSessionCopy.id);
+        if (idx === -1) return;
+        if (!mappedEntries.length) {
+          const oldDate = state.sessions[idx].date;
+          state.sessions.splice(idx, 1);
+          if (state.completedWorkoutDates && !state.sessions.some((s) => s.date === oldDate)) {
+            delete state.completedWorkoutDates[oldDate];
+          }
+          showToast('Sesión vacía eliminada');
+        } else {
+          state.sessions[idx] = {
+            id: editingSessionCopy.id,
+            createdAt: editingSessionCopy.createdAt,
+            date: newDate,
+            ...(typeof editingSessionCopy.completed === 'boolean' ? { completed: editingSessionCopy.completed } : {}),
+            entries: mappedEntries
+          };
+          showToast('Sesión actualizada');
+        }
       }
+
       editingSessionCopy = null;
       saveState();
       closeDialog(document.getElementById('modal-session'));
@@ -5023,6 +5354,9 @@
     });
 
     // --- Nutrición ---
+    document.querySelectorAll('[data-nutr-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => setNutritionSubTab(btn.dataset.nutrTab));
+    });
     document.getElementById('nutrition-date').addEventListener('change', (e) => {
       nutritionDate = e.target.value || toLocalISODate();
       renderNutritionView();
@@ -5414,6 +5748,10 @@
       startGlobalThumbAnimator();
       switchTab('inicio');
       registerServiceWorker();
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) refreshTimeSensitiveUI();
+      });
+      window.addEventListener('focus', refreshTimeSensitiveUI);
       if (!state.profile.onboardingDone) {
         showOnboarding();
       }
