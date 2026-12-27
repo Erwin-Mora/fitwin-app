@@ -1841,10 +1841,29 @@ input[type="number"] {
   width: 100%;
   height: auto;
   display: block;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.chart-hit-col {
+  cursor: pointer;
 }
 
 .chart-point {
-  cursor: pointer;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.chart-point.is-active {
+  opacity: 0;
+}
+
+#chart-active-guide,
+#chart-active-halo,
+#chart-active-dot,
+#chart-active-pill {
+  pointer-events: none;
 }
 
 .chart-tooltip {
@@ -2358,10 +2377,11 @@ input[type="number"] {
   background: var(--card);
   color: var(--text-secondary);
   border-radius: 8px;
-  padding: 0 10px;
+  padding: 6px 10px;
   font-size: 0.76rem;
   font-weight: 700;
   min-height: 36px;
+  white-space: nowrap;
 }
 
 .qty-chip:hover {
@@ -5559,4 +5579,47 @@ dialog.modal.food-sheet-modal {
     width: min(calc(100% - 32px), 440px);
     max-height: 82dvh;
   }
+}
+
+/* ---------- v3.8.3: Pulido modal, favoritos lima, porciones y energía ---------- */
+dialog:focus,
+dialog:focus-visible {
+  outline: none;
+}
+
+.btn-fav-meal.is-favorited {
+  color: #C8F53B;
+}
+
+[data-theme="light"] .btn-fav-meal.is-favorited {
+  color: #65A30D;
+}
+
+.energy-section-label {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  margin: 2px 0 6px;
+}
+
+.qty-label-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.portion-badge {
+  min-width: 68px;
+  background: var(--accent-soft);
+  color: var(--accent-fg);
+  border: 1px solid rgba(200, 245, 59, 0.35);
+}
+
+[data-theme="light"] .portion-badge {
+  background: rgba(132, 204, 22, 0.16);
+  color: #4D7C0F;
+  border-color: rgba(101, 163, 13, 0.35);
 }

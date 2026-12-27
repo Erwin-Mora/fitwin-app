@@ -6,7 +6,7 @@
   'use strict';
 
   // -------------------- Constantes globales --------------------
-  const APP_VERSION = '3.8.2';
+  const APP_VERSION = '3.8.3';
   const LAST_QUOTE_IDX_KEY = 'fitwin_last_quote_idx';
   const STORAGE_KEY = 'fitwin_data_v1'; // Clave histórica para compatibilidad total
   const BACKUP_V1_KEY = 'fitwin_backup_v1';
@@ -2059,13 +2059,18 @@
   function openDialog(id) {
     const dialog = document.getElementById(id);
     if (!dialog) return;
+    if (!dialog.hasAttribute('tabindex')) dialog.setAttribute('tabindex', '-1');
     lockBodyScroll();
     if (typeof dialog.showModal === 'function') {
       if (!dialog.open) dialog.showModal();
     } else {
       dialog.setAttribute('open', '');
     }
-    if (!dialog.open && !dialog.hasAttribute('open')) unlockBodyScrollIfIdle();
+    if (!dialog.open && !dialog.hasAttribute('open')) {
+      unlockBodyScrollIfIdle();
+      return;
+    }
+    try { dialog.focus({ preventScroll: true }); } catch (_e) { /* sin foco */ }
   }
 
   function closeDialog(dialog) {
@@ -2093,7 +2098,6 @@
     const input = document.getElementById('confirm-type-input');
     input.value = '';
     openDialog('modal-confirm-type');
-    setTimeout(() => input.focus(), 60);
   }
 
   function setupDialogs() {
@@ -2393,16 +2397,20 @@
     renderCustomSelectOptions('');
     const dlg = document.getElementById('modal-custom-select');
     if (dlg) {
+      if (!dlg.hasAttribute('tabindex')) dlg.setAttribute('tabindex', '-1');
       lockBodyScroll();
       if (typeof dlg.showModal === 'function') {
         if (!dlg.open) dlg.showModal();
       } else {
         dlg.setAttribute('open', '');
       }
-      if (!dlg.open && !dlg.hasAttribute('open')) unlockBodyScrollIfIdle();
+      if (!dlg.open && !dlg.hasAttribute('open')) {
+        unlockBodyScrollIfIdle();
+      } else {
+        try { dlg.focus({ preventScroll: true }); } catch (_e) { /* sin foco */ }
+      }
     }
-    if (cfg.search) setTimeout(() => searchInput.focus(), 60);
-    else {
+    if (!cfg.search && dlg) {
       setTimeout(() => {
         const selItem = dlg.querySelector('.sheet-option.is-selected');
         if (selItem) selItem.scrollIntoView({ block: 'nearest' });
@@ -4124,7 +4132,6 @@
     search.value = '';
     renderGroupPickerList('');
     openDialog('modal-group-picker');
-    setTimeout(() => search.focus(), 60);
   }
 
   function openGroupEditModal(groupToEdit = null, prefillName = '') {
@@ -4155,7 +4162,6 @@
     document.getElementById('group-svg-preview').innerHTML = muscleThumbHtml(muscleSelect.value, '', 'Vista previa');
     syncCustomSelect(muscleSelect);
     openDialog('modal-group');
-    setTimeout(() => nameInput.focus(), 60);
   }
 
   // Filtrado estricto de ejercicios según el grupo muscular principal
@@ -4230,7 +4236,6 @@
     search.value = '';
     renderExercisePickerList('');
     openDialog('modal-exercise-picker');
-    setTimeout(() => search.focus(), 60);
   }
 
   function openExerciseEditModal(exToEdit = null, prefillName = '') {
@@ -4271,7 +4276,6 @@
 
     syncCustomSelect(groupSelect);
     openDialog('modal-exercise');
-    setTimeout(() => nameInput.focus(), 60);
   }
 
   // -------------------- Modal Ver técnica (GIF animado + enlaces) --------------------
@@ -4540,10 +4544,10 @@
     }
 
     const W = 340;
-    const H = 196;
+    const H = 204;
     const padL = 52; // Amplio margen izquierdo para evitar solapes con eje Y
     const padR = 20;
-    const padT = 28; // Amplio margen superior para etiquetas de puntos
+    const padT = 36; // Margen superior para etiqueta flotante dinámica
     const padB = 30;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
@@ -4590,29 +4594,26 @@
       }
     });
 
-    let maxIdx = 0;
-    vals.forEach((v, i) => { if (v > vals[maxIdx]) maxIdx = i; });
-    const keyIndices = [...new Set([0, maxIdx, points.length - 1])];
-    const valueLabelsSvg = keyIndices.map((idx) => {
-      const c = coords[idx];
-      const anchor = idx === 0 && coords.length > 1 ? 'start' : (idx === coords.length - 1 && coords.length > 1 ? 'end' : 'middle');
-      const dx = idx === 0 && coords.length > 1 ? 6 : (idx === coords.length - 1 && coords.length > 1 ? -4 : 0);
-      const ly = c.y < padT + 14 ? c.y + 18 : c.y - 11;
-      return `<text x="${(c.x + dx).toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" font-size="9.5" font-weight="700" fill="var(--text)">${fmtNum(c.v, dec)}</text>`;
-    }).join('');
-
     const dotsSvg = coords.map((c, i) => `
       <circle
         class="chart-point"
         cx="${c.x.toFixed(1)}"
         cy="${c.y.toFixed(1)}"
-        r="${i === coords.length - 1 ? 5.5 : 4}"
-        fill="${i === coords.length - 1 ? '#C8F53B' : 'var(--text-secondary)'}"
-        stroke="var(--card)"
+        r="4"
+        fill="var(--card)"
+        stroke="var(--text-secondary)"
         stroke-width="2"
         data-idx="${i}"
       ></circle>
     `).join('');
+
+    const hitColsSvg = coords.map((c, i) => {
+      const left = i === 0 ? padL - 10 : (coords[i - 1].x + c.x) / 2;
+      const right = i === coords.length - 1 ? W - padR + 10 : (c.x + coords[i + 1].x) / 2;
+      return `<rect class="chart-hit-col" data-idx="${i}" x="${left.toFixed(1)}" y="0" width="${Math.max(14, right - left).toFixed(1)}" height="${H}" fill="transparent"></rect>`;
+    }).join('');
+
+    const plotBottom = (padT + plotH).toFixed(1);
 
     chartEl.innerHTML = `
       <svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfica histórica de progreso">
@@ -4626,25 +4627,104 @@
         ${areaPath ? `<path d="${areaPath}" fill="url(#fw-area-grad)"></path>` : ''}
         ${coords.length > 1 ? `<path d="${linePath}" fill="none" stroke="#C8F53B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path>` : ''}
         ${xLabelsSvg}
-        ${valueLabelsSvg}
         ${dotsSvg}
+        <line id="chart-active-guide" x1="0" y1="0" x2="0" y2="${plotBottom}" stroke="#C8F53B" stroke-opacity="0.6" stroke-dasharray="3 3" stroke-width="1.25"></line>
+        <circle id="chart-active-halo" cx="0" cy="0" r="10.5" fill="rgba(200, 245, 59, 0.22)"></circle>
+        <circle id="chart-active-dot" cx="0" cy="0" r="5.5" fill="#C8F53B" stroke="var(--card)" stroke-width="2.2"></circle>
+        <g id="chart-active-pill">
+          <rect id="chart-active-pill-bg" x="0" y="0" width="52" height="20" rx="6" ry="6" fill="#C8F53B"></rect>
+          <text id="chart-active-pill-text" x="0" y="0" text-anchor="middle" font-size="10" font-weight="800" fill="#0C0D0E"></text>
+        </g>
+        ${hitColsSvg}
       </svg>
     `;
 
-    const showTip = (idx) => {
-      const c = coords[idx];
+    const svgEl = chartEl.querySelector('.chart-svg');
+    const guideEl = chartEl.querySelector('#chart-active-guide');
+    const haloEl = chartEl.querySelector('#chart-active-halo');
+    const dotEl = chartEl.querySelector('#chart-active-dot');
+    const pillBgEl = chartEl.querySelector('#chart-active-pill-bg');
+    const pillTextEl = chartEl.querySelector('#chart-active-pill-text');
+    const pointEls = Array.from(chartEl.querySelectorAll('.chart-point'));
+
+    const setActivePoint = (idx) => {
+      const safeIdx = clamp(idx, 0, coords.length - 1);
+      const c = coords[safeIdx];
       if (!c) return;
+
+      const cxStr = c.x.toFixed(1);
+      const cyStr = c.y.toFixed(1);
+      if (guideEl) {
+        guideEl.setAttribute('x1', cxStr);
+        guideEl.setAttribute('x2', cxStr);
+        guideEl.setAttribute('y1', cyStr);
+      }
+      if (haloEl) {
+        haloEl.setAttribute('cx', cxStr);
+        haloEl.setAttribute('cy', cyStr);
+      }
+      if (dotEl) {
+        dotEl.setAttribute('cx', cxStr);
+        dotEl.setAttribute('cy', cyStr);
+      }
+      if (pillBgEl && pillTextEl) {
+        const label = `${fmtNum(c.v, dec)} ${unit}`;
+        const pillW = Math.max(46, label.length * 6.1 + 14);
+        const pillH = 20;
+        const pillX = clamp(c.x - pillW / 2, padL - 6, W - padR - pillW + 6);
+        const pillY = Math.max(4, c.y - 30);
+        pillBgEl.setAttribute('x', pillX.toFixed(1));
+        pillBgEl.setAttribute('y', pillY.toFixed(1));
+        pillBgEl.setAttribute('width', pillW.toFixed(1));
+        pillBgEl.setAttribute('height', String(pillH));
+        pillTextEl.textContent = label;
+        pillTextEl.setAttribute('x', (pillX + pillW / 2).toFixed(1));
+        pillTextEl.setAttribute('y', (pillY + 13.5).toFixed(1));
+      }
+
+      pointEls.forEach((pt, i) => pt.classList.toggle('is-active', i === safeIdx));
+
       tooltipEl.hidden = false;
       tooltipEl.innerHTML = `
         <span>${escapeHtml(formatDateMedium(c.p.date))} · ${escapeHtml(c.p.bestSetText)}</span>
         <strong>${fmtNum(c.v, dec)} ${unit}</strong>
       `;
     };
-    showTip(coords.length - 1);
 
-    chartEl.querySelectorAll('.chart-point').forEach((circle) => {
-      circle.addEventListener('click', () => showTip(Number(circle.dataset.idx)));
-    });
+    setActivePoint(coords.length - 1);
+
+    if (svgEl) {
+      let isDragging = false;
+      const pickByClientX = (clientX) => {
+        const rect = svgEl.getBoundingClientRect();
+        if (!rect.width) return;
+        const svgX = ((clientX - rect.left) / rect.width) * W;
+        let closestIdx = 0;
+        let minDist = Infinity;
+        coords.forEach((c, i) => {
+          const d = Math.abs(c.x - svgX);
+          if (d < minDist) { minDist = d; closestIdx = i; }
+        });
+        setActivePoint(closestIdx);
+      };
+
+      svgEl.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        pickByClientX(e.clientX);
+      });
+      svgEl.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        pickByClientX(e.clientX);
+      });
+      const stopDrag = () => { isDragging = false; };
+      svgEl.addEventListener('pointerup', stopDrag);
+      svgEl.addEventListener('pointercancel', stopDrag);
+      svgEl.addEventListener('pointerleave', stopDrag);
+
+      svgEl.querySelectorAll('.chart-hit-col').forEach((col) => {
+        col.addEventListener('click', () => setActivePoint(Number(col.dataset.idx)));
+      });
+    }
   }
 
   function renderPrCard(prs) {
@@ -5281,6 +5361,8 @@
     if (pFuerza) pFuerza.hidden = activeProgressTab !== 'fuerza';
     if (pCuerpo) pCuerpo.hidden = activeProgressTab !== 'cuerpo';
     if (pEnergia) pEnergia.hidden = activeProgressTab !== 'energia';
+    const unitSwitch = document.getElementById('progress-unit-switch');
+    if (unitSwitch) unitSwitch.hidden = activeProgressTab !== 'fuerza';
   }
 
   function renderProgressView() {
@@ -5758,11 +5840,12 @@
     onlineFoodResults = [];
     renderOnlineFoodSection(trimmed);
 
-    const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(trimmed)}&search_simple=1&action=process&json=1&page_size=8&lc=es&fields=code,product_name,product_name_es,brands,nutriments`;
+    const primaryUrl = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(trimmed)}&langs=es&page_size=8&fields=product_name,brands,nutriments`;
+    const fallbackUrl = `https://world.openfoodfacts.org/api/v2/search?search_terms=${encodeURIComponent(trimmed)}&page_size=8&fields=product_name,brands,nutriments`;
 
-    const fetchWithTimeout = async () => {
+    const fetchWithTimeout = async (url) => {
       const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timeoutId = controller ? setTimeout(() => controller.abort(), 12000) : null;
+      const timeoutId = controller ? setTimeout(() => controller.abort(), 8000) : null;
       try {
         const resp = await fetch(url, controller ? { signal: controller.signal } : undefined);
         if (!resp.ok) throw new Error('HTTP error');
@@ -5774,14 +5857,16 @@
 
     try {
       let json;
+      let products = [];
       try {
-        json = await fetchWithTimeout();
+        json = await fetchWithTimeout(primaryUrl);
+        products = Array.isArray(json?.hits) ? json.hits : (Array.isArray(json?.products) ? json.products : []);
       } catch (_firstErr) {
         if (typeof navigator !== 'undefined' && navigator.onLine === false) throw _firstErr;
-        // 1 reintento automático antes de informar lentitud del servidor
-        json = await fetchWithTimeout();
+        // Respaldo automático al API v2 de Open Food Facts
+        json = await fetchWithTimeout(fallbackUrl);
+        products = Array.isArray(json?.products) ? json.products : (Array.isArray(json?.hits) ? json.hits : []);
       }
-      const products = Array.isArray(json.products) ? json.products : [];
       const seen = new Set();
 
       onlineFoodResults = products.map((prod, idx) => {
@@ -5801,7 +5886,8 @@
         const safeP = Number.isFinite(p) && p >= 0 && p <= 100 ? p : 0;
         const safeC = Number.isFinite(c) && c >= 0 && c <= 100 ? c : 0;
         const safeF = Number.isFinite(f) && f >= 0 && f <= 100 ? f : 0;
-        const brand = (prod.brands || '').split(',')[0].trim();
+        const rawBrands = Array.isArray(prod.brands) ? prod.brands[0] : prod.brands;
+        const brand = String(rawBrands || '').split(',')[0].trim();
         const label = brand ? `${rawName} (${brand})` : rawName;
         const key = normalizeText(label);
         if (seen.has(key)) return null;
@@ -5870,6 +5956,56 @@
     renderOnlineFoodSection(query);
   }
 
+  function getSmartPortionChips(food) {
+    if (!food || food.base !== '100g') {
+      const u = food?.unitLabel || 'unidad';
+      return [
+        { qty: 1, label: `1 ${u}` },
+        { qty: 2, label: `2 ${u}` },
+        { qty: 3, label: `3 ${u}` }
+      ];
+    }
+    if (food.unitLabel === 'ml') {
+      return [
+        { qty: 125, label: '½ vaso (125ml)' },
+        { qty: 250, label: '1 vaso (250ml)' },
+        { qty: 240, label: '1 taza (240ml)' },
+        { qty: 500, label: '500ml' }
+      ];
+    }
+    const haystack = normalizeText([food.name, ...(Array.isArray(food.aliases) ? food.aliases : [])].join(' '));
+    if (/\b(aceite|mantequilla|margarina|miel|salsa|mayonesa|ketchup|mostaza|mermelada|crema de mani|crema de almendra|azucar|panela|aderezo|pesto|nutella|jarabe|sirop)\b/.test(haystack)) {
+      return [
+        { qty: 5, label: '1 cdta (5g)' },
+        { qty: 15, label: '1 cda (15g)' },
+        { qty: 30, label: '2 cdas (30g)' },
+        { qty: 100, label: '100g' }
+      ];
+    }
+    if (/\b(arroz|pasta|fideo|tallarin|espagueti|macarron|avena|quinua|quinoa|menestra|lenteja|frejol|frijol|garbanzo|arveja|habas|mote|cuscus|bulgur|polenta|granola|cereal|pure)\b/.test(haystack)) {
+      return [
+        { qty: 20, label: '1 cda (20g)' },
+        { qty: 90, label: '½ taza (90g)' },
+        { qty: 180, label: '1 taza (180g)' },
+        { qty: 250, label: '1 plato (250g)' }
+      ];
+    }
+    if (/\b(pollo|pechuga|muslo|pavo|carne|res|lomo|bistec|molida|cerdo|chancho|chuleta|pescado|atun|salmon|tilapia|corvina|albacora|merluza|sardina|trucha|camaron|marisco|jamon|tocino|chorizo|salchicha|tofu|tempeh|seitan)\b/.test(haystack)) {
+      return [
+        { qty: 120, label: '1 palma (120g)' },
+        { qty: 150, label: '1 filete (150g)' },
+        { qty: 200, label: '1 porción (200g)' },
+        { qty: 100, label: '100g' }
+      ];
+    }
+    return [
+      { qty: 50, label: '50g' },
+      { qty: 100, label: '100g' },
+      { qty: 150, label: '150g' },
+      { qty: 200, label: '200g' }
+    ];
+  }
+
   function renderSelectedFoodPanel(openSheet = false) {
     const panel = document.getElementById('food-selected');
     const titleEl = document.getElementById('modal-food-select-title');
@@ -5881,7 +6017,7 @@
       return;
     }
     const is100 = food.base === '100g';
-    const chips = is100 ? [50, 100, 150, 200] : [1, 2, 3];
+    const chips = getSmartPortionChips(food);
     const defaultQty = is100 ? 100 : 1;
 
     if (titleEl) {
@@ -5893,11 +6029,14 @@
 
     panel.innerHTML = `
       <div class="qty-row">
-        <label class="field-label" for="food-qty-input">Cantidad (${escapeHtml(food.unitLabel)})</label>
+        <div class="qty-label-group">
+          <label class="field-label" for="food-qty-input">Cantidad (${escapeHtml(food.unitLabel)})</label>
+          <button type="button" class="rir-help-btn" id="btn-portion-guide" aria-label="Guía rápida sin balanza" title="¿Sin balanza?">?</button>
+        </div>
         <input type="number" inputmode="decimal" step="any" min="0" id="food-qty-input" class="input input-num" placeholder="0" value="${defaultQty}">
       </div>
       <div class="qty-chips">
-        ${chips.map((c) => `<button type="button" class="qty-chip" data-qty-chip="${c}">${c}${escapeHtml(food.unitLabel === 'g' ? 'g' : ` ${food.unitLabel}`)}</button>`).join('')}
+        ${chips.map((c) => `<button type="button" class="qty-chip" data-qty-chip="${c.qty}">${escapeHtml(c.label)}</button>`).join('')}
       </div>
       <div class="food-preview-pills" id="food-preview-pills"></div>
       <div class="food-sheet-checks">
@@ -6028,6 +6167,7 @@
       mealsEl.innerHTML = meals.map((m) => {
         const portionTxt = (Number.isFinite(Number(m.qty)) && m.qtyUnit) ? `${fmtNum(Number(m.qty), 1)} ${m.qtyUnit}` : '';
         const metaParts = [portionTxt, m.time].filter(Boolean).join(' · ');
+        const isFav = isMealFavorite(m);
         return `
           <article class="meal-card meal-card-compact">
             <div class="meal-compact-top">
@@ -6036,7 +6176,7 @@
                 ${metaParts ? `<span class="meal-meta-muted">${escapeHtml(metaParts)}</span>` : ''}
               </div>
               <div class="meal-actions">
-                <button type="button" class="icon-btn-tiny" data-action="save-meal-fav" data-meal-id="${escapeHtml(m.id)}" title="Guardar en favoritos" aria-label="Guardar en favoritos">${icon('star', 16)}</button>
+                <button type="button" class="icon-btn-tiny btn-fav-meal${isFav ? ' is-favorited' : ''}" data-action="save-meal-fav" data-meal-id="${escapeHtml(m.id)}" title="${isFav ? 'Quitar de favoritos' : 'Guardar en favoritos'}" aria-label="${isFav ? 'Quitar de favoritos' : 'Guardar en favoritos'}" aria-pressed="${isFav}">${starIconSvg(isFav, 16)}</button>
                 <button type="button" class="icon-btn-tiny" data-action="edit-meal" data-meal-id="${escapeHtml(m.id)}" title="Editar" aria-label="Editar ${escapeHtml(m.name)}">${icon('edit', 15)}</button>
                 <button type="button" class="icon-btn-tiny danger" data-action="delete-meal" data-meal-id="${escapeHtml(m.id)}" title="Borrar" aria-label="Borrar ${escapeHtml(m.name)}">${icon('trash', 15)}</button>
               </div>
@@ -6097,8 +6237,19 @@
     saveState();
   }
 
+  function isMealFavorite(meal) {
+    if (!meal || !meal.name) return false;
+    const key = normalizeText(meal.name);
+    return state.favoriteMeals.some((f) => normalizeText(f.name) === key);
+  }
+
+  function starIconSvg(filled, size = 16) {
+    if (!filled) return icon('star', size);
+    return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="#C8F53B" stroke="#C8F53B" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS.star}</svg>`;
+  }
+
   function addFavoriteIfUnique(meal) {
-    const exists = state.favoriteMeals.some((f) => normalizeText(f.name) === normalizeText(meal.name));
+    const exists = isMealFavorite(meal);
     if (exists) return false;
     state.favoriteMeals.push({
       id: uid('fav'),
@@ -6110,6 +6261,18 @@
     });
     saveState();
     return true;
+  }
+
+  function toggleMealFavorite(meal) {
+    if (!meal || !meal.name) return false;
+    const key = normalizeText(meal.name);
+    const exists = state.favoriteMeals.some((f) => normalizeText(f.name) === key);
+    if (exists) {
+      state.favoriteMeals = state.favoriteMeals.filter((f) => normalizeText(f.name) !== key);
+      saveState();
+      return false;
+    }
+    return addFavoriteIfUnique(meal);
   }
 
   // Modal Comida / Nueva Favorita con autocompletador de alimentos
@@ -6135,7 +6298,6 @@
     if (mode === 'new-fav') title.textContent = 'Nueva favorita';
 
     openDialog('modal-meal');
-    setTimeout(() => document.getElementById(mode === 'new-fav' ? 'meal-food-search' : 'meal-name').focus(), 60);
   }
 
   function applyMealAutoFoodMacros() {
@@ -7736,6 +7898,7 @@
       if (e.target.id === 'food-qty-input') updateSelectedFoodPreview();
     });
     document.getElementById('food-selected').addEventListener('click', (e) => {
+      if (e.target.closest('#btn-portion-guide')) { openDialog('modal-portion-guide'); return; }
       if (e.target.closest('#btn-food-clear')) { selectedFoodId = null; renderSelectedFoodPanel(); return; }
       if (e.target.closest('#btn-food-save-custom')) {
         const food = selectedFoodId ? findFoodById(selectedFoodId) : null;
@@ -7862,9 +8025,9 @@
       const meal = meals.find((m) => m.id === btn.dataset.mealId);
       if (!meal) return;
       if (btn.dataset.action === 'save-meal-fav') {
-        const added = addFavoriteIfUnique(meal);
+        const added = toggleMealFavorite(meal);
         refreshAll();
-        showToast(added ? 'Guardada en favoritos' : 'Ya estaba en favoritos');
+        showToast(added ? 'Guardada en favoritos' : 'Quitada de favoritos');
       } else if (btn.dataset.action === 'edit-meal') {
         openMealModal('edit-meal', meal, nutritionDate);
       } else if (btn.dataset.action === 'delete-meal') {
