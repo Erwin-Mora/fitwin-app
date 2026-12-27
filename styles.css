@@ -2665,7 +2665,7 @@ input[type="number"] {
 
 .imc-bar {
   display: grid;
-  grid-template-columns: 18.5fr 6.5fr 5fr 10fr;
+  grid-template-columns: 20.45% 29.55% 22.73% 27.27%;
   height: 8px;
   border-radius: 999px;
   overflow: hidden;
@@ -2687,9 +2687,10 @@ input[type="number"] {
 }
 
 .imc-legend {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.66rem;
+  display: grid;
+  grid-template-columns: 20.45% 29.55% 22.73% 27.27%;
+  text-align: center;
+  font-size: 0.65rem;
   color: var(--text-muted);
 }
 
@@ -5329,4 +5330,233 @@ dialog.modal {
 
 .cal-subpanel[hidden] {
   display: none;
+}
+
+/* ---------- v3.8.2: Día descanso, Modo Unilateral y Bottom-Sheet Alimento ---------- */
+.home-session-card.is-rest-day {
+  border-color: var(--border);
+  background: var(--card);
+}
+
+.home-rest-actions .btn {
+  min-height: 44px;
+  font-size: 0.78rem;
+  padding: 0 10px;
+  text-align: center;
+  white-space: normal;
+  line-height: 1.2;
+}
+
+.unilateral-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  background: var(--blue-soft);
+  color: var(--blue);
+  white-space: nowrap;
+}
+
+.exercise-unilateral-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.exercise-unilateral-row input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: #C8F53B;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sets-head-uni {
+  display: grid;
+  grid-template-columns: 36px 1fr 1fr 0.8fr 40px;
+  gap: 5px;
+  padding: 0 4px 5px;
+  font-size: 0.6rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.set-row.is-unilateral {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border);
+  padding: 7px 6px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+[data-theme="light"] .set-row.is-unilateral {
+  background: rgba(12, 13, 14, 0.02);
+}
+
+.set-row.is-unilateral.is-done {
+  background: rgba(200, 245, 59, 0.09);
+  border-color: rgba(200, 245, 59, 0.28);
+}
+
+.uni-set-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.uni-set-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.uni-set-top .prev-btn {
+  width: auto;
+  min-width: 0;
+  padding: 3px 8px;
+  font-size: 0.68rem;
+  text-align: right;
+}
+
+.uni-side-grid {
+  display: grid;
+  grid-template-columns: 36px 1fr 1fr 0.8fr 40px;
+  gap: 5px;
+  align-items: center;
+}
+
+.uni-side-pill {
+  height: 38px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 0.68rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.uni-copy-btn {
+  width: 40px;
+  min-width: 40px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--accent-fg);
+  font-size: 1rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+}
+
+.uni-copy-btn:hover {
+  border-color: #C8F53B;
+  background: var(--accent-soft);
+}
+
+.edit-uni-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  margin-bottom: 4px;
+}
+
+.edit-uni-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.edit-uni-grid {
+  display: grid;
+  grid-template-columns: 34px 1fr 1fr 0.8fr;
+  gap: 5px;
+  align-items: center;
+}
+
+.edit-uni-grid .input {
+  background: var(--card);
+  min-height: 40px;
+  padding: 4px 5px;
+  font-size: 0.82rem;
+}
+
+/* Bottom-Sheet Seleccionar Alimento */
+dialog.modal.food-sheet-modal {
+  position: fixed;
+  inset: auto 0 0 0;
+  margin: auto 0 0 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: 86dvh;
+  border: none;
+  padding: 0;
+  background: transparent;
+  overflow: visible;
+  overscroll-behavior: contain;
+  touch-action: none;
+}
+
+.food-sheet-body {
+  padding: 14px 16px 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.food-sheet-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.food-sheet-submit {
+  width: 100%;
+  min-height: 46px;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+@media (min-width: 640px) {
+  dialog.modal.food-sheet-modal {
+    inset: 0;
+    margin: auto;
+    width: min(calc(100% - 32px), 440px);
+    max-height: 82dvh;
+  }
 }

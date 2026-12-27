@@ -6,7 +6,7 @@
   'use strict';
 
   // -------------------- Constantes globales --------------------
-  const APP_VERSION = '3.8.1';
+  const APP_VERSION = '3.8.2';
   const LAST_QUOTE_IDX_KEY = 'fitwin_last_quote_idx';
   const STORAGE_KEY = 'fitwin_data_v1'; // Clave histórica para compatibilidad total
   const BACKUP_V1_KEY = 'fitwin_backup_v1';
@@ -1624,6 +1624,7 @@
               targetRir: String(e.targetRir || '1-2').trim().slice(0, 10),
               dayLabel: typeof e.dayLabel === 'string' ? e.dayLabel.trim().slice(0, 60) : '',
               catalogId: resolvedCatalogId,
+              unilateral: Boolean(e.unilateral),
               technique: tech,
               videoUrl: validVideo ? validVideo.url : ''
             };
@@ -1644,13 +1645,28 @@
           const w = parseDecimal(wRaw);
           const r = parseDecimal(s.reps);
           const rir = parseDecimal(s.rir);
-          return {
+          const wL = parseDecimal(s.weightLeftKg);
+          const rL = parseDecimal(s.repsLeft);
+          const rirL = parseDecimal(s.rirLeft);
+          const wR = parseDecimal(s.weightRightKg);
+          const rR = parseDecimal(s.repsRight);
+          const rirR = parseDecimal(s.rirRight);
+          const out = {
             weightKg: Number.isFinite(w) && w >= 0 ? Number(w.toFixed(3)) : null,
             reps: Number.isFinite(r) && r >= 0 ? Math.round(r) : null,
             rir: Number.isFinite(rir) && rir >= 0 ? Math.round(rir) : null,
             note: String(s.note || '').slice(0, 120),
             done: Boolean(s.done)
           };
+          if (s.weightLeftKg !== undefined || s.weightRightKg !== undefined || s.repsLeft !== undefined || s.repsRight !== undefined) {
+            out.weightLeftKg = Number.isFinite(wL) && wL >= 0 ? Number(wL.toFixed(3)) : null;
+            out.repsLeft = Number.isFinite(rL) && rL >= 0 ? Math.round(rL) : null;
+            out.rirLeft = Number.isFinite(rirL) && rirL >= 0 ? Math.round(rirL) : null;
+            out.weightRightKg = Number.isFinite(wR) && wR >= 0 ? Number(wR.toFixed(3)) : null;
+            out.repsRight = Number.isFinite(rR) && rR >= 0 ? Math.round(rR) : null;
+            out.rirRight = Number.isFinite(rirR) && rirR >= 0 ? Math.round(rirR) : null;
+          }
+          return out;
         });
       }
     }
@@ -1676,13 +1692,33 @@
                 exerciseName: String(en.exerciseName || 'Ejercicio'),
                 groupId: String(en.groupId || ''),
                 groupName: String(en.groupName || 'General'),
-                sets: en.sets.map((st) => ({
-                  weight: Number.isFinite(Number(st.weight)) && Number(st.weight) >= 0 ? Number(st.weight) : 0,
-                  reps: Number.isFinite(Number(st.reps)) && Number(st.reps) >= 0 ? Math.round(Number(st.reps)) : 0,
-                  rir: (st.rir === '' || st.rir === null || st.rir === undefined || !Number.isFinite(Number(st.rir))) ? '' : Number(st.rir),
-                  note: String(st.note || '').slice(0, 120),
-                  done: st.done !== false
-                }))
+                sets: en.sets.map((st) => {
+                  const baseSet = {
+                    weight: Number.isFinite(Number(st.weight)) && Number(st.weight) >= 0 ? Number(st.weight) : 0,
+                    reps: Number.isFinite(Number(st.reps)) && Number(st.reps) >= 0 ? Math.round(Number(st.reps)) : 0,
+                    rir: (st.rir === '' || st.rir === null || st.rir === undefined || !Number.isFinite(Number(st.rir))) ? '' : Number(st.rir),
+                    note: String(st.note || '').slice(0, 120),
+                    done: st.done !== false
+                  };
+                  if (st.unilateral) {
+                    const wL = Number.isFinite(Number(st.weightLeft)) && Number(st.weightLeft) >= 0 ? Number(st.weightLeft) : 0;
+                    const rL = Number.isFinite(Number(st.repsLeft)) && Number(st.repsLeft) >= 0 ? Math.round(Number(st.repsLeft)) : 0;
+                    const rirL = (st.rirLeft === '' || st.rirLeft === null || st.rirLeft === undefined || !Number.isFinite(Number(st.rirLeft))) ? '' : Number(st.rirLeft);
+                    const wR = Number.isFinite(Number(st.weightRight)) && Number(st.weightRight) >= 0 ? Number(st.weightRight) : 0;
+                    const rR = Number.isFinite(Number(st.repsRight)) && Number(st.repsRight) >= 0 ? Math.round(Number(st.repsRight)) : 0;
+                    const rirR = (st.rirRight === '' || st.rirRight === null || st.rirRight === undefined || !Number.isFinite(Number(st.rirRight))) ? '' : Number(st.rirRight);
+                    baseSet.unilateral = true;
+                    baseSet.weightLeft = wL;
+                    baseSet.repsLeft = rL;
+                    baseSet.rirLeft = rirL;
+                    baseSet.weightRight = wR;
+                    baseSet.repsRight = rR;
+                    baseSet.rirRight = rirR;
+                    baseSet.weight = Math.max(wL, wR);
+                    baseSet.reps = wR > wL ? rR : rL;
+                  }
+                  return baseSet;
+                })
               }))
           }))
       : [];
@@ -2531,7 +2567,7 @@
       out.innerHTML = '<p class="muted-text">Ingresa altura y peso para ver tu IMC al instante.</p>';
       return;
     }
-    const markerPct = clamp((info.imc / 40) * 100, 3, 97);
+    const markerPct = clamp(((info.imc - 14) / 22) * 100, 2, 98);
     out.innerHTML = `
       <div class="card-row-header" style="margin-bottom:2px;">
         <strong>IMC: ${fmtNum(info.imc, 1)}</strong>
@@ -2902,7 +2938,36 @@
     };
   }
 
+  function syncDraftDateToTodayIfClean() {
+    const todayISO = toLocalISODate();
+    if (!state.draft?.date || state.draft.date >= todayISO) return false;
+    let hasPendingData = false;
+    for (const sets of Object.values(state.draft.setsByExercise || {})) {
+      if (!Array.isArray(sets)) continue;
+      for (const s of sets) {
+        if (!s) continue;
+        if (s.done) { hasPendingData = true; break; }
+        if (s.note && String(s.note).trim() !== '') { hasPendingData = true; break; }
+        if (s.weightKg !== null && s.weightKg !== undefined) { hasPendingData = true; break; }
+        if (s.reps !== null && s.reps !== undefined) { hasPendingData = true; break; }
+        if (s.rir !== null && s.rir !== undefined) { hasPendingData = true; break; }
+        if (s.weightLeftKg !== null && s.weightLeftKg !== undefined) { hasPendingData = true; break; }
+        if (s.repsLeft !== null && s.repsLeft !== undefined) { hasPendingData = true; break; }
+        if (s.weightRightKg !== null && s.weightRightKg !== undefined) { hasPendingData = true; break; }
+        if (s.repsRight !== null && s.repsRight !== undefined) { hasPendingData = true; break; }
+      }
+      if (hasPendingData) break;
+    }
+    if (!hasPendingData) {
+      state.draft.date = todayISO;
+      saveState();
+      return true;
+    }
+    return false;
+  }
+
   function refreshTimeSensitiveUI() {
+    const draftUpdated = syncDraftDateToTodayIfClean();
     const now = new Date();
     const todayISO = toLocalISODate(now);
     const greetPrefix = getGreetingPrefix(now);
@@ -2914,7 +2979,10 @@
     if (dateEl) dateEl.textContent = formatDateLong(todayISO);
     if (quoteEl) quoteEl.textContent = DAILY_QUOTES[sessionQuoteIndex] || DAILY_QUOTES[0];
     if (activeTab === 'inicio') renderHomeView();
-    else if (activeTab === 'entrenar') updateTrainSummaryBars();
+    else if (activeTab === 'entrenar') {
+      if (draftUpdated) renderTrainView();
+      else updateTrainSummaryBars();
+    }
   }
 
   function renderHomeView() {
@@ -3128,8 +3196,9 @@
         const key = en.exerciseId || normalizeText(en.exerciseName);
         let best = bestByEx.get(key) || { weight: 0, reps: 0 };
         for (const st of en.sets) {
-          const w = Number(st.weight) || 0;
-          const r = Number(st.reps) || 0;
+          const peak = computeSavedSetPeak(st);
+          const w = peak.weight;
+          const r = peak.reps;
           if (w <= 0 || r <= 0) continue;
           if (w > best.weight || (w === best.weight && r > best.reps)) {
             best = { weight: w, reps: r };
@@ -3166,10 +3235,15 @@
     if (musclesEl) {
       musclesEl.innerHTML = info.muscles.map((m) => `<span class="tag">${escapeHtml(m)}</span>`).join('');
     }
+    const sessionCardEl = document.getElementById('home-session-card');
+    const restActionsEl = document.getElementById('home-rest-actions');
+    if (sessionCardEl) sessionCardEl.classList.toggle('is-rest-day', info.isRest);
     if (startBtn) {
+      startBtn.hidden = info.isRest;
       const span = startBtn.querySelector('span');
-      if (span) span.textContent = info.isRest ? 'Ir a Entreno' : 'Empezar sesión';
+      if (span) span.textContent = 'Empezar sesión';
     }
+    if (restActionsEl) restActionsEl.hidden = !info.isRest;
     lastHomeSessionGroupId = info.firstGroupId || '';
 
     // 2. Hidratación
@@ -3365,17 +3439,70 @@
     return null;
   }
 
+  // -------------------- Helpers de series bilaterales / unilaterales --------------------
+  function computeDraftSetVolumeKg(s, isUnilateral) {
+    if (!s || !s.done) return 0;
+    if (isUnilateral) {
+      const wL = Number(s.weightLeftKg) || 0;
+      const rL = Number(s.repsLeft) || 0;
+      const wR = Number(s.weightRightKg) || 0;
+      const rR = Number(s.repsRight) || 0;
+      return (wL > 0 && rL > 0 ? wL * rL : 0) + (wR > 0 && rR > 0 ? wR * rR : 0);
+    }
+    const w = Number(s.weightKg);
+    const r = Number(s.reps);
+    return Number.isFinite(w) && Number.isFinite(r) && w > 0 && r > 0 ? w * r : 0;
+  }
+
+  function computeSavedSetVolumeKg(st) {
+    if (!st) return 0;
+    if (st.unilateral) {
+      const wL = Number(st.weightLeft) || 0;
+      const rL = Number(st.repsLeft) || 0;
+      const wR = Number(st.weightRight) || 0;
+      const rR = Number(st.repsRight) || 0;
+      return wL * rL + wR * rR;
+    }
+    return (Number(st.weight) || 0) * (Number(st.reps) || 0);
+  }
+
+  function computeSavedSetPeak(st) {
+    if (!st) return { weight: 0, reps: 0 };
+    if (st.unilateral) {
+      const wL = Number(st.weightLeft) || 0;
+      const rL = Number(st.repsLeft) || 0;
+      const wR = Number(st.weightRight) || 0;
+      const rR = Number(st.repsRight) || 0;
+      if (wR > wL) return { weight: wR, reps: rR };
+      if (wL > wR) return { weight: wL, reps: rL };
+      return { weight: wL, reps: Math.max(rL, rR) };
+    }
+    return { weight: Number(st.weight) || 0, reps: Number(st.reps) || 0 };
+  }
+
+  function formatSavedSetText(st) {
+    if (!st) return '';
+    if (st.unilateral) {
+      const wL = Number(st.weightLeft) || 0;
+      const rL = Number(st.repsLeft) || 0;
+      const wR = Number(st.weightRight) || 0;
+      const rR = Number(st.repsRight) || 0;
+      return `Izq ${formatWeight(wL)}×${fmtNum(rL, 0)} · Der ${formatWeight(wR)}×${fmtNum(rR, 0)}`;
+    }
+    return `${formatWeight(st.weight)}×${fmtNum(st.reps, 0)}`;
+  }
+
   function computeDraftStats() {
     let completedSets = 0;
     let totalVolKg = 0;
-    for (const sets of Object.values(state.draft.setsByExercise)) {
+    for (const [exId, sets] of Object.entries(state.draft.setsByExercise)) {
       if (!Array.isArray(sets)) continue;
+      const ex = state.exercises.find((e) => e.id === exId);
+      const isUni = Boolean(ex && ex.unilateral);
       for (const s of sets) {
         if (!s.done) continue;
         completedSets += 1;
-        const w = Number(s.weightKg);
-        const r = Number(s.reps);
-        if (Number.isFinite(w) && Number.isFinite(r) && w > 0 && r > 0) totalVolKg += w * r;
+        totalVolKg += computeDraftSetVolumeKg(s, isUni);
       }
     }
     return { completedSets, totalVolKg };
@@ -3383,14 +3510,14 @@
 
   function computeExerciseDraftStats(exerciseId) {
     const sets = state.draft.setsByExercise[exerciseId] || [];
+    const ex = state.exercises.find((e) => e.id === exerciseId);
+    const isUni = Boolean(ex && ex.unilateral);
     let doneCount = 0;
     let volKg = 0;
     for (const s of sets) {
       if (!s.done) continue;
       doneCount += 1;
-      const w = Number(s.weightKg);
-      const r = Number(s.reps);
-      if (Number.isFinite(w) && Number.isFinite(r) && w > 0 && r > 0) volKg += w * r;
+      volKg += computeDraftSetVolumeKg(s, isUni);
     }
     return { doneCount, volKg };
   }
@@ -3716,8 +3843,57 @@
         ? `<img class="exercise-thumb-img" src="${escapeHtml(animImgs[thumbPhase])}" data-img0="${escapeHtml(animImgs[0])}" data-img1="${escapeHtml(animImgs[1])}" alt="${escapeHtml(ex.name)}" loading="lazy" onerror="this.dataset.failed='1';this.src='${fallbackImg}';">`
         : `<img class="exercise-thumb-img" src="${fallbackImg}" alt="${escapeHtml(ex.name)}" loading="lazy">`;
 
+      const isUni = Boolean(ex.unilateral);
       const rowsHtml = sets.map((s, idx) => {
         const prev = prevSets ? (prevSets[idx] || prevSets[prevSets.length - 1]) : null;
+        if (isUni) {
+          const hasPrevUni = Boolean(prev && prev.unilateral && ((prev.weightLeft > 0 || prev.repsLeft > 0) || (prev.weightRight > 0 || prev.repsRight > 0)));
+          const hasPrevBi = Boolean(prev && !prev.unilateral && (prev.weight > 0 || prev.reps > 0));
+          const hasPrev = hasPrevUni || hasPrevBi;
+          const prevLabel = hasPrevUni
+            ? `I ${formatWeight(prev.weightLeft, false)}×${fmtNum(prev.repsLeft, 0)} · D ${formatWeight(prev.weightRight, false)}×${fmtNum(prev.repsRight, 0)}`
+            : (hasPrevBi ? `${formatWeight(prev.weight, false)}×${fmtNum(prev.reps, 0)}` : '1ª vez');
+          const dWL = s.weightLeftKg !== null && s.weightLeftKg !== undefined ? formatWeight(s.weightLeftKg, false) : '';
+          const dRL = s.repsLeft !== null && s.repsLeft !== undefined ? String(s.repsLeft) : '';
+          const dRirL = s.rirLeft !== null && s.rirLeft !== undefined ? String(s.rirLeft) : '';
+          const dWR = s.weightRightKg !== null && s.weightRightKg !== undefined ? formatWeight(s.weightRightKg, false) : '';
+          const dRR = s.repsRight !== null && s.repsRight !== undefined ? String(s.repsRight) : '';
+          const dRirR = s.rirRight !== null && s.rirRight !== undefined ? String(s.rirRight) : '';
+
+          const prevAttrs = hasPrevUni
+            ? `data-prev-uni="1" data-prev-wl="${escapeHtml(String(prev.weightLeft || 0))}" data-prev-rl="${escapeHtml(String(prev.repsLeft || 0))}" data-prev-wr="${escapeHtml(String(prev.weightRight || 0))}" data-prev-rr="${escapeHtml(String(prev.repsRight || 0))}"`
+            : `data-prev-weight-kg="${hasPrevBi ? escapeHtml(String(prev.weight)) : ''}" data-prev-reps="${hasPrevBi ? escapeHtml(fmtNum(prev.reps, 0)) : ''}"`;
+
+          return `
+            <div class="set-row is-unilateral ${s.done ? 'is-done' : ''}" data-ex-id="${escapeHtml(ex.id)}" data-set-idx="${idx}">
+              <div class="uni-set-top">
+                <span class="uni-set-label">Serie ${idx + 1}</span>
+                <button type="button" class="prev-btn" data-action="copy-prev" ${prevAttrs} ${hasPrev ? 'title="Toca para copiar el registro previo"' : 'disabled'}>${escapeHtml(prevLabel)}</button>
+              </div>
+              <div class="uni-side-grid">
+                <span class="uni-side-pill">Izq</span>
+                <input type="number" inputmode="decimal" step="0.5" min="0" class="set-input" data-field="weightLeft" value="${escapeHtml(dWL)}" placeholder="0" aria-label="Peso izquierdo en ${unitLabel()}, serie ${idx + 1}">
+                <input type="number" inputmode="numeric" step="1" min="0" data-int class="set-input" data-field="repsLeft" value="${escapeHtml(dRL)}" placeholder="0" aria-label="Reps izquierda, serie ${idx + 1}">
+                <input type="number" inputmode="numeric" step="1" min="0" data-int class="set-input" data-field="rirLeft" value="${escapeHtml(dRirL)}" placeholder="0" aria-label="RIR izquierdo, serie ${idx + 1}">
+                <button type="button" class="uni-copy-btn" data-action="copy-l-to-r" title="Copiar lado izquierdo al derecho" aria-label="Copiar Izq a Der">=</button>
+              </div>
+              <div class="uni-side-grid">
+                <span class="uni-side-pill">Der</span>
+                <input type="number" inputmode="decimal" step="0.5" min="0" class="set-input" data-field="weightRight" value="${escapeHtml(dWR)}" placeholder="0" aria-label="Peso derecho en ${unitLabel()}, serie ${idx + 1}">
+                <input type="number" inputmode="numeric" step="1" min="0" data-int class="set-input" data-field="repsRight" value="${escapeHtml(dRR)}" placeholder="0" aria-label="Reps derecha, serie ${idx + 1}">
+                <input type="number" inputmode="numeric" step="1" min="0" data-int class="set-input" data-field="rirRight" value="${escapeHtml(dRirR)}" placeholder="0" aria-label="RIR derecho, serie ${idx + 1}">
+                <label class="set-check-label" aria-label="Completar serie ${idx + 1}">
+                  <input type="checkbox" class="set-check-input" data-field="done" ${s.done ? 'checked' : ''}>
+                  <span class="set-check-box" aria-hidden="true">${icon('check', 16)}</span>
+                </label>
+              </div>
+              <div class="set-note-row">
+                <input type="text" class="set-note-input" data-field="note" value="${escapeHtml(s.note)}" placeholder="Nota opcional..." maxlength="120" aria-label="Nota serie ${idx + 1}">
+              </div>
+            </div>
+          `;
+        }
+
         const hasPrev = Boolean(prev && (prev.weight > 0 || prev.reps > 0));
         const prevLabel = hasPrev ? `${formatWeight(prev.weight, false)}×${fmtNum(prev.reps, 0)}` : '1ª vez';
         const displayW = s.weightKg !== null && s.weightKg !== undefined ? formatWeight(s.weightKg, false) : '';
@@ -3752,6 +3928,26 @@
       }).join('');
 
       const rirText = ex.targetRir ? ` · RIR ${escapeHtml(ex.targetRir)}` : '';
+      const headHtml = isUni
+        ? `
+          <div class="sets-head-uni">
+            <span>LADO</span>
+            <span>${unitUpper}</span>
+            <span>REPS</span>
+            <span class="sets-head-rir">RIR<button type="button" class="rir-help-btn" data-action="open-rir-guide" aria-label="Qué es RIR" title="¿Qué es RIR?">?</button></span>
+            <span>OK</span>
+          </div>
+        `
+        : `
+          <div class="sets-head">
+            <span>SERIES</span>
+            <span>PREVIA</span>
+            <span>${unitUpper}</span>
+            <span>REPS</span>
+            <span class="sets-head-rir">RIR<button type="button" class="rir-help-btn" data-action="open-rir-guide" aria-label="Qué es RIR" title="¿Qué es RIR?">?</button></span>
+            <span>OK</span>
+          </div>
+        `;
 
       return `
         <article class="exercise-card" data-exercise-card="${escapeHtml(ex.id)}">
@@ -3769,20 +3965,14 @@
               </div>
               <div class="exercise-meta-row">
                 <button type="button" class="target-badge-btn" data-action="edit-exercise" data-ex-id="${escapeHtml(ex.id)}" title="Toca para editar objetivo">${ex.targetSets} × ${escapeHtml(ex.targetReps)}${rirText}</button>
+                ${isUni ? '<span class="unilateral-tag">Unilateral</span>' : ''}
                 ${ex.dayLabel ? `<span class="exercise-day-tag">${escapeHtml(ex.dayLabel)}</span>` : ''}
                 <button type="button" class="tech-link-btn" data-action="view-technique" data-ex-id="${escapeHtml(ex.id)}">${icon('play', 12)}<span>Ver técnica</span></button>
               </div>
             </div>
           </div>
 
-          <div class="sets-head">
-            <span>SERIES</span>
-            <span>PREVIA</span>
-            <span>${unitUpper}</span>
-            <span>REPS</span>
-            <span class="sets-head-rir">RIR<button type="button" class="rir-help-btn" data-action="open-rir-guide" aria-label="Qué es RIR" title="¿Qué es RIR?">?</button></span>
-            <span>OK</span>
-          </div>
+          ${headHtml}
 
           <div class="sets-container">${rowsHtml}</div>
 
@@ -3817,13 +4007,37 @@
         exerciseName: ex ? ex.name : 'Ejercicio',
         groupId: ex ? ex.groupId : '',
         groupName: grp ? grp.name : 'General',
-        sets: doneSets.map((s) => ({
-          weight: s.weightKg !== null && Number.isFinite(Number(s.weightKg)) ? Number(s.weightKg) : 0,
-          reps: s.reps !== null && Number.isFinite(Number(s.reps)) ? Math.round(Number(s.reps)) : 0,
-          rir: s.rir !== null && Number.isFinite(Number(s.rir)) ? Math.round(Number(s.rir)) : '',
-          note: String(s.note || '').trim(),
-          done: true
-        }))
+        sets: doneSets.map((s) => {
+          if (ex && ex.unilateral) {
+            const wL = s.weightLeftKg !== null && Number.isFinite(Number(s.weightLeftKg)) ? Number(s.weightLeftKg) : 0;
+            const rL = s.repsLeft !== null && Number.isFinite(Number(s.repsLeft)) ? Math.round(Number(s.repsLeft)) : 0;
+            const rirL = s.rirLeft !== null && Number.isFinite(Number(s.rirLeft)) ? Math.round(Number(s.rirLeft)) : '';
+            const wR = s.weightRightKg !== null && Number.isFinite(Number(s.weightRightKg)) ? Number(s.weightRightKg) : 0;
+            const rR = s.repsRight !== null && Number.isFinite(Number(s.repsRight)) ? Math.round(Number(s.repsRight)) : 0;
+            const rirR = s.rirRight !== null && Number.isFinite(Number(s.rirRight)) ? Math.round(Number(s.rirRight)) : '';
+            return {
+              unilateral: true,
+              weightLeft: wL,
+              repsLeft: rL,
+              rirLeft: rirL,
+              weightRight: wR,
+              repsRight: rR,
+              rirRight: rirR,
+              weight: Math.max(wL, wR),
+              reps: wR > wL ? rR : rL,
+              rir: wR > wL ? rirR : rirL,
+              note: String(s.note || '').trim(),
+              done: true
+            };
+          }
+          return {
+            weight: s.weightKg !== null && Number.isFinite(Number(s.weightKg)) ? Number(s.weightKg) : 0,
+            reps: s.reps !== null && Number.isFinite(Number(s.reps)) ? Math.round(Number(s.reps)) : 0,
+            rir: s.rir !== null && Number.isFinite(Number(s.rir)) ? Math.round(Number(s.rir)) : '',
+            note: String(s.note || '').trim(),
+            done: true
+          };
+        })
       });
       savedExIds.push(exerciseId);
     }
@@ -4052,6 +4266,9 @@
       rirInput.value = activeRoutine.rir;
     }
 
+    const uniInput = document.getElementById('exercise-unilateral');
+    if (uniInput) uniInput.checked = Boolean(exToEdit && exToEdit.unilateral);
+
     syncCustomSelect(groupSelect);
     openDialog('modal-exercise');
     setTimeout(() => nameInput.focus(), 60);
@@ -4219,9 +4436,10 @@
 
       for (const en of matches) {
         for (const st of en.sets) {
-          const w = Number(st.weight) || 0;
-          const r = Number(st.reps) || 0;
-          const score = w * r;
+          const peak = computeSavedSetPeak(st);
+          const w = peak.weight;
+          const r = peak.reps;
+          const score = computeSavedSetVolumeKg(st);
           dayAgg.totalVolKg += score;
 
           if (w > dayAgg.maxWeightKg || (w === dayAgg.maxWeightKg && !dayAgg.bestSetText)) {
@@ -5152,14 +5370,14 @@
           exAgg.sets.push(st);
           gBucket.setsCount += 1;
           totalSets += 1;
-          totalVolKg += (Number(st.weight) || 0) * (Number(st.reps) || 0);
+          totalVolKg += computeSavedSetVolumeKg(st);
         }
       }
 
       const groupNames = Array.from(groupBuckets.keys());
       const groupsDetailHtml = Array.from(groupBuckets.values()).map((gb) => {
         const exRows = Array.from(gb.exMap.values()).map((exAgg) => {
-          const summary = exAgg.sets.map((st) => `${formatWeight(st.weight)}×${fmtNum(st.reps, 0)}`).join(', ');
+          const summary = exAgg.sets.map((st) => formatSavedSetText(st)).join(', ');
           return `<li><div class="history-entry-main"><strong>${escapeHtml(exAgg.exerciseName)}</strong><span>${escapeHtml(summary)}</span></div>${renderSetNotesHtml(exAgg.sets)}</li>`;
         }).join('');
         return `
@@ -5200,6 +5418,29 @@
     listEl.innerHTML = html;
   }
 
+  function mapSetToEditable(st) {
+    if (st.unilateral) {
+      return {
+        unilateral: true,
+        weightLeftDisplay: formatWeight(st.weightLeft || 0, false),
+        repsLeft: st.repsLeft !== '' && st.repsLeft !== null && st.repsLeft !== undefined ? String(st.repsLeft) : '',
+        rirLeft: st.rirLeft !== '' && st.rirLeft !== null && st.rirLeft !== undefined ? String(st.rirLeft) : '',
+        weightRightDisplay: formatWeight(st.weightRight || 0, false),
+        repsRight: st.repsRight !== '' && st.repsRight !== null && st.repsRight !== undefined ? String(st.repsRight) : '',
+        rirRight: st.rirRight !== '' && st.rirRight !== null && st.rirRight !== undefined ? String(st.rirRight) : '',
+        note: String(st.note || '').trim(),
+        done: true
+      };
+    }
+    return {
+      weightDisplay: formatWeight(st.weight, false),
+      reps: st.reps !== '' && st.reps !== null && st.reps !== undefined ? String(st.reps) : '',
+      rir: st.rir !== '' && st.rir !== null && st.rir !== undefined ? String(st.rir) : '',
+      note: String(st.note || '').trim(),
+      done: true
+    };
+  }
+
   function openEditDayModal(dateStr) {
     const daySessions = state.sessions
       .filter((s) => s.date === dateStr)
@@ -5210,13 +5451,7 @@
       for (const en of s.entries) {
         mergedEntries.push({
           ...en,
-          sets: en.sets.map((st) => ({
-            weightDisplay: formatWeight(st.weight, false),
-            reps: st.reps !== '' && st.reps !== null && st.reps !== undefined ? String(st.reps) : '',
-            rir: st.rir !== '' && st.rir !== null && st.rir !== undefined ? String(st.rir) : '',
-            note: String(st.note || '').trim(),
-            done: true
-          }))
+          sets: en.sets.map(mapSetToEditable)
         });
       }
     }
@@ -5249,13 +5484,7 @@
       completed: ses.completed,
       entries: ses.entries.map((en) => ({
         ...en,
-        sets: en.sets.map((st) => ({
-          weightDisplay: formatWeight(st.weight, false),
-          reps: st.reps !== '' && st.reps !== null && st.reps !== undefined ? String(st.reps) : '',
-          rir: st.rir !== '' && st.rir !== null && st.rir !== undefined ? String(st.rir) : '',
-          note: String(st.note || ''),
-          done: true
-        }))
+        sets: en.sets.map(mapSetToEditable)
       }))
     };
     document.getElementById('modal-session-title').textContent = 'Editar sesión';
@@ -5272,29 +5501,60 @@
       return;
     }
     const u = unitLabel().toUpperCase();
-    container.innerHTML = editingSessionCopy.entries.map((en, eIdx) => `
+    container.innerHTML = editingSessionCopy.entries.map((en, eIdx) => {
+      const hasUni = en.sets.some((st) => st.unilateral);
+      return `
       <div class="edit-entry-box">
         <div class="edit-entry-head">
-          <strong>${escapeHtml(en.exerciseName)}</strong>
+          <strong>${escapeHtml(en.exerciseName)}${hasUni ? ' <span class="unilateral-tag">Unilateral</span>' : ''}</strong>
           <button type="button" class="text-action-btn" style="color:var(--danger);" data-action="edit-remove-entry" data-eidx="${eIdx}">Quitar</button>
         </div>
-        <div class="edit-set-grid" style="font-size:0.66rem;color:var(--text-muted);text-align:center;">
+        ${!hasUni ? `<div class="edit-set-grid" style="font-size:0.66rem;color:var(--text-muted);text-align:center;">
           <span>#</span><span>${u}</span><span>REPS</span><span>RIR</span><span></span>
-        </div>
-        ${en.sets.map((st, sIdx) => `
-          <div class="edit-set-grid">
-            <span class="set-index">${sIdx + 1}</span>
-            <input type="number" inputmode="decimal" step="0.5" min="0" class="input input-num" data-edit-field="weightDisplay" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.weightDisplay)}" placeholder="0">
-            <input type="number" inputmode="numeric" step="1" min="0" data-int class="input input-num" data-edit-field="reps" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.reps)}" placeholder="0">
-            <input type="number" inputmode="numeric" step="1" min="0" data-int class="input input-num" data-edit-field="rir" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.rir)}" placeholder="0">
-            <button type="button" class="icon-btn-tiny danger" data-action="edit-remove-set" data-eidx="${eIdx}" data-sidx="${sIdx}" aria-label="Quitar serie">${icon('close', 15)}</button>
-          </div>
-          <div class="edit-set-note-row">
-            <input type="text" class="set-note-input edit-set-note-input" data-edit-field="note" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.note || '')}" placeholder="Nota serie ${sIdx + 1} (opcional)..." maxlength="120" aria-label="Nota serie ${sIdx + 1}">
-          </div>
-        `).join('')}
+        </div>` : ''}
+        ${en.sets.map((st, sIdx) => {
+          if (st.unilateral) {
+            return `
+              <div class="edit-uni-wrap">
+                <div class="edit-uni-head">
+                  <span>Serie ${sIdx + 1}</span>
+                  <button type="button" class="icon-btn-tiny danger" data-action="edit-remove-set" data-eidx="${eIdx}" data-sidx="${sIdx}" aria-label="Quitar serie">${icon('close', 15)}</button>
+                </div>
+                <div class="edit-uni-grid" style="font-size:0.62rem;color:var(--text-muted);text-align:center;">
+                  <span></span><span>${u}</span><span>REPS</span><span>RIR</span>
+                </div>
+                <div class="edit-uni-grid">
+                  <span class="uni-side-pill">Izq</span>
+                  <input type="number" inputmode="decimal" step="0.5" min="0" class="input input-num" data-edit-field="weightLeftDisplay" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.weightLeftDisplay)}" placeholder="0">
+                  <input type="number" inputmode="numeric" step="1" min="0" data-int class="input input-num" data-edit-field="repsLeft" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.repsLeft)}" placeholder="0">
+                  <input type="number" inputmode="numeric" step="1" min="0" data-int class="input input-num" data-edit-field="rirLeft" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.rirLeft)}" placeholder="0">
+                </div>
+                <div class="edit-uni-grid">
+                  <span class="uni-side-pill">Der</span>
+                  <input type="number" inputmode="decimal" step="0.5" min="0" class="input input-num" data-edit-field="weightRightDisplay" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.weightRightDisplay)}" placeholder="0">
+                  <input type="number" inputmode="numeric" step="1" min="0" data-int class="input input-num" data-edit-field="repsRight" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.repsRight)}" placeholder="0">
+                  <input type="number" inputmode="numeric" step="1" min="0" data-int class="input input-num" data-edit-field="rirRight" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.rirRight)}" placeholder="0">
+                </div>
+                <input type="text" class="set-note-input edit-set-note-input" data-edit-field="note" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.note || '')}" placeholder="Nota serie ${sIdx + 1} (opcional)..." maxlength="120" aria-label="Nota serie ${sIdx + 1}">
+              </div>
+            `;
+          }
+          return `
+            <div class="edit-set-grid">
+              <span class="set-index">${sIdx + 1}</span>
+              <input type="number" inputmode="decimal" step="0.5" min="0" class="input input-num" data-edit-field="weightDisplay" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.weightDisplay)}" placeholder="0">
+              <input type="number" inputmode="numeric" step="1" min="0" data-int class="input input-num" data-edit-field="reps" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.reps)}" placeholder="0">
+              <input type="number" inputmode="numeric" step="1" min="0" data-int class="input input-num" data-edit-field="rir" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.rir)}" placeholder="0">
+              <button type="button" class="icon-btn-tiny danger" data-action="edit-remove-set" data-eidx="${eIdx}" data-sidx="${sIdx}" aria-label="Quitar serie">${icon('close', 15)}</button>
+            </div>
+            <div class="edit-set-note-row">
+              <input type="text" class="set-note-input edit-set-note-input" data-edit-field="note" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.note || '')}" placeholder="Nota serie ${sIdx + 1} (opcional)..." maxlength="120" aria-label="Nota serie ${sIdx + 1}">
+            </div>
+          `;
+        }).join('')}
       </div>
-    `).join('');
+    `;
+    }).join('');
   }
 
   // ==========================================================
@@ -5498,14 +5758,29 @@
     onlineFoodResults = [];
     renderOnlineFoodSection(trimmed);
 
-    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timeoutId = controller ? setTimeout(() => controller.abort(), 10000) : null;
+    const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(trimmed)}&search_simple=1&action=process&json=1&page_size=8&lc=es&fields=code,product_name,product_name_es,brands,nutriments`;
+
+    const fetchWithTimeout = async () => {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timeoutId = controller ? setTimeout(() => controller.abort(), 12000) : null;
+      try {
+        const resp = await fetch(url, controller ? { signal: controller.signal } : undefined);
+        if (!resp.ok) throw new Error('HTTP error');
+        return await resp.json();
+      } finally {
+        if (timeoutId) clearTimeout(timeoutId);
+      }
+    };
 
     try {
-      const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(trimmed)}&search_simple=1&action=process&json=1&page_size=8&lc=es`;
-      const resp = await fetch(url, controller ? { signal: controller.signal } : undefined);
-      if (!resp.ok) throw new Error('HTTP error');
-      const json = await resp.json();
+      let json;
+      try {
+        json = await fetchWithTimeout();
+      } catch (_firstErr) {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) throw _firstErr;
+        // 1 reintento automático antes de informar lentitud del servidor
+        json = await fetchWithTimeout();
+      }
       const products = Array.isArray(json.products) ? json.products : [];
       const seen = new Set();
 
@@ -5546,10 +5821,13 @@
       }).filter(Boolean).slice(0, 8);
     } catch (_err) {
       onlineFoodResults = [];
-      onlineFoodError = 'Sin conexión a internet.';
-      showToast('Sin conexión a internet', true);
+      const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+      const errMsg = isOffline
+        ? 'Sin conexión a internet'
+        : 'El buscador tardó demasiado en responder. Intenta de nuevo.';
+      onlineFoodError = errMsg;
+      showToast(errMsg, true);
     } finally {
-      if (timeoutId) clearTimeout(timeoutId);
       onlineFoodLoading = false;
       renderOnlineFoodSection(document.getElementById('food-search')?.value || trimmed);
     }
@@ -5592,24 +5870,28 @@
     renderOnlineFoodSection(query);
   }
 
-  function renderSelectedFoodPanel() {
+  function renderSelectedFoodPanel(openSheet = false) {
     const panel = document.getElementById('food-selected');
+    const titleEl = document.getElementById('modal-food-select-title');
+    const dlg = document.getElementById('modal-food-select');
     const food = selectedFoodId ? findFoodById(selectedFoodId) : null;
     if (!food) {
-      panel.hidden = true;
-      panel.innerHTML = '';
+      if (panel) panel.innerHTML = '';
+      if (dlg && dlg.open) closeDialog(dlg);
       return;
     }
     const is100 = food.base === '100g';
     const chips = is100 ? [50, 100, 150, 200] : [1, 2, 3];
     const defaultQty = is100 ? 100 : 1;
 
-    panel.hidden = false;
+    if (titleEl) {
+      const badge = food.isOnline
+        ? ' <span class="food-online-badge">Online</span>'
+        : (food.isCustom ? ' <span class="food-custom-badge">Propio</span>' : '');
+      titleEl.innerHTML = `${escapeHtml(food.name)}${badge}`;
+    }
+
     panel.innerHTML = `
-      <div class="food-selected-head">
-        <strong>${escapeHtml(food.name)}${food.isOnline ? '<span class="food-online-badge">Online</span>' : ''}</strong>
-        <button type="button" class="icon-btn-tiny" id="btn-food-clear" aria-label="Cerrar">${icon('close', 16)}</button>
-      </div>
       <div class="qty-row">
         <label class="field-label" for="food-qty-input">Cantidad (${escapeHtml(food.unitLabel)})</label>
         <input type="number" inputmode="decimal" step="any" min="0" id="food-qty-input" class="input input-num" placeholder="0" value="${defaultQty}">
@@ -5618,16 +5900,20 @@
         ${chips.map((c) => `<button type="button" class="qty-chip" data-qty-chip="${c}">${c}${escapeHtml(food.unitLabel === 'g' ? 'g' : ` ${food.unitLabel}`)}</button>`).join('')}
       </div>
       <div class="food-preview-pills" id="food-preview-pills"></div>
-      ${food.isOnline ? `<div class="food-online-save-row"><button type="button" class="btn btn-secondary btn-sm btn-save-online-food" id="btn-food-save-custom">Guardar como alimento propio</button></div>` : ''}
-      <div class="quick-meal-actions">
+      <div class="food-sheet-checks">
         <label class="check-inline" for="food-save-fav">
           <input type="checkbox" id="food-save-fav">
           <span>Guardar en favoritos</span>
         </label>
-        <button type="button" class="btn btn-primary btn-sm" id="btn-food-add-day">Añadir al día</button>
+        ${food.isOnline ? `<label class="check-inline" for="food-save-local">
+          <input type="checkbox" id="food-save-local">
+          <span>Guardar en mi base local</span>
+        </label>` : ''}
       </div>
+      <button type="button" class="btn btn-primary food-sheet-submit" id="btn-food-add-day">Añadir al día</button>
     `;
     updateSelectedFoodPreview();
+    if (openSheet) openDialog('modal-food-select');
   }
 
   function computeSelectedFoodMacros() {
@@ -5905,7 +6191,7 @@
       out.innerHTML = '<p class="muted-text">Ingresa peso, altura y edad para calcular tu IMC y meta sugerida.</p>';
       return;
     }
-    const markerPct = clamp((data.imc / 40) * 100, 3, 97);
+    const markerPct = clamp(((data.imc - 14) / 22) * 100, 2, 98);
     out.innerHTML = `
       <div class="card-row-header" style="margin-bottom:2px;">
         <strong>IMC: ${fmtNum(data.imc, 1)}</strong>
@@ -5999,7 +6285,7 @@
               </div>
             </div>
             ${ses.entries.map((en) => {
-              const setsText = en.sets.map((st) => `${formatWeight(st.weight)}×${fmtNum(st.reps, 0)}`).join(', ');
+              const setsText = en.sets.map((st) => formatSavedSetText(st)).join(', ');
               return `<div class="day-entry-line"><strong>${escapeHtml(en.exerciseName)}</strong>${escapeHtml(setsText)}${renderSetNotesHtml(en.sets)}</div>`;
             }).join('')}
           </div>
@@ -6129,6 +6415,7 @@
           'Se reemplazarán los datos actuales por los del archivo JSON seleccionado (con migración automática si es v1 o v2).',
           () => {
             state = sanitizeState(migrateToV3(parsed));
+            syncDraftDateToTodayIfClean();
             applyTheme(state.theme);
             saveState();
             closeDialog(document.getElementById('modal-profile'));
@@ -6219,6 +6506,16 @@
           activeCard.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
         }
       });
+    });
+
+    document.getElementById('btn-home-rest-cardio').addEventListener('click', () => {
+      setTrainMode('cardio');
+      switchTab('entrenar');
+    });
+    document.getElementById('btn-home-rest-train').addEventListener('click', () => {
+      setTrainMode('fuerza');
+      trainGroupFilter = 'todos';
+      switchTab('entrenar');
     });
 
     document.getElementById('btn-water-plus').addEventListener('click', () => {
@@ -6467,6 +6764,7 @@
             progressPhotosCache = [];
             clearProgressPhotos().catch(() => { /* ignorar */ });
             state = createDefaultState();
+            syncDraftDateToTodayIfClean();
             applyTheme(state.theme);
             saveState();
             closeDialog(document.getElementById('modal-profile'));
@@ -6741,20 +7039,30 @@
         return;
       }
 
+      const isUnilateral = Boolean(document.getElementById('exercise-unilateral')?.checked);
       const cat = CATALOG_BY_NAME.get(normalizeText(name)) || null;
       const commitExerciseSave = (finalGroupId) => {
         lastExerciseMismatchKey = '';
         if (id) {
           const ex = state.exercises.find((x) => x.id === id);
           if (ex) {
+            const turnedOnUni = isUnilateral && !ex.unilateral;
             ex.name = name;
             ex.groupId = finalGroupId;
             ex.targetSets = targetSets;
             ex.targetReps = targetReps;
             ex.targetRir = targetRir;
+            ex.unilateral = isUnilateral;
             // Actualiza catalogId según coincidencia real; null si es nombre personalizado
             ex.catalogId = cat ? cat.id : null;
             const ds = ensureDraftSets(ex);
+            if (turnedOnUni) {
+              ds.forEach((s) => {
+                if (s.weightLeftKg === undefined && s.weightKg !== null) s.weightLeftKg = s.weightKg;
+                if (s.repsLeft === undefined && s.reps !== null) s.repsLeft = s.reps;
+                if (s.rirLeft === undefined && s.rir !== null) s.rirLeft = s.rir;
+              });
+            }
             while (ds.length < targetSets) ds.push({ weightKg: null, reps: null, rir: null, note: '', done: false });
           }
           state.draft.activeGroupId = finalGroupId;
@@ -6768,6 +7076,7 @@
             targetReps,
             targetRir,
             catalogId: cat ? cat.id : null,
+            unilateral: isUnilateral,
             technique: null,
             videoUrl: ''
           });
@@ -6827,12 +7136,26 @@
       if (!sets[idx]) return;
 
       if (field === 'weight') sets[idx].weightKg = target.value === '' ? null : fromDisplayWeight(target.value);
+      else if (field === 'weightLeft') sets[idx].weightLeftKg = target.value === '' ? null : fromDisplayWeight(target.value);
+      else if (field === 'weightRight') sets[idx].weightRightKg = target.value === '' ? null : fromDisplayWeight(target.value);
       else if (field === 'reps') {
         const r = parseDecimal(target.value);
         sets[idx].reps = Number.isFinite(r) && r >= 0 ? Math.round(r) : null;
+      } else if (field === 'repsLeft') {
+        const r = parseDecimal(target.value);
+        sets[idx].repsLeft = Number.isFinite(r) && r >= 0 ? Math.round(r) : null;
+      } else if (field === 'repsRight') {
+        const r = parseDecimal(target.value);
+        sets[idx].repsRight = Number.isFinite(r) && r >= 0 ? Math.round(r) : null;
       } else if (field === 'rir') {
         const rir = parseDecimal(target.value);
         sets[idx].rir = Number.isFinite(rir) && rir >= 0 ? Math.round(rir) : null;
+      } else if (field === 'rirLeft') {
+        const rir = parseDecimal(target.value);
+        sets[idx].rirLeft = Number.isFinite(rir) && rir >= 0 ? Math.round(rir) : null;
+      } else if (field === 'rirRight') {
+        const rir = parseDecimal(target.value);
+        sets[idx].rirRight = Number.isFinite(rir) && rir >= 0 ? Math.round(rir) : null;
       } else if (field === 'note') {
         sets[idx].note = target.value;
       }
@@ -6874,6 +7197,24 @@
       if (!btn) return;
       const action = btn.dataset.action;
 
+      if (action === 'copy-l-to-r') {
+        const row = btn.closest('.set-row');
+        if (!row) return;
+        const ex = state.exercises.find((x) => x.id === row.dataset.exId);
+        if (!ex) return;
+        const sets = ensureDraftSets(ex);
+        const idx = Number(row.dataset.setIdx);
+        const s = sets[idx];
+        if (!s) return;
+        s.weightRightKg = s.weightLeftKg !== undefined ? s.weightLeftKg : null;
+        s.repsRight = s.repsLeft !== undefined ? s.repsLeft : null;
+        s.rirRight = s.rirLeft !== undefined ? s.rirLeft : null;
+        saveState();
+        renderTrainView();
+        showToast('Lado izquierdo copiado al derecho');
+        return;
+      }
+
       if (action === 'copy-prev') {
         const row = btn.closest('.set-row');
         if (!row) return;
@@ -6881,10 +7222,24 @@
         if (!ex) return;
         const sets = ensureDraftSets(ex);
         const idx = Number(row.dataset.setIdx);
-        const wKg = parseDecimal(btn.dataset.prevWeightKg);
-        const r = parseDecimal(btn.dataset.prevReps);
-        sets[idx].weightKg = Number.isFinite(wKg) ? wKg : null;
-        sets[idx].reps = Number.isFinite(r) ? Math.round(r) : null;
+        if (ex.unilateral && btn.dataset.prevUni === '1') {
+          sets[idx].weightLeftKg = parseDecimal(btn.dataset.prevWl);
+          sets[idx].repsLeft = Math.round(parseDecimal(btn.dataset.prevRl) || 0);
+          sets[idx].weightRightKg = parseDecimal(btn.dataset.prevWr);
+          sets[idx].repsRight = Math.round(parseDecimal(btn.dataset.prevRr) || 0);
+        } else {
+          const wKg = parseDecimal(btn.dataset.prevWeightKg);
+          const r = parseDecimal(btn.dataset.prevReps);
+          if (ex.unilateral) {
+            sets[idx].weightLeftKg = Number.isFinite(wKg) ? wKg : null;
+            sets[idx].repsLeft = Number.isFinite(r) ? Math.round(r) : null;
+            sets[idx].weightRightKg = Number.isFinite(wKg) ? wKg : null;
+            sets[idx].repsRight = Number.isFinite(r) ? Math.round(r) : null;
+          } else {
+            sets[idx].weightKg = Number.isFinite(wKg) ? wKg : null;
+            sets[idx].reps = Number.isFinite(r) ? Math.round(r) : null;
+          }
+        }
         saveState();
         renderTrainView();
         showToast('Registro previo copiado');
@@ -7162,6 +7517,34 @@
         groupId: en.groupId,
         groupName: en.groupName,
         sets: en.sets.map((st) => {
+          if (st.unilateral) {
+            const wL = fromDisplayWeight(st.weightLeftDisplay);
+            const rL = parseDecimal(st.repsLeft);
+            const rirL = parseDecimal(st.rirLeft);
+            const wR = fromDisplayWeight(st.weightRightDisplay);
+            const rR = parseDecimal(st.repsRight);
+            const rirR = parseDecimal(st.rirRight);
+            const safeWL = wL !== null ? wL : 0;
+            const safeWR = wR !== null ? wR : 0;
+            const safeRL = Number.isFinite(rL) && rL >= 0 ? Math.round(rL) : 0;
+            const safeRR = Number.isFinite(rR) && rR >= 0 ? Math.round(rR) : 0;
+            return {
+              unilateral: true,
+              weightLeft: safeWL,
+              repsLeft: safeRL,
+              rirLeft: Number.isFinite(rirL) && rirL >= 0 ? Math.round(rirL) : '',
+              weightRight: safeWR,
+              repsRight: safeRR,
+              rirRight: Number.isFinite(rirR) && rirR >= 0 ? Math.round(rirR) : '',
+              weight: Math.max(safeWL, safeWR),
+              reps: safeWR > safeWL ? safeRR : safeRL,
+              rir: safeWR > safeWL
+                ? (Number.isFinite(rirR) && rirR >= 0 ? Math.round(rirR) : '')
+                : (Number.isFinite(rirL) && rirL >= 0 ? Math.round(rirL) : ''),
+              note: String(st.note || '').trim(),
+              done: true
+            };
+          }
           const wKg = fromDisplayWeight(st.weightDisplay);
           const r = parseDecimal(st.reps);
           const rir = parseDecimal(st.rir);
@@ -7317,7 +7700,7 @@
       const sel = e.target.closest('[data-select-food]');
       if (sel) {
         selectedFoodId = sel.dataset.selectFood;
-        renderSelectedFoodPanel();
+        renderSelectedFoodPanel(true);
       }
     });
     document.getElementById('food-results').addEventListener('click', (e) => {
@@ -7328,7 +7711,7 @@
         if (!food) return;
         askConfirm('Eliminar alimento', `¿Quitar "${food.name}" de tu base local?`, () => {
           state.customFoods = state.customFoods.filter((f) => f.id !== fid);
-          if (selectedFoodId === fid) { selectedFoodId = null; renderSelectedFoodPanel(); }
+          if (selectedFoodId === fid) { selectedFoodId = null; renderSelectedFoodPanel(false); }
           saveState();
           renderFoodResults(document.getElementById('food-search').value);
           showToast('Alimento eliminado');
@@ -7338,9 +7721,16 @@
       const sel = e.target.closest('[data-select-food]');
       if (sel) {
         selectedFoodId = sel.dataset.selectFood;
-        renderSelectedFoodPanel();
+        renderSelectedFoodPanel(true);
       }
     });
+
+    const foodSheetDlg = document.getElementById('modal-food-select');
+    if (foodSheetDlg) {
+      foodSheetDlg.addEventListener('close', () => {
+        selectedFoodId = null;
+      });
+    }
 
     document.getElementById('food-selected').addEventListener('input', (e) => {
       if (e.target.id === 'food-qty-input') updateSelectedFoodPreview();
@@ -7377,17 +7767,34 @@
       if (e.target.closest('#btn-food-add-day')) {
         const calc = computeSelectedFoodMacros();
         if (!calc) { showToast('Ingresa una cantidad válida', true); return; }
+        let savedLocalId = calc.food.id;
+        const saveLocal = document.getElementById('food-save-local')?.checked;
+        if (saveLocal && calc.food.isOnline) {
+          const nf = {
+            id: uid('cfood'),
+            name: calc.food.name.slice(0, 60),
+            base: calc.food.base === 'unidad' ? 'unidad' : '100g',
+            unitLabel: calc.food.unitLabel || (calc.food.base === 'unidad' ? 'unidad' : 'g'),
+            kcal: Math.max(0, Number(calc.food.kcal) || 0),
+            p: Math.max(0, Number(calc.food.p) || 0),
+            c: Math.max(0, Number(calc.food.c) || 0),
+            f: Math.max(0, Number(calc.food.f) || 0)
+          };
+          state.customFoods.push(nf);
+          savedLocalId = nf.id;
+        }
         const meal = {
           name: `${calc.food.name} (${fmtNum(calc.qty, 1)} ${calc.food.unitLabel})`,
           kcal: calc.kcal, protein: calc.protein, carbs: calc.carbs, fat: calc.fat,
-          foodId: calc.food.id, qty: calc.qty, qtyUnit: calc.food.unitLabel
+          foodId: savedLocalId, qty: calc.qty, qtyUnit: calc.food.unitLabel
         };
         addMealToDate(nutritionDate, meal);
         const saveFav = document.getElementById('food-save-fav')?.checked;
         if (saveFav) addFavoriteIfUnique(meal);
         selectedFoodId = null;
+        closeDialog(document.getElementById('modal-food-select'));
         refreshAll();
-        showToast(saveFav ? 'Añadido y guardado en favoritos' : 'Alimento añadido');
+        showToast(saveFav ? 'Añadido y guardado en favoritos' : (saveLocal && calc.food.isOnline ? 'Añadido y guardado en tu base local' : 'Alimento añadido'));
       }
     });
 
@@ -7663,6 +8070,7 @@
   // -------------------- Arranque seguro --------------------
   function init() {
     try {
+      syncDraftDateToTodayIfClean();
       applyTheme(state.theme);
       renderHeaderAvatar();
       syncUnitButtonsUI();
