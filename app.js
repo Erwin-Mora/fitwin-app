@@ -6,7 +6,7 @@
   'use strict';
 
   // -------------------- Constantes globales --------------------
-  const APP_VERSION = '3.8.4';
+  const APP_VERSION = '3.8.5';
   const NAV_STATE_KEY = 'fitwin_nav_state';
   const LAST_QUOTE_IDX_KEY = 'fitwin_last_quote_idx';
   const STORAGE_KEY = 'fitwin_data_v1'; // Clave histórica para compatibilidad total
@@ -5974,8 +5974,11 @@
         const safeP = Number.isFinite(p) && p >= 0 && p <= 100 ? p : 0;
         const safeC = Number.isFinite(c) && c >= 0 && c <= 100 ? c : 0;
         const safeF = Number.isFinite(f) && f >= 0 && f <= 100 ? f : 0;
-        const rawBrands = Array.isArray(prod.brands) ? prod.brands[0] : prod.brands;
-        const brand = String(rawBrands || '').split(',')[0].trim();
+        const rawBrands = Array.isArray(prod.brands) ? prod.brands.join(',') : String(prod.brands || '');
+        const brand = rawBrands
+          .split(',')
+          .map((b) => b.replace(/^[a-z]{2,3}:/i, '').trim())
+          .find((b) => b.length > 0 && /[a-z0-9]/i.test(b)) || '';
         const label = brand ? `${rawName} (${brand})` : rawName;
         const key = normalizeText(label);
         if (seen.has(key)) return null;
@@ -6492,13 +6495,16 @@
 
   function renderRecipeIngPicker() {
     const box = document.getElementById('recipe-ing-picker');
+    const searchBlock = document.getElementById('recipe-search-block');
     if (!box) return;
     const food = recipePickerFoodId ? findFoodById(recipePickerFoodId) : null;
     if (!food) {
       box.hidden = true;
       box.innerHTML = '';
+      if (searchBlock) searchBlock.hidden = false;
       return;
     }
+    if (searchBlock) searchBlock.hidden = true;
     const is100 = food.base === '100g';
     const gpu = getFoodGramsPerUnit(food);
     const hasGramsToggle = !is100 && gpu > 0;
@@ -8407,11 +8413,24 @@
         showToast('Escribe nombre y calorías válidas', true);
         return;
       }
+      const pVal = Math.max(0, parseDecimal(document.getElementById('cf-protein').value) || 0);
+      const cVal = Math.max(0, parseDecimal(document.getElementById('cf-carbs').value) || 0);
+      const fVal = Math.max(0, parseDecimal(document.getElementById('cf-fat').value) || 0);
+      const todayOnly = Boolean(document.getElementById('cf-today-only')?.checked);
+
+      if (todayOnly) {
+        addMealToDate(nutritionDate, { name, kcal, protein: pVal, carbs: cVal, fat: fVal });
+        closeDialog(document.getElementById('modal-custom-food'));
+        refreshAll();
+        showToast('Comida añadida al día');
+        return;
+      }
+
       const nf = {
         id: uid('cfood'), name, base, unitLabel: unitLbl, kcal,
-        p: Math.max(0, parseDecimal(document.getElementById('cf-protein').value) || 0),
-        c: Math.max(0, parseDecimal(document.getElementById('cf-carbs').value) || 0),
-        f: Math.max(0, parseDecimal(document.getElementById('cf-fat').value) || 0)
+        p: pVal,
+        c: cVal,
+        f: fVal
       };
       state.customFoods.push(nf);
       saveState();
@@ -8421,28 +8440,6 @@
       renderFoodResults('');
       renderSelectedFoodPanel();
       showToast('Alimento propio guardado');
-    });
-
-    document.getElementById('quick-meal-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const name = document.getElementById('qm-name').value.trim();
-      const kcal = parseDecimal(document.getElementById('qm-kcal').value);
-      if (!name || !Number.isFinite(kcal) || kcal < 0) {
-        showToast('Ingresa nombre y calorías válidas', true);
-        return;
-      }
-      const meal = {
-        name, kcal,
-        protein: Math.max(0, parseDecimal(document.getElementById('qm-protein').value) || 0),
-        carbs: Math.max(0, parseDecimal(document.getElementById('qm-carbs').value) || 0),
-        fat: Math.max(0, parseDecimal(document.getElementById('qm-fat').value) || 0)
-      };
-      addMealToDate(nutritionDate, meal);
-      const saveFav = document.getElementById('qm-save-fav').checked;
-      if (saveFav) addFavoriteIfUnique(meal);
-      e.target.reset();
-      refreshAll();
-      showToast(saveFav ? 'Añadido y guardado en favoritos' : 'Comida añadida');
     });
 
     document.getElementById('meals-list').addEventListener('click', (e) => {
@@ -8496,6 +8493,8 @@
       recPicker.addEventListener('click', (e) => {
         if (e.target.closest('#btn-recipe-picker-cancel')) {
           recipePickerFoodId = null;
+          document.getElementById('recipe-ing-search').value = '';
+          renderRecipeIngResults('');
           renderRecipeIngPicker();
           return;
         }

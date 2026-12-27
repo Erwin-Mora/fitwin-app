@@ -5671,6 +5671,12 @@ dialog:focus-visible {
   color: #4D7C0F;
 }
 
+.recipe-search-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .recipe-ing-results {
   display: flex;
   flex-direction: column;
