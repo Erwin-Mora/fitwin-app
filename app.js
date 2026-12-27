@@ -6,7 +6,7 @@
   'use strict';
 
   // -------------------- Constantes globales --------------------
-  const APP_VERSION = '3.6.0';
+  const APP_VERSION = '3.7.0';
   const LAST_QUOTE_IDX_KEY = 'fitwin_last_quote_idx';
   const STORAGE_KEY = 'fitwin_data_v1'; // Clave histórica para compatibilidad total
   const BACKUP_V1_KEY = 'fitwin_backup_v1';
@@ -78,6 +78,7 @@
     shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
     dumbbell: '<line x1="6.5" y1="12" x2="17.5" y2="12"/><rect x="4" y="6.5" width="2.5" height="11" rx="1"/><rect x="1.5" y="8.5" width="2.5" height="7" rx="1"/><rect x="17.5" y="6.5" width="2.5" height="11" rx="1"/><rect x="20" y="8.5" width="2.5" height="7" rx="1"/>',
     globe: '<circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+    camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
     chevronRight: '<polyline points="9 18 15 12 9 6"/>'
   };
 
@@ -1864,6 +1865,11 @@
   let activeTrainMode = 'fuerza';
   let activeCardioIntensity = 'media';
   let lastExerciseMismatchKey = '';
+  let energyWeekOffset = 0;
+  let selectedEnergyDayIdx = null;
+  let progressPhotosCache = [];
+  let pendingPhotoDataUrl = '';
+  let activeViewerPhotoId = null;
 
   // Base de alimentos cargada dinámicamente + resultados online (Open Food Facts)
   let loadedFoodDb = FALLBACK_FOOD_DB;
@@ -2147,6 +2153,8 @@
     if (profLbl) profLbl.textContent = `Peso actual (${u})`;
     const obLbl = document.getElementById('ob-weight-label');
     if (obLbl) obLbl.textContent = `Peso (${u})`;
+    const photoLbl = document.getElementById('photo-upload-weight-label');
+    if (photoLbl) photoLbl.textContent = `Peso opcional (${u})`;
   }
 
   function setGlobalUnit(newUnit) {
@@ -2168,6 +2176,15 @@
     }
     if (!document.getElementById('onboarding-overlay').hidden) {
       renderOnboardingImc();
+    }
+    const cmpDlg = document.getElementById('modal-photo-compare');
+    if (cmpDlg && cmpDlg.open) {
+      populateCompareSelects(false);
+      renderPhotoCompareContent();
+    }
+    const upDlg = document.getElementById('modal-photo-upload');
+    if (upDlg && upDlg.open && state.profile.weightKg) {
+      document.getElementById('photo-upload-weight').value = formatWeight(state.profile.weightKg, false);
     }
     showToast(`Unidad cambiada a ${u}`);
   }
@@ -2212,6 +2229,8 @@
     'group-muscle': { title: 'Ilustración muscular', search: true, placeholder: 'Buscar músculo...', showMuscleThumb: true },
     'exercise-group': { title: 'Grupo muscular', search: false },
     'cardio-activity': { title: 'Actividad de cardio', search: false },
+    'compare-photo-1': { title: 'Foto 1 (Antes)', search: false },
+    'compare-photo-2': { title: 'Foto 2 (Después)', search: false },
     'calc-activity': { title: 'Nivel de actividad', search: false },
     'cf-base': { title: 'Base de cálculo', search: false }
   };
@@ -3522,7 +3541,7 @@
           </div>
 
           <div class="sets-head">
-            <span>SER</span>
+            <span>SERIES</span>
             <span>PREVIA</span>
             <span>${unitUpper}</span>
             <span>REPS</span>
@@ -4219,6 +4238,418 @@
     `;
   }
 
+  // -------------------- Helper de notas de series --------------------
+  function renderSetNotesHtml(sets) {
+    const noted = (sets || [])
+      .map((st, idx) => ({ num: idx + 1, note: String(st.note || '').trim() }))
+      .filter((item) => item.note);
+    if (!noted.length) return '';
+    return `<div class="history-entry-notes">${noted.map((n) => (
+      `<div class="entry-note-item"><span class="entry-note-tag">Nota (Serie ${n.num}):</span> &ldquo;${escapeHtml(n.note)}&rdquo;</div>`
+    )).join('')}</div>`;
+  }
+
+  // -------------------- Energía semanal (Consumidas vs. Quemadas) --------------------
+  function getWeekDatesByOffset(weeksAgo = 0) {
+    const d = new Date();
+    d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() - weeksAgo * 7);
+    return getMondayWeekDates(toLocalISODate(d));
+  }
+
+  function getProfileBaseBmr() {
+    const w = Number(state.profile?.weightKg);
+    const h = Number(state.profile?.heightCm);
+    const age = Number(state.profile?.age);
+    if (Number.isFinite(w) && w > 0 && Number.isFinite(h) && h > 0 && Number.isFinite(age) && age > 0) {
+      const sex = state.profile.sex === 'm' ? 'm' : 'h';
+      const bmr = Math.round(10 * w + 6.25 * h - 5 * age + (sex === 'm' ? -161 : 5));
+      return { bmr: Math.max(800, bmr), weightKg: w, isFallback: false };
+    }
+    return {
+      bmr: 1700,
+      weightKg: Number.isFinite(w) && w > 0 ? w : 70,
+      isFallback: true
+    };
+  }
+
+  function computeDayEnergyBreakdown(iso, baseInfo, todayISO) {
+    if (iso > todayISO) {
+      return { iso, isFuture: true, consumed: 0, bmr: 0, strengthKcal: 0, cardioKcal: 0, burned: 0, setsCount: 0 };
+    }
+    const consumed = Math.round(computeDayNutritionTotals(iso).kcal);
+    const setsCount = state.sessions
+      .filter((s) => s.date === iso)
+      .reduce((a, s) => a + s.entries.reduce((ea, en) => ea + en.sets.length, 0), 0);
+    const strengthKcal = Math.round(5.0 * baseInfo.weightKg * ((setsCount * 2.5) / 60));
+    const cardioKcal = Math.round(
+      (state.cardioSessions || [])
+        .filter((c) => c.date === iso)
+        .reduce((a, c) => a + (Number(c.kcal) || 0), 0)
+    );
+    const burned = baseInfo.bmr + strengthKcal + cardioKcal;
+    return { iso, isFuture: false, consumed, bmr: baseInfo.bmr, strengthKcal, cardioKcal, burned, setsCount };
+  }
+
+  function renderEnergyTooltip(days) {
+    const tipEl = document.getElementById('energy-tooltip');
+    if (!tipEl) return;
+    if (selectedEnergyDayIdx === null || !days[selectedEnergyDayIdx]) {
+      tipEl.hidden = true;
+      tipEl.innerHTML = '';
+      return;
+    }
+    const item = days[selectedEnergyDayIdx];
+    const dateLabel = formatDateLong(item.iso);
+    if (item.isFuture) {
+      tipEl.hidden = false;
+      tipEl.innerHTML = `<strong>${escapeHtml(dateLabel)}</strong> · Día futuro sin datos.`;
+      return;
+    }
+    const bal = item.consumed - item.burned;
+    const balText = `${bal > 0 ? '+' : ''}${fmtNum(bal, 0)} kcal`;
+    tipEl.hidden = false;
+    tipEl.innerHTML = `
+      <strong>${escapeHtml(dateLabel)}</strong> ·
+      Consumidas: <span style="color:#F59E0B;font-weight:700;">${fmtNum(item.consumed, 0)} kcal</span> ·
+      Quemadas: <span style="color:var(--accent-fg);font-weight:700;">${fmtNum(item.burned, 0)} kcal</span>
+      (${item.bmr} base + ${item.strengthKcal} fuerza + ${item.cardioKcal} cardio) ·
+      Balance: <strong>${balText}</strong>
+    `;
+  }
+
+  function renderWeeklyEnergyCard() {
+    const chartEl = document.getElementById('energy-chart');
+    if (!chartEl) return;
+    document.querySelectorAll('[data-energy-week]').forEach((btn) => {
+      const act = Number(btn.dataset.energyWeek) === energyWeekOffset;
+      btn.classList.toggle('is-active', act);
+      btn.setAttribute('aria-selected', String(act));
+    });
+
+    const todayISO = toLocalISODate();
+    const weekDates = getWeekDatesByOffset(energyWeekOffset);
+    const rangeEl = document.getElementById('energy-range-label');
+    if (rangeEl && weekDates.length === 7) {
+      rangeEl.textContent = `${formatDateShort(weekDates[0])} – ${formatDateShort(weekDates[6])}`;
+    }
+
+    const baseInfo = getProfileBaseBmr();
+    const noticeEl = document.getElementById('energy-profile-notice');
+    if (noticeEl) noticeEl.hidden = !baseInfo.isFallback;
+
+    const days = weekDates.map((iso) => computeDayEnergyBreakdown(iso, baseInfo, todayISO));
+    const totalConsumed = days.reduce((a, d) => a + d.consumed, 0);
+    const totalBurned = days.reduce((a, d) => a + d.burned, 0);
+    const balance = totalConsumed - totalBurned;
+
+    document.getElementById('energy-kpi-consumed').textContent = `${fmtNum(totalConsumed, 0)} kcal`;
+    document.getElementById('energy-kpi-burned').textContent = `${fmtNum(totalBurned, 0)} kcal`;
+    const balEl = document.getElementById('energy-kpi-balance');
+    balEl.textContent = `${balance > 0 ? '+' : ''}${fmtNum(balance, 0)} kcal`;
+    balEl.classList.toggle('is-positive', balance > 0);
+    balEl.classList.toggle('is-negative', balance < 0);
+
+    const rawMax = Math.max(2000, ...days.map((d) => Math.max(d.consumed, d.burned)));
+    const maxVal = Math.max(2500, Math.ceil(rawMax / 500) * 500);
+
+    const W = 340;
+    const H = 190;
+    const padL = 44;
+    const padR = 8;
+    const padT = 14;
+    const padB = 26;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const slotW = plotW / 7;
+    const barW = Math.min(13, (slotW - 10) / 2);
+
+    const yTicks = [0, 0.33, 0.67, 1].map((t) => Math.round((maxVal * t) / 100) * 100);
+    const gridSvg = yTicks.map((val) => {
+      const y = padT + plotH - (val / maxVal) * plotH;
+      const lbl = val >= 1000 ? `${(val / 1000).toFixed(val % 1000 === 0 ? 0 : 1)}k` : String(val);
+      return `
+        <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,0.16)" stroke-dasharray="${val === 0 ? '' : '3 3'}"/>
+        <text x="${padL - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end" class="energy-axis-label">${lbl}</text>
+      `;
+    }).join('');
+
+    const barsSvg = days.map((d, i) => {
+      const cx = padL + i * slotW + slotW / 2;
+      const hCons = d.consumed > 0 ? Math.max(2, (d.consumed / maxVal) * plotH) : 0;
+      const hBurn = d.burned > 0 ? Math.max(2, (d.burned / maxVal) * plotH) : 0;
+      const yCons = padT + plotH - hCons;
+      const yBurn = padT + plotH - hBurn;
+      const isToday = d.iso === todayISO;
+      const isSel = selectedEnergyDayIdx === i;
+      const bgHighlight = isSel
+        ? `<rect x="${(padL + i * slotW + 2).toFixed(1)}" y="${padT}" width="${(slotW - 4).toFixed(1)}" height="${plotH}" rx="6" fill="rgba(200,245,59,0.08)"/>`
+        : '';
+      return `
+        ${bgHighlight}
+        ${hCons > 0 ? `<rect x="${(cx - barW - 1.5).toFixed(1)}" y="${yCons.toFixed(1)}" width="${barW.toFixed(1)}" height="${hCons.toFixed(1)}" rx="3" fill="#F59E0B"/>` : ''}
+        ${hBurn > 0 ? `<rect x="${(cx + 1.5).toFixed(1)}" y="${yBurn.toFixed(1)}" width="${barW.toFixed(1)}" height="${hBurn.toFixed(1)}" rx="3" fill="#C8F53B" opacity="${d.isFuture ? '0' : '1'}"/>` : ''}
+        <text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" class="energy-day-label ${isToday ? 'is-today' : ''} ${isSel ? 'is-selected' : ''}">${WEEKDAYS_MON_SHORT[i]}</text>
+        <rect class="energy-hit" data-energy-day="${i}" x="${(padL + i * slotW).toFixed(1)}" y="${padT}" width="${slotW.toFixed(1)}" height="${plotH + padB}"/>
+      `;
+    }).join('');
+
+    chartEl.innerHTML = `<svg class="energy-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfica de calorías consumidas vs quemadas">${gridSvg}${barsSvg}</svg>`;
+    renderEnergyTooltip(days);
+  }
+
+  // -------------------- Fotos de progreso (IndexedDB) --------------------
+  const PHOTOS_DB_NAME = 'fitwin_photos_db';
+  const PHOTOS_STORE_NAME = 'progress_photos';
+  let photosDbPromise = null;
+
+  function openPhotosDB() {
+    if (photosDbPromise) return photosDbPromise;
+    photosDbPromise = new Promise((resolve, reject) => {
+      if (typeof indexedDB === 'undefined') {
+        reject(new Error('IndexedDB no disponible'));
+        return;
+      }
+      const req = indexedDB.open(PHOTOS_DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(PHOTOS_STORE_NAME)) {
+          db.createObjectStore(PHOTOS_STORE_NAME, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => {
+        photosDbPromise = null;
+        reject(req.error || new Error('No se pudo abrir IndexedDB'));
+      };
+    });
+    return photosDbPromise;
+  }
+
+  async function saveProgressPhoto(photo) {
+    const db = await openPhotosDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(PHOTOS_STORE_NAME, 'readwrite');
+      tx.objectStore(PHOTOS_STORE_NAME).put(photo);
+      tx.oncomplete = () => resolve(photo);
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async function getAllProgressPhotos() {
+    const db = await openPhotosDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(PHOTOS_STORE_NAME, 'readonly');
+      const req = tx.objectStore(PHOTOS_STORE_NAME).getAll();
+      req.onsuccess = () => {
+        const rows = Array.isArray(req.result) ? req.result : [];
+        rows.sort((a, b) => {
+          if (a.date !== b.date) return b.date.localeCompare(a.date);
+          return (b.createdAt || 0) - (a.createdAt || 0);
+        });
+        resolve(rows);
+      };
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function deleteProgressPhoto(id) {
+    const db = await openPhotosDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(PHOTOS_STORE_NAME, 'readwrite');
+      tx.objectStore(PHOTOS_STORE_NAME).delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async function clearProgressPhotos() {
+    const db = await openPhotosDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(PHOTOS_STORE_NAME, 'readwrite');
+      tx.objectStore(PHOTOS_STORE_NAME).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  function compressProgressPhotoFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxSide = 900;
+          const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.82));
+        };
+        img.onerror = () => reject(new Error('Imagen no válida'));
+        img.src = String(reader.result);
+      };
+      reader.onerror = () => reject(new Error('No se pudo leer la imagen'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function loadProgressPhotos() {
+    try {
+      progressPhotosCache = await getAllProgressPhotos();
+    } catch (_err) {
+      progressPhotosCache = [];
+    }
+    if (document.getElementById('photos-grid')) renderPhotosSection();
+  }
+
+  function renderPhotosSection() {
+    const gridEl = document.getElementById('photos-grid');
+    const countEl = document.getElementById('photos-count-label');
+    const cmpBtn = document.getElementById('btn-compare-photos');
+    if (!gridEl) return;
+
+    const total = progressPhotosCache.length;
+    if (countEl) countEl.textContent = `${total} ${total === 1 ? 'foto guardada' : 'fotos guardadas'}`;
+    if (cmpBtn) cmpBtn.hidden = total < 2;
+
+    if (!total) {
+      gridEl.innerHTML = `<div class="empty-state"><strong>Sin fotos de progreso</strong>Guarda tus avances de forma local y privada con "+ Subir foto".</div>`;
+      return;
+    }
+
+    gridEl.innerHTML = progressPhotosCache.map((p) => {
+      const wText = Number.isFinite(p.weightKg) && p.weightKg > 0 ? formatWeight(p.weightKg) : '';
+      return `
+        <button type="button" class="photo-thumb-card" data-view-photo="${escapeHtml(p.id)}" aria-label="Ver foto del ${escapeHtml(formatDateMedium(p.date))}">
+          <img class="photo-thumb-img" src="${escapeHtml(p.dataUrl)}" alt="Foto de progreso ${escapeHtml(p.date)}" loading="lazy">
+          <span class="photo-thumb-overlay">
+            <span class="photo-thumb-date">${escapeHtml(formatDateShort(p.date))}</span>
+            ${wText ? `<span class="photo-thumb-weight">${escapeHtml(wText)}</span>` : ''}
+          </span>
+        </button>
+      `;
+    }).join('');
+  }
+
+  function openPhotoUploadModal() {
+    pendingPhotoDataUrl = '';
+    const form = document.getElementById('form-photo-upload');
+    if (form) form.reset();
+    document.getElementById('photo-file-input').value = '';
+    document.getElementById('photo-dropzone-empty').hidden = false;
+    const prev = document.getElementById('photo-upload-preview');
+    prev.hidden = true;
+    prev.src = '';
+    document.getElementById('photo-upload-date').value = toLocalISODate();
+    document.getElementById('photo-upload-weight-label').textContent = `Peso opcional (${unitLabel()})`;
+    document.getElementById('photo-upload-weight').value = state.profile.weightKg
+      ? formatWeight(state.profile.weightKg, false)
+      : '';
+    document.getElementById('photo-upload-note').value = '';
+    openDialog('modal-photo-upload');
+  }
+
+  function openPhotoViewerModal(photoId) {
+    const photo = progressPhotosCache.find((p) => p.id === photoId);
+    if (!photo) return;
+    activeViewerPhotoId = photo.id;
+    document.getElementById('modal-photo-viewer-title').textContent = formatDateLong(photo.date);
+    document.getElementById('photo-viewer-img').src = photo.dataUrl;
+    const hasW = Number.isFinite(photo.weightKg) && photo.weightKg > 0;
+    const pills = [];
+    pills.push(`<span class="mini-pill">${escapeHtml(formatDateMedium(photo.date))}</span>`);
+    if (hasW) pills.push(`<span class="mini-pill">${escapeHtml(formatWeight(photo.weightKg))}</span>`);
+    document.getElementById('photo-viewer-meta').innerHTML = `
+      <div class="photo-viewer-pills">${pills.join('')}</div>
+      ${photo.note ? `<p class="photo-viewer-note">${escapeHtml(photo.note)}</p>` : ''}
+    `;
+    openDialog('modal-photo-viewer');
+  }
+
+  function populateCompareSelects(resetDefaults = true) {
+    const s1 = document.getElementById('compare-photo-1');
+    const s2 = document.getElementById('compare-photo-2');
+    if (!s1 || !s2) return;
+    const prev1 = s1.value;
+    const prev2 = s2.value;
+    const chronological = [...progressPhotosCache].sort((a, b) => {
+      if (a.date !== b.date) return a.date.localeCompare(b.date);
+      return (a.createdAt || 0) - (b.createdAt || 0);
+    });
+    const optsHtml = chronological.map((p) => {
+      const wPart = Number.isFinite(p.weightKg) && p.weightKg > 0 ? ` · ${formatWeight(p.weightKg)}` : '';
+      return `<option value="${escapeHtml(p.id)}">${escapeHtml(formatDateMedium(p.date))}${escapeHtml(wPart)}</option>`;
+    }).join('');
+    s1.innerHTML = optsHtml;
+    s2.innerHTML = optsHtml;
+
+    if (resetDefaults || !chronological.some((p) => p.id === prev1)) {
+      s1.value = chronological[0]?.id || '';
+    } else {
+      s1.value = prev1;
+    }
+    if (resetDefaults || !chronological.some((p) => p.id === prev2)) {
+      s2.value = chronological[chronological.length - 1]?.id || '';
+    } else {
+      s2.value = prev2;
+    }
+    syncCustomSelect(s1);
+    syncCustomSelect(s2);
+  }
+
+  function renderPhotoCompareContent() {
+    const s1 = document.getElementById('compare-photo-1');
+    const s2 = document.getElementById('compare-photo-2');
+    const sumEl = document.getElementById('compare-summary');
+    const gridEl = document.getElementById('compare-grid');
+    if (!s1 || !s2 || !sumEl || !gridEl) return;
+    const p1 = progressPhotosCache.find((p) => p.id === s1.value);
+    const p2 = progressPhotosCache.find((p) => p.id === s2.value);
+    if (!p1 || !p2) {
+      sumEl.innerHTML = '';
+      gridEl.innerHTML = '';
+      return;
+    }
+    const d1 = parseISODate(p1.date);
+    const d2 = parseISODate(p2.date);
+    const diffDays = Math.abs(Math.round((d2 - d1) / 86400000));
+    const daysText = diffDays === 0 ? 'Mismo día' : `${diffDays} ${diffDays === 1 ? 'día' : 'días'} de diferencia`;
+
+    let weightDiffHtml = '';
+    if (Number.isFinite(p1.weightKg) && p1.weightKg > 0 && Number.isFinite(p2.weightKg) && p2.weightKg > 0) {
+      const diffKg = p2.weightKg - p1.weightKg;
+      const diffDisplay = Math.abs(toDisplayWeight(diffKg));
+      const sign = diffKg > 0.01 ? '+' : (diffKg < -0.01 ? '-' : '');
+      weightDiffHtml = `<span>·</span><span class="compare-summary-accent">${sign}${fmtNum(diffDisplay, 1)} ${unitLabel()}</span>`;
+    }
+    sumEl.innerHTML = `<span>${escapeHtml(daysText)}</span>${weightDiffHtml}`;
+
+    const renderPane = (photo, badgeLabel, isAfter) => `
+      <div class="compare-pane">
+        <div class="compare-img-wrap">
+          <img class="compare-img" src="${escapeHtml(photo.dataUrl)}" alt="${escapeHtml(badgeLabel)}">
+          <span class="compare-badge ${isAfter ? 'is-after' : ''}">${escapeHtml(badgeLabel)}</span>
+        </div>
+        <div class="compare-meta">
+          <strong>${escapeHtml(formatDateMedium(photo.date))}</strong>
+          <span>${Number.isFinite(photo.weightKg) && photo.weightKg > 0 ? escapeHtml(formatWeight(photo.weightKg)) : 'Sin peso'}</span>
+          ${photo.note ? `<span class="muted-text" style="font-size:0.7rem;">${escapeHtml(photo.note)}</span>` : ''}
+        </div>
+      </div>
+    `;
+    gridEl.innerHTML = `${renderPane(p1, 'Antes', false)}${renderPane(p2, 'Después', true)}`;
+  }
+
+  function openPhotoCompareModal() {
+    if (progressPhotosCache.length < 2) return;
+    populateCompareSelects(true);
+    renderPhotoCompareContent();
+    openDialog('modal-photo-compare');
+  }
+
   function renderProgressView() {
     document.getElementById('metric-weight').classList.toggle('is-active', progressMetric === 'weight');
     document.getElementById('metric-weight').setAttribute('aria-pressed', String(progressMetric === 'weight'));
@@ -4230,6 +4661,8 @@
     const { points, prs } = getExerciseHistoryData(selectedProgressExerciseId);
     renderProgressChart(points);
     renderPrCard(prs);
+    renderWeeklyEnergyCard();
+    renderPhotosSection();
     renderHistoryList();
   }
 
@@ -4310,7 +4743,7 @@
       const groupsDetailHtml = Array.from(groupBuckets.values()).map((gb) => {
         const exRows = Array.from(gb.exMap.values()).map((exAgg) => {
           const summary = exAgg.sets.map((st) => `${formatWeight(st.weight)}×${fmtNum(st.reps, 0)}`).join(', ');
-          return `<li><strong>${escapeHtml(exAgg.exerciseName)}</strong><span>${escapeHtml(summary)}</span></li>`;
+          return `<li><div class="history-entry-main"><strong>${escapeHtml(exAgg.exerciseName)}</strong><span>${escapeHtml(summary)}</span></div>${renderSetNotesHtml(exAgg.sets)}</li>`;
         }).join('');
         return `
           <div class="history-group-block">
@@ -4364,7 +4797,7 @@
             weightDisplay: formatWeight(st.weight, false),
             reps: st.reps !== '' && st.reps !== null && st.reps !== undefined ? String(st.reps) : '',
             rir: st.rir !== '' && st.rir !== null && st.rir !== undefined ? String(st.rir) : '',
-            note: String(st.note || ''),
+            note: String(st.note || '').trim(),
             done: true
           }))
         });
@@ -4438,6 +4871,9 @@
             <input type="number" inputmode="numeric" step="1" min="0" data-int class="input input-num" data-edit-field="reps" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.reps)}" placeholder="0">
             <input type="number" inputmode="numeric" step="1" min="0" data-int class="input input-num" data-edit-field="rir" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.rir)}" placeholder="0">
             <button type="button" class="icon-btn-tiny danger" data-action="edit-remove-set" data-eidx="${eIdx}" data-sidx="${sIdx}" aria-label="Quitar serie">${icon('close', 15)}</button>
+          </div>
+          <div class="edit-set-note-row">
+            <input type="text" class="set-note-input edit-set-note-input" data-edit-field="note" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.note || '')}" placeholder="Nota serie ${sIdx + 1} (opcional)..." maxlength="120" aria-label="Nota serie ${sIdx + 1}">
           </div>
         `).join('')}
       </div>
@@ -5147,7 +5583,7 @@
             </div>
             ${ses.entries.map((en) => {
               const setsText = en.sets.map((st) => `${formatWeight(st.weight)}×${fmtNum(st.reps, 0)}`).join(', ');
-              return `<div class="day-entry-line"><strong>${escapeHtml(en.exerciseName)}</strong>${escapeHtml(setsText)}</div>`;
+              return `<div class="day-entry-line"><strong>${escapeHtml(en.exerciseName)}</strong>${escapeHtml(setsText)}${renderSetNotesHtml(en.sets)}</div>`;
             }).join('')}
           </div>
         `;
@@ -5533,6 +5969,8 @@
               localStorage.removeItem(BACKUP_V1_KEY);
               localStorage.removeItem(BACKUP_V2_KEY);
             } catch (_err) { /* ignorar */ }
+            progressPhotosCache = [];
+            clearProgressPhotos().catch(() => { /* ignorar */ });
             state = createDefaultState();
             applyTheme(state.theme);
             saveState();
@@ -6053,6 +6491,94 @@
     document.getElementById('pr-card').addEventListener('click', (e) => {
       if (e.target.closest('#btn-1rm-help')) showToast('1RM: máximo estimado a 1 repetición (Epley)');
     });
+
+    // Energía semanal (selector de semana y tooltip al tocar barras)
+    document.querySelectorAll('[data-energy-week]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        energyWeekOffset = Number(btn.dataset.energyWeek) || 0;
+        selectedEnergyDayIdx = null;
+        renderWeeklyEnergyCard();
+      });
+    });
+    document.getElementById('energy-chart').addEventListener('click', (e) => {
+      const hit = e.target.closest('[data-energy-day]');
+      if (!hit) return;
+      const idx = Number(hit.dataset.energyDay);
+      selectedEnergyDayIdx = selectedEnergyDayIdx === idx ? null : idx;
+      renderWeeklyEnergyCard();
+    });
+
+    // Fotos de progreso (IndexedDB)
+    document.getElementById('btn-add-photo').addEventListener('click', openPhotoUploadModal);
+    document.getElementById('btn-compare-photos').addEventListener('click', openPhotoCompareModal);
+    document.getElementById('btn-pick-photo-file').addEventListener('click', () => {
+      document.getElementById('photo-file-input').click();
+    });
+    document.getElementById('photo-file-input').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        pendingPhotoDataUrl = await compressProgressPhotoFile(file);
+        document.getElementById('photo-dropzone-empty').hidden = true;
+        const prev = document.getElementById('photo-upload-preview');
+        prev.src = pendingPhotoDataUrl;
+        prev.hidden = false;
+      } catch (_err) {
+        pendingPhotoDataUrl = '';
+        showToast('No se pudo procesar la imagen', true);
+      }
+    });
+    document.getElementById('form-photo-upload').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!pendingPhotoDataUrl) {
+        showToast('Selecciona una foto primero', true);
+        return;
+      }
+      const dateVal = document.getElementById('photo-upload-date').value || toLocalISODate();
+      const rawW = document.getElementById('photo-upload-weight').value.trim();
+      const weightKg = rawW === '' ? null : fromDisplayWeight(rawW);
+      const note = document.getElementById('photo-upload-note').value.trim().slice(0, 120);
+      const photo = {
+        id: uid('photo'),
+        date: /^\d{4}-\d{2}-\d{2}$/.test(dateVal) ? dateVal : toLocalISODate(),
+        weightKg: Number.isFinite(weightKg) && weightKg > 0 ? Number(weightKg.toFixed(2)) : null,
+        note,
+        dataUrl: pendingPhotoDataUrl,
+        createdAt: Date.now()
+      };
+      try {
+        await saveProgressPhoto(photo);
+        progressPhotosCache = await getAllProgressPhotos();
+        pendingPhotoDataUrl = '';
+        closeDialog(document.getElementById('modal-photo-upload'));
+        renderPhotosSection();
+        showToast('Foto guardada');
+      } catch (_err) {
+        showToast('No se pudo guardar la foto en el dispositivo', true);
+      }
+    });
+    document.getElementById('photos-grid').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-view-photo]');
+      if (btn) openPhotoViewerModal(btn.dataset.viewPhoto);
+    });
+    document.getElementById('btn-delete-photo').addEventListener('click', () => {
+      if (!activeViewerPhotoId) return;
+      const targetId = activeViewerPhotoId;
+      askConfirm('Eliminar foto', 'Esta foto se eliminará permanentemente de tu dispositivo.', async () => {
+        try {
+          await deleteProgressPhoto(targetId);
+          progressPhotosCache = progressPhotosCache.filter((p) => p.id !== targetId);
+          activeViewerPhotoId = null;
+          closeDialog(document.getElementById('modal-photo-viewer'));
+          renderPhotosSection();
+          showToast('Foto eliminada');
+        } catch (_err) {
+          showToast('Error al eliminar la foto', true);
+        }
+      }, 'Eliminar');
+    });
+    document.getElementById('compare-photo-1').addEventListener('change', renderPhotoCompareContent);
+    document.getElementById('compare-photo-2').addEventListener('change', renderPhotoCompareContent);
     document.getElementById('btn-history-more').addEventListener('click', () => {
       historyLimit += HISTORY_PAGE_SIZE;
       renderHistoryList();
@@ -6127,7 +6653,7 @@
             weight: wKg !== null ? wKg : 0,
             reps: Number.isFinite(r) && r >= 0 ? Math.round(r) : 0,
             rir: Number.isFinite(rir) && rir >= 0 ? Math.round(rir) : '',
-            note: String(st.note || ''),
+            note: String(st.note || '').trim(),
             done: true
           };
         })
@@ -6627,6 +7153,7 @@
       switchTab('inicio');
       syncAllCustomSelects();
       loadFoodDatabase();
+      loadProgressPhotos();
       registerServiceWorker();
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden) refreshTimeSensitiveUI();

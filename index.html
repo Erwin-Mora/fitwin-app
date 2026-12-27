@@ -420,6 +420,57 @@
         <!-- Récords personales (PR) -->
         <div class="card" id="pr-card"></div>
 
+        <!-- Energía semanal (Consumidas vs. Quemadas) -->
+        <div class="card energy-card" id="energy-card">
+          <div class="card-row-header">
+            <h3 class="card-title">Energía semanal</h3>
+            <span class="muted-text energy-range-label" id="energy-range-label"></span>
+          </div>
+          <div class="energy-week-selector" role="tablist" aria-label="Seleccionar semana">
+            <button type="button" class="energy-week-pill is-active" data-energy-week="0" role="tab" aria-selected="true">Esta semana</button>
+            <button type="button" class="energy-week-pill" data-energy-week="1" role="tab" aria-selected="false">Semana pasada</button>
+            <button type="button" class="energy-week-pill" data-energy-week="2" role="tab" aria-selected="false">Hace 2 semanas</button>
+            <button type="button" class="energy-week-pill" data-energy-week="3" role="tab" aria-selected="false">Hace 3 semanas</button>
+          </div>
+          <div class="energy-kpi-grid">
+            <div class="energy-kpi-box">
+              <span class="energy-kpi-label">Consumidas</span>
+              <strong class="energy-kpi-val is-consumed" id="energy-kpi-consumed">0 kcal</strong>
+            </div>
+            <div class="energy-kpi-box">
+              <span class="energy-kpi-label">Quemadas</span>
+              <strong class="energy-kpi-val is-burned" id="energy-kpi-burned">0 kcal</strong>
+            </div>
+            <div class="energy-kpi-box">
+              <span class="energy-kpi-label">Balance</span>
+              <strong class="energy-kpi-val" id="energy-kpi-balance">0 kcal</strong>
+            </div>
+          </div>
+          <p class="energy-profile-notice" id="energy-profile-notice" hidden>Usando 1700 kcal base. Completa peso, altura y edad en Perfil para un cálculo más exacto.</p>
+          <div class="chart-wrap energy-chart-wrap" id="energy-chart"></div>
+          <div class="chart-tooltip energy-tooltip" id="energy-tooltip" hidden></div>
+          <div class="energy-legend">
+            <span class="energy-legend-item"><i class="energy-dot dot-consumed"></i>Consumidas</span>
+            <span class="energy-legend-item"><i class="energy-dot dot-burned"></i>Quemadas</span>
+          </div>
+          <p class="energy-footnote">Estimación basada en tu perfil, series de fuerza y cardio.</p>
+        </div>
+
+        <!-- Fotos de progreso (IndexedDB) -->
+        <div class="card photos-card" id="photos-card">
+          <div class="card-row-header">
+            <div>
+              <h3 class="card-title">Fotos de progreso</h3>
+              <span class="muted-text" id="photos-count-label" style="font-size:0.75rem;">0 fotos guardadas</span>
+            </div>
+            <div class="inline-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-compare-photos" hidden>Comparar</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-add-photo">+ Subir foto</button>
+            </div>
+          </div>
+          <div class="photos-grid" id="photos-grid"></div>
+        </div>
+
         <!-- Sesiones recientes -->
         <div class="subsection-header">
           <h3 class="subsection-title">Sesiones recientes</h3>
@@ -936,7 +987,7 @@
           </div>
           <p class="settings-hint">FITWIN · Almacenamiento local offline. Los pesos se guardan internamente en kg y se convierten automáticamente entre kg y lb.</p>
           <div class="app-version-footer" aria-label="Versión de la aplicación">
-            <span class="app-version-badge">v3.6.0</span>
+            <span class="app-version-badge">v3.7.0</span>
           </div>
         </div>
       </div>
@@ -1505,6 +1556,100 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-primary btn-block" data-close-dialog>Entendido</button>
         </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Modal Subir Foto de Progreso (IndexedDB) -->
+  <dialog class="modal" id="modal-photo-upload" aria-labelledby="modal-photo-upload-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-photo-upload-title">Subir foto de progreso</h2>
+        <button type="button" class="icon-btn-tiny" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="form-photo-upload" class="modal-body" novalidate>
+        <input type="file" id="photo-file-input" accept="image/*" hidden>
+        <button type="button" class="photo-dropzone" id="btn-pick-photo-file">
+          <span class="photo-dropzone-empty" id="photo-dropzone-empty">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <span>Seleccionar foto (galería o cámara)</span>
+          </span>
+          <img id="photo-upload-preview" class="photo-upload-preview" alt="Vista previa de la foto" hidden>
+        </button>
+        <div class="two-col-grid">
+          <div class="form-field">
+            <label class="field-label" for="photo-upload-date">Fecha</label>
+            <input type="date" id="photo-upload-date" class="input">
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="photo-upload-weight" id="photo-upload-weight-label">Peso opcional (kg)</label>
+            <input type="number" inputmode="decimal" step="0.1" min="0" id="photo-upload-weight" class="input input-num" placeholder="0">
+          </div>
+        </div>
+        <div class="form-field">
+          <label class="field-label" for="photo-upload-note">Nota opcional</label>
+          <input type="text" id="photo-upload-note" class="input" placeholder="Ej. Inicio mes 1" maxlength="120">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-dialog>Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-photo">Guardar foto</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Modal Ver Foto de Progreso -->
+  <dialog class="modal modal-large modal-photo-fullscreen" id="modal-photo-viewer" aria-labelledby="modal-photo-viewer-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-photo-viewer-title">Foto de progreso</h2>
+        <button type="button" class="icon-btn-tiny" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <img id="photo-viewer-img" class="photo-viewer-img" alt="Foto de progreso">
+        <div class="photo-viewer-meta" id="photo-viewer-meta"></div>
+        <div class="modal-footer modal-footer-split">
+          <button type="button" class="btn btn-danger-ghost btn-sm" id="btn-delete-photo">Eliminar</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-close-dialog>Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Modal Comparar Fotos de Progreso (Antes / Después) -->
+  <dialog class="modal modal-large" id="modal-photo-compare" aria-labelledby="modal-photo-compare-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-photo-compare-title">Comparar progreso</h2>
+        <button type="button" class="icon-btn-tiny" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="two-col-grid">
+          <div class="form-field">
+            <label class="field-label" for="compare-photo-1">Foto 1 (Antes)</label>
+            <select id="compare-photo-1" hidden tabindex="-1" aria-hidden="true"></select>
+            <button type="button" class="input custom-select-trigger" data-select-for="compare-photo-1" aria-haspopup="listbox">
+              <span class="cs-trigger-label">Seleccionar</span>
+              <svg class="cs-trigger-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="compare-photo-2">Foto 2 (Después)</label>
+            <select id="compare-photo-2" hidden tabindex="-1" aria-hidden="true"></select>
+            <button type="button" class="input custom-select-trigger" data-select-for="compare-photo-2" aria-haspopup="listbox">
+              <span class="cs-trigger-label">Seleccionar</span>
+              <svg class="cs-trigger-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="compare-summary-bar" id="compare-summary"></div>
+        <div class="compare-grid" id="compare-grid"></div>
       </div>
     </div>
   </dialog>
