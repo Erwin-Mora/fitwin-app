@@ -5,7 +5,7 @@
    Al publicar cambios en GitHub Pages, incrementa CACHE_NAME.
    ========================================================== */
 
-const CACHE_NAME = 'fitwin-cache-v3.5.2';
+const CACHE_NAME = 'fitwin-cache-v3.6.0';
 const ASSETS_CACHE = 'fitwin-assets-v1';
 const EX_IMG_CACHE = 'fitwin-ex-img-v1';
 
@@ -14,6 +14,7 @@ const CORE_ASSETS = [
   './index.html',
   './styles.css',
   './app.js',
+  './data/foods.json',
   './manifest.json',
   './icon-fw-192.png',
   './icon-fw-512.png',

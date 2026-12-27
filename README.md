@@ -1,4 +1,4 @@
-# FITWIN v3.5.2 — PWA Atlética de Entrenamiento y Nutrición
+# FITWIN v3.6.0 — PWA Atlética de Entrenamiento y Nutrición
 
 Aplicación web progresiva (**PWA**) 100% HTML5, CSS3 y JavaScript puro (ES6+), sin Node.js, sin frameworks y sin librerías JS/CSS externas por CDN. Diseñada bajo el sistema visual **Lima Atlético** (`#0C0D0E` / `#16181A` / `#1F2226` / `#C8F53B`), con **cero emojis** (únicamente íconos vectoriales SVG inline finos), enfoque *mobile-first* a 390px y lista para publicarse en **GitHub Pages**.
 
@@ -10,9 +10,10 @@ Aplicación web progresiva (**PWA**) 100% HTML5, CSS3 y JavaScript puro (ES6+), 
 | --- | --- |
 | `index.html` | Shell semántico, encabezado minimalista, 5 pestañas, onboarding paso a paso y modales `<dialog>`. |
 | `styles.css` | Sistema visual **Lima Atlético** (modo oscuro por defecto y modo claro vía `data-theme="light"`), áreas táctiles ≥44px y cero scroll horizontal. |
-| `app.js` | Lógica v3.5.1 completa: íconos SVG, splash in-app sin recuadro ni cierre manual con rotación aleatoria de frases, migración automática segura v1/v2→v3.5.1, foto de perfil persistente (`customPhoto`), selectores personalizados tipo *bottom-sheet*, unidades `kg \| lb`, mapeo 1 a 1 de 15 músculos, filtrado estricto de ejercicios, 8 splits con guía ampliada, racha semanal por meta, sub-pestañas de Nutrición, historial agrupado por día único, base local de alimentos (~51), gráficas SVG, calculadora IMC inteligente y calendario interactivo. |
+| `app.js` | Lógica v3.6.0 completa: íconos SVG (nueva mancuerna), splash in-app, migración automática segura v1/v2→v3.6.0, cardio por METs (`cardioSessions`), guía rápida de RIR (`?`), corrección de `catalogId` y validación de grupo al editar ejercicios, base ampliada `data/foods.json` con búsqueda por alias/tildes/plurales + Open Food Facts opcional, foto de perfil persistente (`customPhoto`), selectores *bottom-sheet*, unidades `kg \| lb`, mapeo 1 a 1 de 15 músculos, 8 splits con guía ampliada, racha semanal por meta, sub-pestañas de Nutrición, historial agrupado por día único, gráficas SVG, calculadora IMC inteligente y calendario interactivo. |
+| `data/foods.json` | Base local offline de **250 alimentos** en español (enfoque Latinoamérica/Ecuador) con calorías, macros (`p`, `c`, `f`), base (`100g` o `unidad`) y `aliases` para búsqueda inteligente sin tildes ni plurales. |
 | `manifest.json` | Configuración PWA (`standalone`, vertical, `#0C0D0E`, íconos PNG `icon-fw-192.png` y `icon-fw-512.png` con versión `maskable`). |
-| `sw.js` | *Service Worker* offline-first con 3 cachés separados: `fitwin-cache-v3.5.2` (código y core), `fitwin-assets-v1` (15 ilustraciones de `assets/muscles/` para no redescargarlas en futuras actualizaciones) y `fitwin-ex-img-v1` (animaciones remotas de `free-exercise-db`). |
+| `sw.js` | *Service Worker* offline-first con 3 cachés separados: `fitwin-cache-v3.6.0` (código, `data/foods.json` y core), `fitwin-assets-v1` (15 ilustraciones de `assets/muscles/` para no redescargarlas en futuras actualizaciones) y `fitwin-ex-img-v1` (animaciones remotas de `free-exercise-db`). |
 | `icon-fw-192.png` / `icon-fw-512.png` | Íconos PNG cuadrados sobre `#0C0D0E` (monograma FW al 70% de ancho, seguros para recorte circular `maskable` y usados también en favicon, `apple-touch-icon` y splash in-app). |
 | `icon.png.jpeg` | Logotipo circular del brazo usado dentro de la interfaz (encabezado y avatares), optimizado a `256×256` JPEG (9.2 KB). |
 | `assets/logo.jpeg` | Logotipo completo usado en la pantalla de bienvenida (onboarding). |
@@ -24,20 +25,20 @@ Aplicación web progresiva (**PWA**) 100% HTML5, CSS3 y JavaScript puro (ES6+), 
 
 ---
 
-## Funciones principales (v3.5.1)
+## Funciones principales (v3.6.0)
 
 - **Splash in-app y frases motivacionales aleatorias:** Overlay de entrada limpio sobre `#0C0D0E` con el logo `icon-fw-512.png` integrado sin borde ni recuadro (204px), barra corta lima y una frase aleatoria de las 30 frases (cierre automático suave tras ~1.8 s). Evita repetir la última frase guardando el índice en `localStorage` (`fitwin_last_quote_idx`), la sincroniza con la tarjeta de Inicio y permite cambiarla tocándola suavemente.
 - **Selectores personalizados "Lima Atlético" (*bottom-sheet*):** Todos los `<select>` nativos (Rutina, Ejercicio agrupado en Progreso con buscador y conteo de sesiones, Perfil, Editar grupo muscular con miniaturas, Editar ejercicio, Calculadora IMC y Alimento propio) fueron reemplazados por un panel deslizable reutilizable con estética `#16181A` / `#262A2E` / `#C8F53B`.
 - **Onboarding paso a paso (primer ingreso):** Logo `assets/logo.jpeg`, nombre y avatar (foto subida comprimida en `<canvas>` 200×200 o 6 avatares SVG + logo), datos físicos con altura inteligente (`cm` o `m`, punto o coma) e IMC en vivo, objetivo + metodología de rutina y resumen inicial. Botón `Omitir` disponible.
-- **Encabezado global minimalista:** Logo circular + `FITWIN`, cambio de tema oscuro/claro y **avatar circular** que abre **Perfil y Ajustes** (con etiqueta discreta de versión `v3.5.2` al pie).
+- **Encabezado global minimalista:** Logo circular + `FITWIN`, cambio de tema oscuro/claro y **avatar circular** que abre **Perfil y Ajustes** (con etiqueta discreta de versión `v3.6.0` al pie).
 - **Switches `kg | lb` contextuales:** Ubicados únicamente donde hay pesos (**Entreno**, **Progreso**, sección **Entrenamiento** en **Calendario**, Perfil, Onboarding Paso 2 y Calculadora IMC). Nunca en la vista principal de **Nutrición**.
 - **5 pestañas inferiores fijas (íconos SVG):**
   1. **Inicio:** Tarjeta hero (`#16181A`) con fecha en píldora lima, **saludo dinámico por hora real** (se actualiza también con `visibilitychange`/`focus`) y **frase motivacional interactiva** (cambia al tocarla) con barra vertical lima a la izquierda; 4 KPIs (`Series hoy`, `Calorías consumidas` con progreso `X / Y kcal`, **`Racha (semanas)`** por meta semanal configurable con avance `X/Y esta sem.`, `Entrenos sem.`); **anillo SVG de progreso diario** basado en **3 estados reales del entreno** (`Sin iniciar`, `En progreso · X / Y series`, `Entreno completado`); gráfica de **7 barras semanales** y 3 acciones rápidas.
-  2. **Entreno:** Indicador claro del día activo y **aviso `Editando: ...` + botón `Volver a hoy`** al elegir otra fecha; selector *bottom-sheet* de rutina con **confirmación y limpieza automática de plantilla** + modal **`Guía de rutina`** ampliado; cronómetro superior sticky; **15 grupos con mapeo exacto 1 a 1** en `assets/muscles/*.jpeg`; **filtrado estricto de ejercicios por músculo principal**; miniaturas animadas (`0.jpg` ↔ `1.jpg`); botones **`Guardar registro`** y **`Finalizar entreno`**, y modal **`Ver técnica`**.
+  2. **Entreno:** Selector segmentado **`Fuerza | Cardio`**. En **Fuerza**: indicador claro del día activo y **aviso `Editando: ...` + botón `Volver a hoy`**, selector *bottom-sheet* de rutina + **`Guía de rutina`**, cronómetro superior sticky, **15 grupos con mapeo exacto 1 a 1** y nombres completos hasta 2 líneas, **filtrado estricto de ejercicios**, **guía rápida de RIR (`?`)**, corrección automática de `catalogId` y sugerencia de grupo al editar ejercicios, botones **`Guardar registro`** / **`Finalizar entreno`**, y modal **`Ver técnica`** con sección **`Ver tutoriales`** (enlace TikTok corregido vía Google `site:tiktok.com`). En **Cardio**: registro de 9 actividades con cálculo en vivo por **METs** (duración, intensidad Baja/Media/Alta, distancia opcional) e historial del día.
   3. **Progreso:** Switch `kg | lb` junto al título, selector *bottom-sheet* de ejercicios agrupados por músculo con buscador y conteo de sesiones, toggle **Peso máximo / Volumen total**, gráfica SVG de área en `#C8F53B`, tarjeta **Récords personales (PR)** (incluye 1RM estimado Epley) e historial **agrupado en una sola tarjeta por día único**, con totales combinados, etiquetas únicas de grupos y detalle desplegable separado por bloque de grupo muscular con edición/borrado.
-  4. **Nutrición:** Franja semanal interactiva (`Lun–Dom`), resumen superior con **anillo SVG grande de calorías**, 3 barras y **4 bloques visuales de macros**; debajo, **3 sub-pestañas limpias** (`Hoy`, `Añadir`, `Favoritas`) y **tarjetas compactas de 2 líneas** para cada comida y favorita (`kcal` en lima + `Prot X g · Carbos Y g · Grasas Z g`). Incluye **calculadora IMC inteligente**, base local de ~51 alimentos Latinoamérica/Ecuador, alimentos propios, registro manual colapsable y modal **Nueva favorita con autocompletador**.
-  5. **Calendario:** Diseño minimalista (círculo `#C8F53B` con número negro en el día seleccionado y puntos sutiles debajo), accesos rápidos `+ Entreno` / `+ Comida`, switch `kg | lb` junto a **Entrenamiento**, resumen nutricional y edición/borrado con botones SVG compactos.
-- **Perfil y Ajustes:** Edición de foto/avatar conservando la foto propia (`profile.customPhoto`) como **primera burbuja seleccionable** antes de los 6 íconos predeterminados + botón discreto **`Eliminar foto`**, datos físicos e IMC, rutina predeterminada (con confirmación de reemplazo de plantilla), **meta semanal de entrenos**, unidad base, descanso automático, apariencia, estadísticas, Exportar/Importar JSON, `Volver a ver bienvenida`, `Limpiar todos los datos` con doble confirmación (`BORRAR`) y etiqueta `v3.5.2`.
+  4. **Nutrición:** Franja semanal interactiva (`Lun–Dom`), resumen superior con **anillo SVG grande de calorías**, 3 barras y **4 bloques visuales de macros**; debajo, **3 sub-pestañas limpias** (`Hoy`, `Añadir`, `Favoritas`) y **tarjetas compactas de 2 líneas**. Incluye **calculadora IMC inteligente**, base offline **`data/foods.json` (250 alimentos)** con búsqueda por sinónimos/tildes/plurales, botón opcional **"Buscar en internet (Open Food Facts)"** (con opción de guardar como alimento propio), registro manual colapsable y modal **Nueva favorita con autocompletador**.
+  5. **Calendario:** Diseño minimalista (círculo `#C8F53B` con número negro en el día seleccionado y puntos sutiles debajo), accesos rápidos `+ Entreno` / `+ Comida`, switch `kg | lb` junto a **Entrenamiento**, sesiones de fuerza **y cardio**, resumen nutricional y edición/borrado con botones SVG compactos.
+- **Perfil y Ajustes:** Edición de foto/avatar conservando la foto propia (`profile.customPhoto`) como **primera burbuja seleccionable** antes de los 6 íconos predeterminados + botón discreto **`Eliminar foto`**, datos físicos e IMC, rutina predeterminada (con confirmación de reemplazo de plantilla), **meta semanal de entrenos**, unidad base, descanso automático, apariencia, estadísticas, Exportar/Importar JSON, `Volver a ver bienvenida`, `Limpiar todos los datos` con doble confirmación (`BORRAR`) y etiqueta `v3.6.0`.
 
 ---
 
@@ -87,6 +88,7 @@ Aplicación web progresiva (**PWA**) 100% HTML5, CSS3 y JavaScript puro (ES6+), 
   ],
   "draft": { "date": "2026-12-25", "activeGroupId": "grp_pecho", "setsByExercise": {} },
   "sessions": [],
+  "cardioSessions": [],
   "completedWorkoutDates": {},
   "nutritionGoal": { "kcal": 2400, "protein": 160, "carbs": 260, "fat": 75 },
   "mealsByDate": {},
@@ -106,7 +108,7 @@ Aplicación web progresiva (**PWA**) 100% HTML5, CSS3 y JavaScript puro (ES6+), 
 
 ## Publicación en GitHub Pages
 
-1. Sube `index.html`, `styles.css`, `app.js`, `manifest.json`, `sw.js`, `icon-fw-192.png`, `icon-fw-512.png`, `icon.png.jpeg`, `assets/` y `README.md` a la raíz de tu repositorio.
+1. Sube `index.html`, `styles.css`, `app.js`, `manifest.json`, `sw.js`, `icon-fw-192.png`, `icon-fw-512.png`, `icon.png.jpeg`, `data/foods.json`, `assets/` y `README.md` a la raíz de tu repositorio.
 2. En GitHub: **Settings → Pages → Deploy from a branch → `main` / `/ (root)` → Save**.
 3. Abre la URL HTTPS en Chrome para Android → menú **Instalar aplicación**.
 4. En cada nueva versión que publiques, incrementa `CACHE_NAME` en `sw.js` (ej. `fitwin-cache-v3.5.2`); el caché `fitwin-assets-v1` conserva las imágenes musculares sin obligar a descargarlas de nuevo.

@@ -6,7 +6,7 @@
   'use strict';
 
   // -------------------- Constantes globales --------------------
-  const APP_VERSION = '3.5.2';
+  const APP_VERSION = '3.6.0';
   const LAST_QUOTE_IDX_KEY = 'fitwin_last_quote_idx';
   const STORAGE_KEY = 'fitwin_data_v1'; // Clave histórica para compatibilidad total
   const BACKUP_V1_KEY = 'fitwin_backup_v1';
@@ -76,7 +76,8 @@
     target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
     activity: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
     shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
-    dumbbell: '<path d="M6.5 6.5h11M6.5 17.5h11M3 10h2v4H3zM5 8h2.5v8H5zM16.5 8H19v8h-2.5zM19 10h2v4h-2zM7.5 12h9"/>',
+    dumbbell: '<line x1="6.5" y1="12" x2="17.5" y2="12"/><rect x="4" y="6.5" width="2.5" height="11" rx="1"/><rect x="1.5" y="8.5" width="2.5" height="7" rx="1"/><rect x="17.5" y="6.5" width="2.5" height="11" rx="1"/><rect x="20" y="8.5" width="2.5" height="7" rx="1"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
     chevronRight: '<polyline points="9 18 15 12 9 6"/>'
   };
 
@@ -870,8 +871,22 @@
     ]
   };
 
-  // -------------------- Base local de alimentos (ES / Latinoamérica) --------------------
-  const FOOD_DB = [
+  // -------------------- Actividades de Cardio y METs --------------------
+  const CARDIO_INTENSITY_LABELS = { baja: 'Baja', media: 'Media', alta: 'Alta' };
+  const CARDIO_ACTIVITIES = {
+    caminadora: { label: 'Caminadora / Caminar', mets: { baja: 2.8, media: 4.3, alta: 6.0 } },
+    correr: { label: 'Correr', mets: { baja: 7.0, media: 9.8, alta: 11.8 } },
+    cuerda: { label: 'Saltar la cuerda', mets: { baja: 8.0, media: 11.0, alta: 12.3 } },
+    bicicleta: { label: 'Bicicleta', mets: { baja: 4.0, media: 6.8, alta: 10.0 } },
+    eliptica: { label: 'Elíptica', mets: { baja: 4.0, media: 5.0, alta: 7.5 } },
+    escaladora: { label: 'Escaladora', mets: { baja: 6.0, media: 8.5, alta: 10.5 } },
+    natacion: { label: 'Natación', mets: { baja: 5.8, media: 8.0, alta: 10.0 } },
+    remo: { label: 'Remo', mets: { baja: 4.8, media: 7.0, alta: 9.5 } },
+    hiit: { label: 'HIIT / Circuito', mets: { baja: 6.5, media: 9.0, alta: 12.0 } }
+  };
+
+  // -------------------- Base local de alimentos (respaldo offline de data/foods.json) --------------------
+  const FALLBACK_FOOD_DB = [
     { id: 'food_pollo_asado', name: 'Pechuga de pollo asada', base: '100g', unitLabel: 'g', kcal: 165, p: 31, c: 0, f: 3.6 },
     { id: 'food_pollo_crudo', name: 'Pechuga de pollo cruda', base: '100g', unitLabel: 'g', kcal: 120, p: 22.5, c: 0, f: 2.6 },
     { id: 'food_muslo_pollo', name: 'Muslo de pollo sin piel cocido', base: '100g', unitLabel: 'g', kcal: 209, p: 26, c: 0, f: 10.9 },
@@ -1407,6 +1422,7 @@
         setsByExercise: {}
       },
       sessions: [],
+      cardioSessions: [],
       completedWorkoutDates: {},
       nutritionGoal: { kcal: 2400, protein: 160, carbs: 260, fat: 75 },
       mealsByDate: {},
@@ -1589,9 +1605,11 @@
                 }
               : null;
             const validVideo = detectVideoPlatform(e.videoUrl);
-            const cat = e.catalogId && CATALOG_BY_ID.has(e.catalogId)
-              ? CATALOG_BY_ID.get(e.catalogId)
-              : CATALOG_BY_NAME.get(normalizeText(e.name));
+            const catByName = CATALOG_BY_NAME.get(normalizeText(e.name));
+            const catById = e.catalogId && CATALOG_BY_ID.has(e.catalogId) ? CATALOG_BY_ID.get(e.catalogId) : null;
+            const resolvedCatalogId = catByName
+              ? catByName.id
+              : (catById && normalizeText(catById.name) === normalizeText(e.name) ? catById.id : null);
             return {
               id: e.id,
               groupId: typeof e.groupId === 'string' ? e.groupId : (groups[0]?.id || ''),
@@ -1600,7 +1618,7 @@
               targetReps: String(e.targetReps || '10-12').trim().slice(0, 16),
               targetRir: String(e.targetRir || '1-2').trim().slice(0, 10),
               dayLabel: typeof e.dayLabel === 'string' ? e.dayLabel.trim().slice(0, 60) : '',
-              catalogId: cat ? cat.id : (typeof e.catalogId === 'string' ? e.catalogId : null),
+              catalogId: resolvedCatalogId,
               technique: tech,
               videoUrl: validVideo ? validVideo.url : ''
             };
@@ -1728,6 +1746,40 @@
           }))
       : [];
 
+    const cardioSessions = Array.isArray(raw.cardioSessions)
+      ? raw.cardioSessions
+          .filter((cs) => cs && typeof cs.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(cs.date))
+          .map((cs) => {
+            const actKey = CARDIO_ACTIVITIES[cs.activity] ? cs.activity : 'caminadora';
+            const intKey = ['baja', 'media', 'alta'].includes(cs.intensity) ? cs.intensity : 'media';
+            const mins = clamp(Math.round(Number(cs.minutes) || 0), 1, 600);
+            const dist = cs.distanceKm !== null && cs.distanceKm !== undefined && cs.distanceKm !== ''
+              ? Number(cs.distanceKm)
+              : null;
+            const met = Number.isFinite(Number(cs.met)) && Number(cs.met) > 0
+              ? Number(cs.met)
+              : CARDIO_ACTIVITIES[actKey].mets[intKey];
+            const weightUsedKg = Number.isFinite(Number(cs.weightUsedKg)) && Number(cs.weightUsedKg) > 0
+              ? Number(cs.weightUsedKg)
+              : (profile.weightKg || 70);
+            return {
+              id: cs.id,
+              date: cs.date,
+              activity: actKey,
+              activityLabel: String(cs.activityLabel || CARDIO_ACTIVITIES[actKey].label).slice(0, 50),
+              minutes: mins,
+              intensity: intKey,
+              distanceKm: Number.isFinite(dist) && dist > 0 ? Number(dist.toFixed(2)) : null,
+              met: Number(met.toFixed(2)),
+              weightUsedKg: Number(weightUsedKg.toFixed(1)),
+              kcal: Number.isFinite(Number(cs.kcal)) && Number(cs.kcal) >= 0
+                ? Math.round(Number(cs.kcal))
+                : Math.round(met * weightUsedKg * (mins / 60)),
+              createdAt: Number(cs.createdAt) || Date.now()
+            };
+          })
+      : [];
+
     return {
       version: 3,
       theme,
@@ -1737,6 +1789,7 @@
       exercises,
       draft,
       sessions,
+      cardioSessions,
       completedWorkoutDates,
       nutritionGoal,
       mealsByDate,
@@ -1808,6 +1861,16 @@
   let selectedFoodId = null;
   let mealAutoFoodId = null;
   let calcGoalType = state.profile.goalType || 'volumen';
+  let activeTrainMode = 'fuerza';
+  let activeCardioIntensity = 'media';
+  let lastExerciseMismatchKey = '';
+
+  // Base de alimentos cargada dinámicamente + resultados online (Open Food Facts)
+  let loadedFoodDb = FALLBACK_FOOD_DB;
+  let onlineFoodResults = [];
+  let onlineFoodQuery = '';
+  let onlineFoodLoading = false;
+  let onlineFoodError = '';
 
   // Onboarding temporal
   let obStep = 1;
@@ -2148,6 +2211,7 @@
     'calc-sex': { title: 'Sexo', search: false },
     'group-muscle': { title: 'Ilustración muscular', search: true, placeholder: 'Buscar músculo...', showMuscleThumb: true },
     'exercise-group': { title: 'Grupo muscular', search: false },
+    'cardio-activity': { title: 'Actividad de cardio', search: false },
     'calc-activity': { title: 'Nivel de actividad', search: false },
     'cf-base': { title: 'Base de cálculo', search: false }
   };
@@ -2833,7 +2897,7 @@
     if (kcalSubEl) kcalSubEl.textContent = `${fmtNum(kcalToday, 0)} / ${goalKcal} kcal`;
     document.getElementById('home-kpi-streak').textContent = String(weeklyStreak.weeks);
     const streakSubEl = document.getElementById('home-kpi-streak-sub');
-    if (streakSubEl) streakSubEl.textContent = `${weeklyStreak.currentWeekDone}/${weeklyStreak.goal} esta sem.`;
+    if (streakSubEl) streakSubEl.textContent = `${weeklyStreak.currentWeekDone} de ${weeklyStreak.goal} esta semana`;
     document.getElementById('home-kpi-week').textContent = String(weeklyStreak.currentWeekDone);
 
     // Anillo circular de progreso diario (50% entreno real + 50% calorías)
@@ -3229,6 +3293,89 @@
     showToast(`Objetivos de ${r.shortName} aplicados`);
   }
 
+  function setTrainMode(mode) {
+    activeTrainMode = mode === 'cardio' ? 'cardio' : 'fuerza';
+    document.querySelectorAll('[data-train-mode]').forEach((btn) => {
+      const isAct = btn.dataset.trainMode === activeTrainMode;
+      btn.classList.toggle('is-active', isAct);
+      btn.setAttribute('aria-selected', String(isAct));
+    });
+    const pFuerza = document.getElementById('train-panel-fuerza');
+    const pCardio = document.getElementById('train-panel-cardio');
+    if (pFuerza) pFuerza.hidden = activeTrainMode !== 'fuerza';
+    if (pCardio) pCardio.hidden = activeTrainMode !== 'cardio';
+    if (activeTrainMode === 'cardio') renderCardioPanel();
+  }
+
+  function updateCardioEstimate() {
+    const actSel = document.getElementById('cardio-activity');
+    const minsEl = document.getElementById('cardio-minutes');
+    const previewEl = document.getElementById('cardio-kcal-preview');
+    const metaEl = document.getElementById('cardio-estimate-meta');
+    const noteEl = document.getElementById('cardio-weight-note');
+    if (!actSel || !previewEl || !metaEl) return;
+
+    const act = CARDIO_ACTIVITIES[actSel.value] || CARDIO_ACTIVITIES.caminadora;
+    const met = act.mets[activeCardioIntensity] || act.mets.media;
+    const hasProfileWeight = Boolean(state.profile.weightKg && state.profile.weightKg > 0);
+    const weightKg = hasProfileWeight ? state.profile.weightKg : 70;
+    const mins = minsEl ? (parseDecimal(minsEl.value) || 0) : 0;
+    const kcal = mins > 0 ? Math.round(met * weightKg * (mins / 60)) : 0;
+
+    previewEl.textContent = `${fmtNum(kcal, 0)} kcal`;
+    metaEl.textContent = `MET ${met.toFixed(1)} · ${fmtNum(weightKg, 1)} kg`;
+    if (noteEl) noteEl.hidden = hasProfileWeight;
+  }
+
+  function renderCardioPanel() {
+    const actSel = document.getElementById('cardio-activity');
+    if (actSel) syncCustomSelect(actSel);
+    document.querySelectorAll('[data-cardio-intensity]').forEach((btn) => {
+      const act = btn.dataset.cardioIntensity === activeCardioIntensity;
+      btn.classList.toggle('is-active', act);
+      btn.setAttribute('aria-pressed', String(act));
+    });
+    updateCardioEstimate();
+
+    const dateStr = state.draft.date || toLocalISODate();
+    const list = (state.cardioSessions || [])
+      .filter((c) => c.date === dateStr)
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+    const totalMin = list.reduce((a, c) => a + (c.minutes || 0), 0);
+    const totalKcal = list.reduce((a, c) => a + (c.kcal || 0), 0);
+    const summaryEl = document.getElementById('cardio-day-summary');
+    if (summaryEl) summaryEl.textContent = `${totalMin} min · ${fmtNum(totalKcal, 0)} kcal`;
+
+    const listEl = document.getElementById('cardio-day-list');
+    if (!listEl) return;
+    if (!list.length) {
+      listEl.innerHTML = '<div class="empty-state"><strong>Sin cardio en esta fecha</strong>Completa el formulario y pulsa "Guardar cardio".</div>';
+      return;
+    }
+
+    listEl.innerHTML = list.map((c) => {
+      const distText = c.distanceKm ? ` · ${fmtNum(c.distanceKm, 1)} km` : '';
+      return `
+        <div class="cardio-item-card">
+          <div class="cardio-item-top">
+            <div class="cardio-item-title-row">
+              <span class="cardio-item-title">${escapeHtml(c.activityLabel || CARDIO_ACTIVITIES[c.activity]?.label || 'Cardio')}</span>
+              <span class="mini-pill">${escapeHtml(CARDIO_INTENSITY_LABELS[c.intensity] || 'Media')}</span>
+            </div>
+            <button type="button" class="icon-btn-tiny danger" data-delete-cardio="${escapeHtml(c.id)}" aria-label="Eliminar cardio">${icon('trash', 15)}</button>
+          </div>
+          <div class="cardio-item-meta">
+            <span>${c.minutes} min${distText}</span>
+            <span>·</span>
+            <span class="cardio-item-kcal">~${fmtNum(c.kcal, 0)} kcal</span>
+            <span>· MET ${fmtNum(c.met, 1)}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
   function renderTrainView() {
     renderRoutineSelector();
     updateTimerUI();
@@ -3237,6 +3384,9 @@
       state.draft.activeGroupId = state.groups[0]?.id || '';
     }
     document.getElementById('train-date').value = state.draft.date || toLocalISODate();
+    if (activeTrainMode === 'cardio') {
+      renderCardioPanel();
+    }
 
     // Carrusel de grupos musculares con imágenes anatómicas reales
     const groupsEl = document.getElementById('groups-list');
@@ -3371,12 +3521,12 @@
             </div>
           </div>
 
-          <div class="sets-head" aria-hidden="true">
+          <div class="sets-head">
             <span>SER</span>
             <span>PREVIA</span>
             <span>${unitUpper}</span>
             <span>REPS</span>
-            <span>RIR</span>
+            <span class="sets-head-rir">RIR<button type="button" class="rir-help-btn" data-action="open-rir-guide" aria-label="Qué es RIR" title="¿Qué es RIR?">?</button></span>
             <span>OK</span>
           </div>
 
@@ -3720,9 +3870,8 @@
     document.getElementById('tech-points').hidden = false;
 
     const ytQuery = encodeURIComponent(`como hacer ${ex.name} tecnica short`).replace(/%20/g, '+');
-    const ttQuery = encodeURIComponent(`como hacer ${ex.name} tecnica gym`);
     document.getElementById('link-tech-youtube').href = `https://www.youtube.com/results?search_query=${ytQuery}`;
-    document.getElementById('link-tech-tiktok').href = `https://www.tiktok.com/search?q=${ttQuery}`;
+    document.getElementById('link-tech-tiktok').href = `https://www.google.com/search?q=site%3Atiktok.com+como+hacer+${encodeURIComponent(ex.name)}+tecnica+gym`;
 
     document.getElementById('tech-video-url').value = ex.videoUrl || '';
     renderSavedVideoCard(ex.videoUrl || '');
@@ -4322,15 +4471,70 @@
     return ratio >= 0.85 && ratio <= 1.15;
   }
 
+  function stemEsWord(word) {
+    if (!word || word.length <= 3) return word;
+    if (word.endsWith('ces') && word.length > 4) return `${word.slice(0, -3)}z`;
+    if (word.endsWith('es') && word.length > 4 && /[lrndjz]$/.test(word.slice(0, -2))) {
+      return word.slice(0, -2);
+    }
+    if (word.endsWith('s') && word.length > 3) return word.slice(0, -1);
+    return word;
+  }
+
+  function matchesFoodQuery(food, rawQuery) {
+    const q = normalizeText(rawQuery);
+    if (!q) return true;
+    const tokens = q.split(/\s+/).filter(Boolean);
+    const aliasText = Array.isArray(food.aliases) ? food.aliases.join(' ') : '';
+    const hay = normalizeText(`${food.name} ${aliasText}`);
+    const hayStems = hay.split(/[\s,/()-]+/).filter(Boolean).map(stemEsWord);
+    return tokens.every((tk) => {
+      if (hay.includes(tk)) return true;
+      const st = stemEsWord(tk);
+      if (st.length >= 2 && hay.includes(st)) return true;
+      return hayStems.some((w) => w.startsWith(st));
+    });
+  }
+
+  async function loadFoodDatabase() {
+    try {
+      const resp = await fetch('./data/foods.json');
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (!Array.isArray(data) || !data.length) return;
+      loadedFoodDb = data
+        .filter((f) => f && typeof f.id === 'string' && typeof f.name === 'string')
+        .map((f) => ({
+          id: f.id,
+          name: f.name.trim(),
+          base: f.base === 'unidad' ? 'unidad' : '100g',
+          unitLabel: f.unitLabel || (f.base === 'unidad' ? 'unidad' : 'g'),
+          kcal: Math.max(0, Number(f.kcal) || 0),
+          p: Math.max(0, Number(f.p) || 0),
+          c: Math.max(0, Number(f.c) || 0),
+          f: Math.max(0, Number(f.f) || 0),
+          aliases: Array.isArray(f.aliases) ? f.aliases.map((a) => String(a)) : []
+        }));
+      const searchEl = document.getElementById('food-search');
+      if (document.getElementById('food-results')) {
+        renderFoodResults(searchEl ? searchEl.value : '');
+      }
+    } catch (_err) {
+      // Mantiene FALLBACK_FOOD_DB silenciosamente si falla lectura (p. ej. file://)
+    }
+  }
+
   function getAllFoods() {
     return [
       ...state.customFoods.map((f) => ({ ...f, isCustom: true })),
-      ...FOOD_DB.map((f) => ({ ...f, isCustom: false }))
+      ...loadedFoodDb.map((f) => ({ ...f, isCustom: false }))
     ];
   }
 
   function findFoodById(id) {
-    return getAllFoods().find((f) => f.id === id) || null;
+    return getAllFoods().find((f) => f.id === id)
+      || onlineFoodResults.find((f) => f.id === id)
+      || null;
   }
 
   function renderNutritionWeekStrip() {
@@ -4376,15 +4580,144 @@
     `;
   }
 
+  function renderOnlineFoodSection(rawQuery = '') {
+    const wrap = document.getElementById('food-online-wrap');
+    if (!wrap) return;
+    const trimmed = String(rawQuery || '').trim();
+    if (trimmed.length < 3) {
+      wrap.hidden = true;
+      wrap.innerHTML = '';
+      if (onlineFoodResults.length || onlineFoodQuery || onlineFoodError) {
+        onlineFoodResults = [];
+        onlineFoodQuery = '';
+        onlineFoodError = '';
+      }
+      return;
+    }
+
+    wrap.hidden = false;
+    const qNorm = normalizeText(trimmed);
+    const matchesCurrentQuery = onlineFoodQuery === qNorm;
+    let bodyHtml = '';
+
+    if (onlineFoodError && matchesCurrentQuery) {
+      bodyHtml = `<p class="muted-text" style="padding:2px 2px 0;">${escapeHtml(onlineFoodError)}</p>`;
+    } else if (matchesCurrentQuery && onlineFoodResults.length > 0) {
+      bodyHtml = onlineFoodResults.map((f) => `
+        <div class="food-item-row">
+          <button type="button" class="food-item-btn" data-select-food="${escapeHtml(f.id)}">
+            <span class="food-item-name">
+              ${escapeHtml(f.name)}
+              <span class="food-online-badge">Online</span>
+            </span>
+            <span class="food-item-meta">${fmtNum(f.kcal, 0)}\u00A0kcal · Prot.\u00A0${fmtNum(f.p, 1)}\u00A0g · Carbos\u00A0${fmtNum(f.c, 1)}\u00A0g · Grasas\u00A0${fmtNum(f.f, 1)}\u00A0g / 100\u00A0g</span>
+          </button>
+        </div>
+      `).join('');
+    } else if (matchesCurrentQuery && !onlineFoodLoading) {
+      bodyHtml = '<p class="muted-text" style="padding:2px 2px 0;">Sin resultados válidos en Open Food Facts.</p>';
+    }
+
+    wrap.innerHTML = `
+      <button type="button" class="btn-online-search" id="btn-search-online-food" ${onlineFoodLoading ? 'disabled' : ''}>
+        ${icon('globe', 16)}
+        <span>${onlineFoodLoading ? 'Buscando en Open Food Facts...' : 'Buscar en internet (Open Food Facts)'}</span>
+      </button>
+      ${bodyHtml}
+    `;
+  }
+
+  async function searchOpenFoodFacts(rawQuery) {
+    const trimmed = String(rawQuery || '').trim();
+    if (trimmed.length < 3) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      onlineFoodQuery = normalizeText(trimmed);
+      onlineFoodResults = [];
+      onlineFoodError = 'Sin conexión a internet.';
+      renderOnlineFoodSection(trimmed);
+      showToast('Sin conexión a internet', true);
+      return;
+    }
+
+    onlineFoodLoading = true;
+    onlineFoodError = '';
+    onlineFoodQuery = normalizeText(trimmed);
+    onlineFoodResults = [];
+    renderOnlineFoodSection(trimmed);
+
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 10000) : null;
+
+    try {
+      const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(trimmed)}&search_simple=1&action=process&json=1&page_size=8&lc=es`;
+      const resp = await fetch(url, controller ? { signal: controller.signal } : undefined);
+      if (!resp.ok) throw new Error('HTTP error');
+      const json = await resp.json();
+      const products = Array.isArray(json.products) ? json.products : [];
+      const seen = new Set();
+
+      onlineFoodResults = products.map((prod, idx) => {
+        const rawName = (prod.product_name_es || prod.product_name || '').trim();
+        if (!rawName) return null;
+        const n = prod.nutriments || {};
+        let kcal = Number(n['energy-kcal_100g']);
+        if (!Number.isFinite(kcal) || kcal < 0) kcal = Number(n['energy-kcal']);
+        if (!Number.isFinite(kcal) || kcal < 0) {
+          const kj = Number(n.energy_100g);
+          if (Number.isFinite(kj) && kj >= 0) kcal = kj / 4.184;
+        }
+        const p = Number(n.proteins_100g);
+        const c = Number(n.carbohydrates_100g);
+        const f = Number(n.fat_100g);
+        if (!Number.isFinite(kcal) || kcal <= 0 || kcal > 1000) return null;
+        const safeP = Number.isFinite(p) && p >= 0 && p <= 100 ? p : 0;
+        const safeC = Number.isFinite(c) && c >= 0 && c <= 100 ? c : 0;
+        const safeF = Number.isFinite(f) && f >= 0 && f <= 100 ? f : 0;
+        const brand = (prod.brands || '').split(',')[0].trim();
+        const label = brand ? `${rawName} (${brand})` : rawName;
+        const key = normalizeText(label);
+        if (seen.has(key)) return null;
+        seen.add(key);
+        return {
+          id: `off_${prod.code || idx}_${idx}`,
+          name: label.slice(0, 60),
+          base: '100g',
+          unitLabel: 'g',
+          kcal: Math.round(kcal),
+          p: Number(safeP.toFixed(1)),
+          c: Number(safeC.toFixed(1)),
+          f: Number(safeF.toFixed(1)),
+          isCustom: false,
+          isOnline: true
+        };
+      }).filter(Boolean).slice(0, 8);
+    } catch (_err) {
+      onlineFoodResults = [];
+      onlineFoodError = 'Sin conexión a internet.';
+      showToast('Sin conexión a internet', true);
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+      onlineFoodLoading = false;
+      renderOnlineFoodSection(document.getElementById('food-search')?.value || trimmed);
+    }
+  }
+
   function renderFoodResults(query = '') {
     const q = normalizeText(query);
     const listEl = document.getElementById('food-results');
-    const filtered = getAllFoods()
-      .filter((f) => !q || normalizeText(f.name).includes(q))
-      .slice(0, 8);
+    const matched = getAllFoods().filter((f) => matchesFoodQuery(f, query));
+    if (q) {
+      matched.sort((a, b) => {
+        const aStarts = normalizeText(a.name).startsWith(q) ? 0 : 1;
+        const bStarts = normalizeText(b.name).startsWith(q) ? 0 : 1;
+        return aStarts - bStarts;
+      });
+    }
+    const filtered = matched.slice(0, 12);
 
     if (!filtered.length) {
-      listEl.innerHTML = '<p class="muted-text" style="padding:6px 2px;">Sin resultados. Usa "+ Alimento propio".</p>';
+      listEl.innerHTML = '<p class="muted-text" style="padding:6px 2px;">Sin resultados locales. Usa "+ Alimento propio" o busca en internet.</p>';
+      renderOnlineFoodSection(query);
       return;
     }
 
@@ -4403,6 +4736,7 @@
         </div>
       `;
     }).join('');
+    renderOnlineFoodSection(query);
   }
 
   function renderSelectedFoodPanel() {
@@ -4420,7 +4754,7 @@
     panel.hidden = false;
     panel.innerHTML = `
       <div class="food-selected-head">
-        <strong>${escapeHtml(food.name)}</strong>
+        <strong>${escapeHtml(food.name)}${food.isOnline ? '<span class="food-online-badge">Online</span>' : ''}</strong>
         <button type="button" class="icon-btn-tiny" id="btn-food-clear" aria-label="Cerrar">${icon('close', 16)}</button>
       </div>
       <div class="qty-row">
@@ -4431,6 +4765,7 @@
         ${chips.map((c) => `<button type="button" class="qty-chip" data-qty-chip="${c}">${c}${escapeHtml(food.unitLabel === 'g' ? 'g' : ` ${food.unitLabel}`)}</button>`).join('')}
       </div>
       <div class="food-preview-pills" id="food-preview-pills"></div>
+      ${food.isOnline ? `<div class="food-online-save-row"><button type="button" class="btn btn-secondary btn-sm btn-save-online-food" id="btn-food-save-custom">Guardar como alimento propio</button></div>` : ''}
       <div class="quick-meal-actions">
         <label class="check-inline" for="food-save-fav">
           <input type="checkbox" id="food-save-fav">
@@ -4757,7 +5092,8 @@
 
     for (let day = 1; day <= daysInMonth; day++) {
       const iso = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      const hasTraining = state.sessions.some((s) => s.date === iso);
+      const hasTraining = state.sessions.some((s) => s.date === iso)
+        || (state.cardioSessions || []).some((c) => c.date === iso);
       const hasFood = getMealsForDate(iso).length > 0;
       const goalMet = isKcalGoalMet(iso);
 
@@ -4784,13 +5120,14 @@
   function renderCalendarDayDetail(iso) {
     const detailEl = document.getElementById('cal-day-detail');
     const daySessions = state.sessions.filter((s) => s.date === iso);
+    const dayCardio = (state.cardioSessions || []).filter((c) => c.date === iso);
     const dayMeals = getMealsForDate(iso);
     const totals = computeDayNutritionTotals(iso);
     const goalMet = isKcalGoalMet(iso);
     const u = unitLabel();
 
     let trainingHtml = '';
-    if (!daySessions.length) {
+    if (!daySessions.length && !dayCardio.length) {
       trainingHtml = '<p class="muted-text">No hubo entrenamiento guardado en esta fecha.</p>';
     } else {
       trainingHtml = daySessions.map((ses) => {
@@ -4815,6 +5152,29 @@
           </div>
         `;
       }).join('');
+
+      if (dayCardio.length) {
+        trainingHtml += dayCardio.map((c) => {
+          const distText = c.distanceKm ? ` · ${fmtNum(c.distanceKm, 1)} km` : '';
+          return `
+            <div class="cardio-item-card is-compact">
+              <div class="cardio-item-top">
+                <div class="cardio-item-title-row">
+                  <span class="tag">Cardio</span>
+                  <span class="cardio-item-title">${escapeHtml(c.activityLabel || CARDIO_ACTIVITIES[c.activity]?.label || 'Cardio')}</span>
+                  <span class="mini-pill">${escapeHtml(CARDIO_INTENSITY_LABELS[c.intensity] || 'Media')}</span>
+                </div>
+                <button type="button" class="icon-btn-tiny danger" data-cal-del-cardio="${escapeHtml(c.id)}" aria-label="Borrar cardio" title="Borrar">${icon('trash', 15)}</button>
+              </div>
+              <div class="cardio-item-meta">
+                <span>${c.minutes} min${distText}</span>
+                <span>·</span>
+                <span class="cardio-item-kcal">~${fmtNum(c.kcal, 0)} kcal</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
     }
 
     let foodHtml = '';
@@ -4848,7 +5208,7 @@
       <div class="day-detail-header">
         <div>
           <h3 class="day-detail-title">${escapeHtml(formatDateLong(iso))}</h3>
-          <p class="muted-text">${daySessions.length} sesiones · ${dayMeals.length} comidas</p>
+          <p class="muted-text">${daySessions.length} sesiones${dayCardio.length ? ` · ${dayCardio.length} cardio` : ''} · ${dayMeals.length} comidas</p>
         </div>
         <div class="inline-actions">
           <button type="button" class="btn btn-secondary btn-sm" data-jump="entrenar" data-date="${iso}">+ Entreno</button>
@@ -5186,7 +5546,83 @@
       );
     });
 
-    // --- Entreno: rutina y cronómetro ---
+    // --- Entreno: modo Fuerza | Cardio, rutina y cronómetro ---
+    document.querySelectorAll('[data-train-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => setTrainMode(btn.dataset.trainMode));
+    });
+    document.getElementById('cardio-activity').addEventListener('change', updateCardioEstimate);
+    document.getElementById('cardio-minutes').addEventListener('input', updateCardioEstimate);
+    document.querySelectorAll('[data-cardio-intensity]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeCardioIntensity = btn.dataset.cardioIntensity;
+        document.querySelectorAll('[data-cardio-intensity]').forEach((b) => {
+          const act = b.dataset.cardioIntensity === activeCardioIntensity;
+          b.classList.toggle('is-active', act);
+          b.setAttribute('aria-pressed', String(act));
+        });
+        updateCardioEstimate();
+      });
+    });
+    document.getElementById('form-cardio').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const actKey = CARDIO_ACTIVITIES[document.getElementById('cardio-activity').value]
+        ? document.getElementById('cardio-activity').value
+        : 'caminadora';
+      const minutes = parseDecimal(document.getElementById('cardio-minutes').value);
+      if (!Number.isFinite(minutes) || minutes <= 0) {
+        showToast('Ingresa una duración mayor a 0 minutos', true);
+        return;
+      }
+      const distRaw = document.getElementById('cardio-distance').value.trim();
+      const distNum = distRaw === '' ? null : parseDecimal(distRaw);
+      const distanceKm = Number.isFinite(distNum) && distNum > 0 ? Number(distNum.toFixed(2)) : null;
+      const act = CARDIO_ACTIVITIES[actKey];
+      const met = act.mets[activeCardioIntensity] || act.mets.media;
+      const weightUsedKg = state.profile.weightKg && state.profile.weightKg > 0 ? state.profile.weightKg : 70;
+      const roundedMins = clamp(Math.round(minutes), 1, 600);
+      const kcal = Math.round(met * weightUsedKg * (roundedMins / 60));
+      const dateStr = state.draft.date || toLocalISODate();
+
+      if (!Array.isArray(state.cardioSessions)) state.cardioSessions = [];
+      state.cardioSessions.push({
+        id: uid('cardio'),
+        date: dateStr,
+        activity: actKey,
+        activityLabel: act.label,
+        minutes: roundedMins,
+        intensity: activeCardioIntensity,
+        distanceKm,
+        met,
+        weightUsedKg,
+        kcal,
+        createdAt: Date.now()
+      });
+      saveState();
+      selectedCalendarDate = dateStr;
+      document.getElementById('cardio-minutes').value = '';
+      document.getElementById('cardio-distance').value = '';
+      renderCardioPanel();
+      showToast(`Cardio guardado (~${fmtNum(kcal, 0)} kcal)`);
+    });
+    document.getElementById('cardio-day-list').addEventListener('click', (e) => {
+      const delBtn = e.target.closest('[data-delete-cardio]');
+      if (!delBtn) return;
+      const cid = delBtn.dataset.deleteCardio;
+      askConfirm('Eliminar cardio', 'Se eliminará este registro de cardio.', () => {
+        state.cardioSessions = (state.cardioSessions || []).filter((c) => c.id !== cid);
+        saveState();
+        renderCardioPanel();
+        showToast('Cardio eliminado');
+      }, 'Eliminar');
+    });
+
+    // Guía rápida de RIR (?) desde tabla de series y modal de editar ejercicio
+    document.addEventListener('click', (e) => {
+      if (e.target.closest('[data-action="open-rir-guide"]')) {
+        openDialog('modal-rir-guide');
+      }
+    });
+
     document.getElementById('routine-select').addEventListener('change', (e) => {
       requestRoutineSwitch(e.target.value, e.target);
     });
@@ -5359,38 +5795,75 @@
         showToast('Completa nombre y grupo', true);
         return;
       }
-      if (id) {
-        const ex = state.exercises.find((x) => x.id === id);
-        if (ex) {
-          ex.name = name;
-          ex.groupId = groupId;
-          ex.targetSets = targetSets;
-          ex.targetReps = targetReps;
-          ex.targetRir = targetRir;
-          const ds = ensureDraftSets(ex);
-          while (ds.length < targetSets) ds.push({ weightKg: null, reps: null, rir: null, note: '', done: false });
+
+      const cat = CATALOG_BY_NAME.get(normalizeText(name)) || null;
+      const commitExerciseSave = (finalGroupId) => {
+        lastExerciseMismatchKey = '';
+        if (id) {
+          const ex = state.exercises.find((x) => x.id === id);
+          if (ex) {
+            ex.name = name;
+            ex.groupId = finalGroupId;
+            ex.targetSets = targetSets;
+            ex.targetReps = targetReps;
+            ex.targetRir = targetRir;
+            // Actualiza catalogId según coincidencia real; null si es nombre personalizado
+            ex.catalogId = cat ? cat.id : null;
+            const ds = ensureDraftSets(ex);
+            while (ds.length < targetSets) ds.push({ weightKg: null, reps: null, rir: null, note: '', done: false });
+          }
+          state.draft.activeGroupId = finalGroupId;
+          showToast('Ejercicio actualizado');
+        } else {
+          state.exercises.push({
+            id: uid('ex'),
+            groupId: finalGroupId,
+            name,
+            targetSets,
+            targetReps,
+            targetRir,
+            catalogId: cat ? cat.id : null,
+            technique: null,
+            videoUrl: ''
+          });
+          state.draft.activeGroupId = finalGroupId;
+          showToast('Ejercicio creado');
         }
-        state.draft.activeGroupId = groupId;
-        showToast('Ejercicio actualizado');
-      } else {
-        const cat = CATALOG_BY_NAME.get(normalizeText(name));
-        state.exercises.push({
-          id: uid('ex'),
-          groupId,
-          name,
-          targetSets,
-          targetReps,
-          targetRir,
-          catalogId: cat ? cat.id : null,
-          technique: null,
-          videoUrl: ''
-        });
-        state.draft.activeGroupId = groupId;
-        showToast('Ejercicio creado');
+        saveState();
+        closeDialog(document.getElementById('modal-exercise'));
+        refreshAll();
+      };
+
+      const targetGroup = getGroupById(groupId);
+      const allowedKeys = getAllowedCatalogKeysForGroup(targetGroup);
+      const mismatchKey = `${id || 'new'}|${normalizeText(name)}|${groupId}`;
+
+      if (cat && targetGroup && !allowedKeys.includes(cat.muscleKey) && lastExerciseMismatchKey !== mismatchKey) {
+        const expectedLabel = MUSCLE_LABELS[cat.muscleKey] || cat.muscleKey;
+        const existingDest = state.groups.find((g) => resolveCanonicalMuscleKey(g.muscle, g.name) === cat.muscleKey)
+          || (cat.muscleKey === 'hombro-posterior'
+            ? state.groups.find((g) => resolveCanonicalMuscleKey(g.muscle, g.name) === 'hombros')
+            : null);
+        const destName = existingDest ? existingDest.name : expectedLabel;
+        lastExerciseMismatchKey = mismatchKey;
+
+        askConfirm(
+          'Grupo muscular distinto',
+          `"${cat.name}" pertenece a ${expectedLabel}. ¿Moverlo a ${destName} automáticamente?`,
+          () => {
+            let finalGroup = existingDest;
+            if (!finalGroup) {
+              finalGroup = { id: uid('grp'), name: expectedLabel, muscle: cat.muscleKey };
+              state.groups.push(finalGroup);
+            }
+            commitExerciseSave(finalGroup.id);
+          },
+          'Mover y guardar'
+        );
+        return;
       }
-      saveState();
-      closeDialog(document.getElementById('modal-exercise'));
-      refreshAll();
+
+      commitExerciseSave(groupId);
     });
 
     // Delegación en ejercicios
@@ -5794,6 +6267,17 @@
     });
 
     document.getElementById('food-search').addEventListener('input', (e) => renderFoodResults(e.target.value));
+    document.getElementById('food-online-wrap').addEventListener('click', (e) => {
+      if (e.target.closest('#btn-search-online-food')) {
+        searchOpenFoodFacts(document.getElementById('food-search').value);
+        return;
+      }
+      const sel = e.target.closest('[data-select-food]');
+      if (sel) {
+        selectedFoodId = sel.dataset.selectFood;
+        renderSelectedFoodPanel();
+      }
+    });
     document.getElementById('food-results').addEventListener('click', (e) => {
       const delBtn = e.target.closest('[data-delete-custom-food]');
       if (delBtn) {
@@ -5821,6 +6305,27 @@
     });
     document.getElementById('food-selected').addEventListener('click', (e) => {
       if (e.target.closest('#btn-food-clear')) { selectedFoodId = null; renderSelectedFoodPanel(); return; }
+      if (e.target.closest('#btn-food-save-custom')) {
+        const food = selectedFoodId ? findFoodById(selectedFoodId) : null;
+        if (!food) return;
+        const nf = {
+          id: uid('cfood'),
+          name: food.name.slice(0, 60),
+          base: food.base === 'unidad' ? 'unidad' : '100g',
+          unitLabel: food.unitLabel || (food.base === 'unidad' ? 'unidad' : 'g'),
+          kcal: Math.max(0, Number(food.kcal) || 0),
+          p: Math.max(0, Number(food.p) || 0),
+          c: Math.max(0, Number(food.c) || 0),
+          f: Math.max(0, Number(food.f) || 0)
+        };
+        state.customFoods.push(nf);
+        saveState();
+        selectedFoodId = nf.id;
+        renderFoodResults(document.getElementById('food-search').value);
+        renderSelectedFoodPanel();
+        showToast('Guardado en tus alimentos propios');
+        return;
+      }
       const chip = e.target.closest('[data-qty-chip]');
       if (chip) {
         const qi = document.getElementById('food-qty-input');
@@ -5951,7 +6456,7 @@
       const q = normalizeText(e.target.value);
       const list = document.getElementById('meal-food-suggestions');
       if (!q) { list.hidden = true; list.innerHTML = ''; return; }
-      const matches = getAllFoods().filter((f) => normalizeText(f.name).includes(q)).slice(0, 6);
+      const matches = getAllFoods().filter((f) => matchesFoodQuery(f, e.target.value)).slice(0, 6);
       if (!matches.length) {
         list.hidden = false;
         list.innerHTML = '<span class="muted-text" style="padding:6px;">Sin coincidencias. Escribe los datos manualmente.</span>';
@@ -6070,6 +6575,17 @@
         if (m) openMealModal('edit-meal', m, dStr);
         return;
       }
+      const delCardio = e.target.closest('[data-cal-del-cardio]');
+      if (delCardio) {
+        const cid = delCardio.dataset.calDelCardio;
+        askConfirm('Borrar cardio', 'Se eliminará este registro de cardio del calendario.', () => {
+          state.cardioSessions = (state.cardioSessions || []).filter((c) => c.id !== cid);
+          saveState();
+          refreshAll();
+          showToast('Cardio eliminado');
+        }, 'Borrar');
+        return;
+      }
       const delMeal = e.target.closest('[data-cal-del-meal]');
       if (delMeal) {
         const dStr = delMeal.dataset.calMealDate;
@@ -6110,6 +6626,7 @@
       initSplashOverlay();
       switchTab('inicio');
       syncAllCustomSelects();
+      loadFoodDatabase();
       registerServiceWorker();
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden) refreshTimeSensitiveUI();

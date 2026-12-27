@@ -97,7 +97,7 @@
           <div class="kpi-tile">
             <div class="kpi-tile-head">
               <span class="kpi-tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5h11M6.5 17.5h11M3 10h2v4H3zM5 8h2.5v8H5zM16.5 8H19v8h-2.5zM19 10h2v4h-2zM7.5 12h9"/></svg>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="6.5" y1="12" x2="17.5" y2="12"/><rect x="4" y="6.5" width="2.5" height="11" rx="1"/><rect x="1.5" y="8.5" width="2.5" height="7" rx="1"/><rect x="17.5" y="6.5" width="2.5" height="11" rx="1"/><rect x="20" y="8.5" width="2.5" height="7" rx="1"/></svg>
               </span>
               <span class="kpi-tile-label">Series hoy</span>
             </div>
@@ -121,14 +121,14 @@
               <span class="kpi-tile-label">Racha (semanas)</span>
             </div>
             <strong class="kpi-tile-value" id="home-kpi-streak">0</strong>
-            <span class="kpi-tile-sub" id="home-kpi-streak-sub">0/5 esta sem.</span>
+            <span class="kpi-tile-sub" id="home-kpi-streak-sub">0 de 5 esta semana</span>
           </div>
           <div class="kpi-tile">
             <div class="kpi-tile-head">
               <span class="kpi-tile-icon icon-purple" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
               </span>
-              <span class="kpi-tile-label">Entrenos sem.</span>
+              <span class="kpi-tile-label">Entrenos semanales</span>
             </div>
             <strong class="kpi-tile-value" id="home-kpi-week">0</strong>
           </div>
@@ -168,7 +168,7 @@
         <!-- Acciones rápidas -->
         <div class="quick-actions-grid">
           <button type="button" class="quick-action-btn is-primary" data-goto-tab="entrenar">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5h11M6.5 17.5h11M3 10h2v4H3zM5 8h2.5v8H5zM16.5 8H19v8h-2.5zM19 10h2v4h-2zM7.5 12h9"/></svg>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6.5" y1="12" x2="17.5" y2="12"/><rect x="4" y="6.5" width="2.5" height="11" rx="1"/><rect x="1.5" y="8.5" width="2.5" height="7" rx="1"/><rect x="17.5" y="6.5" width="2.5" height="11" rx="1"/><rect x="20" y="8.5" width="2.5" height="7" rx="1"/></svg>
             <span>Iniciar entreno</span>
           </button>
           <button type="button" class="quick-action-btn" data-goto-tab="nutricion">
@@ -201,6 +201,13 @@
           <button type="button" class="btn btn-secondary btn-xs" id="btn-train-back-today">Volver a hoy</button>
         </div>
 
+        <!-- Selector Fuerza | Cardio -->
+        <div class="segmented segmented-2 train-mode-switch" role="tablist" aria-label="Tipo de entrenamiento">
+          <button type="button" class="seg-btn is-active" role="tab" id="train-tab-fuerza" data-train-mode="fuerza" aria-selected="true" aria-controls="train-panel-fuerza">Fuerza</button>
+          <button type="button" class="seg-btn" role="tab" id="train-tab-cardio" data-train-mode="cardio" aria-selected="false" aria-controls="train-panel-cardio">Cardio</button>
+        </div>
+
+        <div id="train-panel-fuerza" class="train-mode-panel" role="tabpanel" aria-labelledby="train-tab-fuerza">
         <!-- Selector de rutina objetivo + Guía de rutina -->
         <div class="routine-bar">
           <label class="sr-only" for="routine-select">Metodología de entrenamiento</label>
@@ -291,6 +298,73 @@
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
               <span>Finalizar entreno</span>
             </button>
+          </div>
+        </div>
+        </div>
+
+        <!-- Panel Cardio (cálculo estimado por METs) -->
+        <div id="train-panel-cardio" class="train-mode-panel" role="tabpanel" aria-labelledby="train-tab-cardio" hidden>
+          <form class="card cardio-form" id="form-cardio" novalidate>
+            <div class="card-row-header">
+              <h3 class="card-title">Registrar cardio</h3>
+              <span class="muted-text" style="font-size:0.74rem;">Estimación por METs</span>
+            </div>
+
+            <div class="form-field">
+              <label class="field-label" for="cardio-activity">Actividad</label>
+              <select id="cardio-activity" hidden tabindex="-1" aria-hidden="true">
+                <option value="caminadora">Caminadora / Caminar</option>
+                <option value="correr">Correr</option>
+                <option value="cuerda">Saltar la cuerda</option>
+                <option value="bicicleta">Bicicleta</option>
+                <option value="eliptica">Elíptica</option>
+                <option value="escaladora">Escaladora</option>
+                <option value="natacion">Natación</option>
+                <option value="remo">Remo</option>
+                <option value="hiit">HIIT / Circuito</option>
+              </select>
+              <button type="button" class="input custom-select-trigger" data-select-for="cardio-activity" aria-haspopup="listbox">
+                <span class="cs-trigger-label">Caminadora / Caminar</span>
+                <svg class="cs-trigger-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+            </div>
+
+            <div class="two-col-grid">
+              <div class="form-field">
+                <label class="field-label" for="cardio-minutes">Duración (min)</label>
+                <input type="number" inputmode="numeric" step="1" min="1" data-int id="cardio-minutes" class="input input-num" placeholder="30">
+              </div>
+              <div class="form-field">
+                <label class="field-label" for="cardio-distance">Distancia opcional (km)</label>
+                <input type="number" inputmode="decimal" step="0.1" min="0" id="cardio-distance" class="input input-num" placeholder="0">
+              </div>
+            </div>
+
+            <div class="form-field">
+              <span class="field-label">Intensidad</span>
+              <div class="segmented segmented-3" role="group" aria-label="Intensidad del cardio">
+                <button type="button" class="seg-btn" data-cardio-intensity="baja" aria-pressed="false">Baja</button>
+                <button type="button" class="seg-btn is-active" data-cardio-intensity="media" aria-pressed="true">Media</button>
+                <button type="button" class="seg-btn" data-cardio-intensity="alta" aria-pressed="false">Alta</button>
+              </div>
+            </div>
+
+            <div class="cardio-estimate-box" aria-live="polite">
+              <span class="cardio-estimate-label">Calorías estimadas quemadas</span>
+              <strong class="cardio-estimate-val" id="cardio-kcal-preview">0 kcal</strong>
+              <span class="cardio-estimate-meta" id="cardio-estimate-meta">MET 4.3 · 70 kg</span>
+              <p class="cardio-weight-note" id="cardio-weight-note" hidden>Usando 70 kg por defecto. Configura tu peso en Perfil para mayor precisión.</p>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block" id="btn-save-cardio">Guardar cardio</button>
+          </form>
+
+          <div class="cardio-history-block">
+            <div class="subsection-header">
+              <h3 class="subsection-title">Cardio del día</h3>
+              <span class="muted-text" id="cardio-day-summary">0 min · 0 kcal</span>
+            </div>
+            <div class="cardio-list" id="cardio-day-list"></div>
           </div>
         </div>
       </section>
@@ -449,6 +523,7 @@
               <input type="search" id="food-search" class="input" placeholder="Buscar pollo, arroz, huevo, plátano..." autocomplete="off">
             </div>
             <div class="food-results" id="food-results"></div>
+            <div class="food-online-wrap" id="food-online-wrap" hidden></div>
             <div class="food-selected" id="food-selected" hidden></div>
           </div>
 
@@ -547,7 +622,7 @@
       </button>
 
       <button type="button" class="nav-item" role="tab" id="tab-entrenar" aria-controls="view-entrenar" aria-selected="false" data-tab="entrenar">
-        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5h11M6.5 17.5h11M3 10h2v4H3zM5 8h2.5v8H5zM16.5 8H19v8h-2.5zM19 10h2v4h-2zM7.5 12h9"/></svg>
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6.5" y1="12" x2="17.5" y2="12"/><rect x="4" y="6.5" width="2.5" height="11" rx="1"/><rect x="1.5" y="8.5" width="2.5" height="7" rx="1"/><rect x="17.5" y="6.5" width="2.5" height="11" rx="1"/><rect x="20" y="8.5" width="2.5" height="7" rx="1"/></svg>
         <span>Entreno</span>
       </button>
 
@@ -861,7 +936,7 @@
           </div>
           <p class="settings-hint">FITWIN · Almacenamiento local offline. Los pesos se guardan internamente en kg y se convierten automáticamente entre kg y lb.</p>
           <div class="app-version-footer" aria-label="Versión de la aplicación">
-            <span class="app-version-badge">v3.5.2</span>
+            <span class="app-version-badge">v3.6.0</span>
           </div>
         </div>
       </div>
@@ -1038,11 +1113,14 @@
             <input type="number" inputmode="numeric" step="1" min="0" data-int id="exercise-sets" class="input input-num" placeholder="3">
           </div>
           <div class="form-field">
-            <label class="field-label" for="exercise-reps">Reps obj.</label>
+            <label class="field-label" for="exercise-reps">Repeticiones</label>
             <input type="text" id="exercise-reps" class="input input-num" placeholder="8-12" maxlength="16">
           </div>
           <div class="form-field">
-            <label class="field-label" for="exercise-rir">RIR obj.</label>
+            <div class="field-label-row">
+              <label class="field-label" for="exercise-rir">RIR objetivo</label>
+              <button type="button" class="rir-help-btn" id="btn-rir-guide-modal" data-action="open-rir-guide" aria-label="Qué es RIR" title="¿Qué es RIR?">?</button>
+            </div>
             <input type="text" id="exercise-rir" class="input input-num" placeholder="1-2" maxlength="10">
           </div>
         </div>
@@ -1098,7 +1176,7 @@
         <button type="button" class="btn btn-secondary btn-sm btn-block" id="btn-tech-edit-toggle">Editar guía</button>
 
         <div class="tech-videos-section">
-          <h3 class="settings-section-title">Videos reales</h3>
+          <h3 class="settings-section-title">Ver tutoriales</h3>
           <div class="two-col-grid">
             <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" id="link-tech-youtube">Buscar en YouTube</a>
             <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" id="link-tech-tiktok">Buscar en TikTok</a>
@@ -1380,6 +1458,54 @@
           <button type="submit" class="btn btn-primary">Guardar alimento</button>
         </div>
       </form>
+    </div>
+  </dialog>
+
+  <!-- Modal Guía rápida de RIR -->
+  <dialog class="modal" id="modal-rir-guide" aria-labelledby="modal-rir-guide-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-rir-guide-title">¿Qué es RIR?</h2>
+        <button type="button" class="icon-btn-tiny" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-text"><strong>RIR</strong> significa <strong>Repeticiones en Recámara</strong>: cuántas repeticiones más podrías haber hecho con buena técnica antes de llegar al fallo muscular.</p>
+        <div class="rir-scale-list">
+          <div class="rir-scale-item">
+            <span class="rir-badge rir-badge-0">RIR 0</span>
+            <div class="rir-scale-copy">
+              <strong>Al fallo técnico</strong>
+              <span>No sale ni una repetición más manteniendo buena técnica.</span>
+            </div>
+          </div>
+          <div class="rir-scale-item">
+            <span class="rir-badge rir-badge-1">RIR 1</span>
+            <div class="rir-scale-copy">
+              <strong>Casi al fallo</strong>
+              <span>Te quedaría 1 repetición en reserva antes de fallar.</span>
+            </div>
+          </div>
+          <div class="rir-scale-item">
+            <span class="rir-badge rir-badge-2">RIR 2</span>
+            <div class="rir-scale-copy">
+              <strong>Serie muy exigente y controlada</strong>
+              <span>Ideal en ejercicios básicos pesados para sumar volumen seguro.</span>
+            </div>
+          </div>
+          <div class="rir-scale-item">
+            <span class="rir-badge rir-badge-3">RIR 3+</span>
+            <div class="rir-scale-copy">
+              <strong>Intensidad moderada</strong>
+              <span>Útil en series de aproximación, calentamiento o técnica.</span>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-primary btn-block" data-close-dialog>Entendido</button>
+        </div>
+      </div>
     </div>
   </dialog>
 

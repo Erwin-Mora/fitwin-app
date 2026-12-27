@@ -1327,8 +1327,8 @@ input[type="number"] {
 }
 
 .group-card {
-  width: 108px;
-  min-width: 108px;
+  width: 112px;
+  min-width: 112px;
   flex-shrink: 0;
   border: 1.5px solid var(--border);
   background: var(--card);
@@ -1367,13 +1367,18 @@ input[type="number"] {
 }
 
 .group-card-name {
-  font-size: 0.8rem;
+  font-size: 0.76rem;
   font-weight: 700;
   line-height: 1.2;
   max-width: 100%;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-height: 2.4em;
 }
 
 .group-card-meta {
@@ -4051,4 +4056,306 @@ dialog.modal {
   .app-main {
     padding: 20px 20px calc(var(--nav-h) + 96px);
   }
+}
+
+/* ---------- v3.6.0: Cardio, Guía RIR y Búsqueda Online ---------- */
+.train-mode-switch {
+  margin-bottom: 12px;
+}
+
+.train-mode-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cardio-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cardio-estimate-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cardio-estimate-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.cardio-estimate-val {
+  font-size: 1.55rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--accent-fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.cardio-estimate-meta {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cardio-weight-note {
+  margin: 4px 0 0;
+  font-size: 0.72rem;
+  color: var(--amber);
+  line-height: 1.35;
+}
+
+.cardio-history-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cardio-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cardio-item-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cardio-item-card.is-compact {
+  background: var(--surface);
+  padding: 9px 11px;
+  border-radius: 12px;
+}
+
+.cardio-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cardio-item-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.cardio-item-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.cardio-item-meta {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.cardio-item-kcal {
+  color: var(--accent-fg);
+  font-weight: 700;
+}
+
+/* Botón ? y Guía rápida de RIR */
+.sets-head-rir {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.field-label-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.rir-help-btn {
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 0.65rem;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  position: relative;
+  flex-shrink: 0;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.rir-help-btn::after {
+  content: "";
+  position: absolute;
+  inset: -12px;
+}
+
+.rir-help-btn:hover,
+.rir-help-btn:focus-visible {
+  border-color: #C8F53B;
+  color: #C8F53B;
+  background: var(--accent-soft);
+  outline: none;
+}
+
+[data-theme="light"] .rir-help-btn:hover,
+[data-theme="light"] .rir-help-btn:focus-visible {
+  border-color: #4D7C0F;
+  color: #4D7C0F;
+}
+
+.rir-scale-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rir-scale-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.rir-badge {
+  flex-shrink: 0;
+  min-width: 58px;
+  text-align: center;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.rir-badge-0 {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border: 1px solid rgba(248, 113, 113, 0.35);
+}
+
+.rir-badge-1 {
+  background: var(--amber-soft);
+  color: var(--amber);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+}
+
+.rir-badge-2 {
+  background: var(--accent-soft);
+  color: var(--accent-fg);
+  border: 1px solid rgba(200, 245, 59, 0.4);
+}
+
+.rir-badge-3 {
+  background: rgba(148, 163, 184, 0.14);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-strong);
+}
+
+.rir-scale-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  line-height: 1.35;
+}
+
+.rir-scale-copy strong {
+  color: var(--text);
+  font-size: 0.84rem;
+}
+
+/* Búsqueda online Open Food Facts */
+.food-online-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.btn-online-search {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 12px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.btn-online-search:hover:not(:disabled) {
+  border-color: #C8F53B;
+}
+
+.btn-online-search:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.food-online-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--blue-soft);
+  color: var(--blue);
+  margin-left: 5px;
+  vertical-align: middle;
+}
+
+.food-online-save-row {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.btn-save-online-food {
+  width: 100%;
+  min-height: 40px;
 }
