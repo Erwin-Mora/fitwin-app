@@ -216,18 +216,6 @@ function bindGlobalEvents() {
 
   document.getElementById('btn-profile')?.addEventListener('click', openProfileModal);
 
-  // Fallbacks seguros para imágenes de logo (sin handlers inline)
-  const brandImg = document.querySelector('.brand-logo-img');
-  if (brandImg) {
-    brandImg.addEventListener('error', () => {
-      brandImg.style.display = 'none';
-      if (brandImg.nextElementSibling) brandImg.nextElementSibling.style.display = 'flex';
-    });
-  }
-  document.querySelectorAll('.ob-logo-img').forEach((img) => {
-    img.addEventListener('error', () => { img.style.display = 'none'; });
-  });
-
   document.querySelectorAll('.nav-item').forEach((btn) => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });

@@ -107,12 +107,21 @@
   margin: 6px 0 2px;
 }
 
-.ob-logo-img {
-  width: 132px;
-  height: 132px;
-  border-radius: 26px;
-  object-fit: cover;
-  border: 1px solid var(--border);
+.ob-logo-badge {
+  background: #0C0D0E;
+  border: 1px solid var(--border-strong);
+  border-radius: 22px;
+  padding: 18px 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+.ob-logo-svg {
+  width: 148px;
+  height: auto;
+  display: block;
 }
 
 .ob-title {

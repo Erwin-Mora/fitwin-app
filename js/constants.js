@@ -1,7 +1,7 @@
-/* FITWIN v3.9.0 - js/constants.js (Capa 0: constantes, catálogos y configuración) */
+/* FITWIN v3.9.1 - js/constants.js (Capa 0: constantes, catálogos y configuración) */
 
 // -------------------- Constantes globales --------------------
-export const APP_VERSION = '3.9.0';
+export const APP_VERSION = '3.9.1';
 export const NAV_STATE_KEY = 'fitwin_nav_state';
 export const LAST_QUOTE_IDX_KEY = 'fitwin_last_quote_idx';
 export const STORAGE_KEY = 'fitwin_data_v1'; // Clave histórica para compatibilidad total
@@ -85,7 +85,7 @@ export function icon(name, size = 16) {
 
 // -------------------- Avatares minimalistas SVG + logo FITWIN --------------------
 export const AVATAR_PRESETS = [
-  { id: 'logo', label: 'Logo FITWIN' },
+  { id: 'logo', label: 'Logo FITWIN', svg: '<svg viewBox="0 0 64 64" fill="none"><rect width="64" height="64" fill="#0C0D0E"/><g transform="translate(5 21.2) scale(0.15)"><g fill="#FFFFFF"><polygon points="15,59 24,59 21,85 12,85"/><polygon points="33,37 45,37 37,107 25,107"/><polygon points="54,23 69,23 58,121 43,121"/><polygon points="67,66 85,66 83,78 65,78"/></g><g><path fill="#FFFFFF" d="M88,21 L178,21 L168,42 L117,42 L110,62 L152,62 L143,80 L103,80 L94,104 L108,104 L85,123 L78,123 L84,103 L74,99 L98,42 Z"/><path fill="#C8F53B" d="M170,40 L189,40 L186,93 L214,32 L233,32 L235,95 L268,21 L291,21 L252,123 L231,123 L228,64 L199,123 L178,123 Z"/></g><g fill="#C8F53B"><polygon points="271,66 289,66 287,78 269,78"/><polygon points="296,23 311,23 300,121 285,121"/><polygon points="319,37 331,37 323,107 311,107"/><polygon points="339,59 348,59 345,85 336,85"/></g></g></svg>' },
   { id: 'av_barbell', label: 'Atleta barra', svg: '<svg viewBox="0 0 64 64" fill="none"><rect width="64" height="64" fill="#1F2226"/><rect x="11" y="25" width="6" height="14" rx="2" fill="#C8F53B"/><rect x="17" y="20" width="7" height="24" rx="2" fill="#F5F7FA"/><rect x="24" y="29" width="16" height="6" rx="1.5" fill="#F5F7FA"/><rect x="40" y="20" width="7" height="24" rx="2" fill="#F5F7FA"/><rect x="47" y="25" width="6" height="14" rx="2" fill="#C8F53B"/></svg>' },
   { id: 'av_runner', label: 'Energía', svg: '<svg viewBox="0 0 64 64" fill="none"><rect width="64" height="64" fill="#1F2226"/><polygon points="35 12 16 35 31 35 28 52 48 29 33 29 35 12" stroke="#C8F53B" stroke-width="3" stroke-linejoin="round" fill="rgba(200,245,59,0.18)"/></svg>' },
   { id: 'av_shield', label: 'Fuerza', svg: '<svg viewBox="0 0 64 64" fill="none"><rect width="64" height="64" fill="#1F2226"/><path d="M32 13L49 20v12c0 11-7 17-17 20-10-3-17-9-17-20V20l17-7z" stroke="#F5F7FA" stroke-width="3" stroke-linejoin="round"/><circle cx="32" cy="31" r="6" fill="#C8F53B"/></svg>' },

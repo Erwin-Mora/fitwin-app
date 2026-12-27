@@ -260,11 +260,11 @@ export function getAvatarMarkup(profileObj = utilsHooks.getState()?.profile) {
     return `<img src="${escapeHtml(photo)}" alt="Foto de perfil">`;
   }
   if (activeAv === 'logo') {
-    return '<img src="icon.png.jpeg" alt="FITWIN" onerror="this.style.display=\'none\';">';
+    return AVATAR_PRESETS[0].svg;
   }
   const found = AVATAR_PRESETS.find((a) => a.id === activeAv);
   if (found && found.svg) return found.svg;
-  return '<img src="icon.png.jpeg" alt="FITWIN">';
+  return AVATAR_PRESETS[0].svg;
 }
 
 export function compressAvatarFile(file) {
@@ -660,9 +660,7 @@ export function renderAvatarPicker(containerId, activeAvatar, customPhoto) {
 
   html += AVATAR_PRESETS.map((av) => {
     const isActive = activeAvatar === av.id || (!hasCustom && activeAvatar === 'custom' && av.id === 'logo');
-    const inner = av.id === 'logo'
-      ? '<img src="icon.png.jpeg" alt="FITWIN">'
-      : av.svg;
+    const inner = av.svg || AVATAR_PRESETS[0].svg;
     return `
       <button type="button" class="avatar-choice ${isActive ? 'is-active' : ''}" data-avatar-id="${escapeHtml(av.id)}" title="${escapeHtml(av.label)}" aria-label="${escapeHtml(av.label)}">
         ${inner}
@@ -823,4 +821,38 @@ export function bindCustomSelectEvents() {
       if (e.target === csDlg) closeDialog(csDlg);
     });
   }
+}
+
+// Renderizado vertical limpio para ejercicios con series unilaterales (v3.9.1)
+export function renderExerciseSetsDetailHtml(sets) {
+  const list = Array.isArray(sets) ? sets : [];
+  const hasUnilateral = list.some((st) => st && st.unilateral);
+  if (!hasUnilateral) {
+    const text = list.map((st) => `${formatWeight(st.weight)}×${fmtNum(st.reps, 0)}`).join(', ');
+    return { isUnilateral: false, html: escapeHtml(text) };
+  }
+  const rows = list.map((st, idx) => {
+    if (st && st.unilateral) {
+      const leftText = `Izq ${formatWeight(st.weightLeft || 0)}×${fmtNum(st.repsLeft || 0, 0)}`;
+      const rightText = `Der ${formatWeight(st.weightRight || 0)}×${fmtNum(st.repsRight || 0, 0)}`;
+      return `
+        <div class="uni-set-row">
+          <span class="uni-set-num">S${idx + 1}</span>
+          <span class="uni-set-side"><i class="uni-set-dot dot-left" aria-hidden="true"></i>${escapeHtml(leftText)}</span>
+          <span class="uni-set-sep" aria-hidden="true">·</span>
+          <span class="uni-set-side"><i class="uni-set-dot dot-right" aria-hidden="true"></i>${escapeHtml(rightText)}</span>
+        </div>
+      `;
+    }
+    const biText = `${formatWeight(st?.weight || 0)}×${fmtNum(st?.reps || 0, 0)}`;
+    return `
+      <div class="uni-set-row">
+        <span class="uni-set-num">S${idx + 1}</span>
+        <span class="uni-set-bilat-badge">Bilateral</span>
+        <span class="uni-set-sep" aria-hidden="true">·</span>
+        <span class="uni-set-side">${escapeHtml(biText)}</span>
+      </div>
+    `;
+  }).join('');
+  return { isUnilateral: true, html: `<div class="uni-sets-list">${rows}</div>` };
 }

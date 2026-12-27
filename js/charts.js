@@ -116,7 +116,7 @@ export function renderHomeWeekBars(todayISO) {
     `;
   }).join('');
 }
-export function renderProgressChart(points, hasAnyUnilateral = false) {
+export function renderProgressChart(points, isUnilateralMode = false) {
   const chartEl = document.getElementById('chart');
   const kpiEl = document.getElementById('chart-kpi');
   const kpiRowSingle = document.getElementById('chart-kpi-row-single');
@@ -154,8 +154,8 @@ export function renderProgressChart(points, hasAnyUnilateral = false) {
     return;
   }
 
-  // ---- Modo doble línea para ejercicios unilaterales (v3.8.7) ----
-  if (hasAnyUnilateral) {
+  // ---- Modo doble línea para ejercicios unilaterales (v3.8.7 / v3.9.1 filtrado puro) ----
+  if (isUnilateralMode) {
     const sideMode = ['both', 'left', 'right'].includes(progressSideFilter) ? progressSideFilter : 'both';
     const showLeft = sideMode !== 'right';
     const showRight = sideMode !== 'left';
@@ -173,28 +173,18 @@ export function renderProgressChart(points, hasAnyUnilateral = false) {
     if (kpiUniEl) kpiUniEl.hidden = false;
     if (legendEl) legendEl.hidden = sideMode !== 'both';
 
-    const leftVals = points.map((p) => {
-      const raw = isVol
-        ? (p.hasUnilateral ? p.leftVolKg : p.volumeKg / 2)
-        : (p.hasUnilateral ? p.leftMaxWeightKg : p.maxWeightKg);
-      return Number((raw * factor).toFixed(dec));
-    });
-    const rightVals = points.map((p) => {
-      const raw = isVol
-        ? (p.hasUnilateral ? p.rightVolKg : p.volumeKg / 2)
-        : (p.hasUnilateral ? p.rightMaxWeightKg : p.maxWeightKg);
-      return Number((raw * factor).toFixed(dec));
-    });
+    const leftVals = points.map((p) => Number(((isVol ? p.leftVolKg : p.leftMaxWeightKg) * factor).toFixed(dec)));
+    const rightVals = points.map((p) => Number(((isVol ? p.rightVolKg : p.rightMaxWeightKg) * factor).toFixed(dec)));
 
     const lastP = points[points.length - 1];
     const lastLV = leftVals[leftVals.length - 1];
     const lastRV = rightVals[rightVals.length - 1];
     const leftHeadText = isVol
       ? `${fmtNum(lastLV, dec)} ${unit}`
-      : `${formatWeight(lastP.hasUnilateral ? lastP.leftMaxWeightKg : lastP.maxWeightKg)} × ${fmtNum(lastP.hasUnilateral ? lastP.leftBestReps : (lastP.bestSet?.reps || 0), 0)}`;
+      : `${formatWeight(lastP.leftMaxWeightKg)} × ${fmtNum(lastP.leftBestReps, 0)}`;
     const rightHeadText = isVol
       ? `${fmtNum(lastRV, dec)} ${unit}`
-      : `${formatWeight(lastP.hasUnilateral ? lastP.rightMaxWeightKg : lastP.maxWeightKg)} × ${fmtNum(lastP.hasUnilateral ? lastP.rightBestReps : (lastP.bestSet?.reps || 0), 0)}`;
+      : `${formatWeight(lastP.rightMaxWeightKg)} × ${fmtNum(lastP.rightBestReps, 0)}`;
 
     const getBalanceForPoint = (p, lVal, rVal) => {
       if (isVol) {
@@ -202,16 +192,13 @@ export function renderProgressChart(points, hasAnyUnilateral = false) {
         if (Math.abs(diff) < 0.05) return { text: 'Equilibrado', cls: 'is-balanced' };
         return { text: `${diff > 0 ? 'Izq' : 'Der'} +${fmtNum(Math.abs(diff), dec)} ${unit}`, cls: 'is-asym' };
       }
-      if (p.hasUnilateral) {
-        return computeUnilateralBalance({
-          unilateral: true,
-          weightLeft: p.leftMaxWeightKg,
-          repsLeft: p.leftBestReps,
-          weightRight: p.rightMaxWeightKg,
-          repsRight: p.rightBestReps
-        });
-      }
-      return { text: 'Equilibrado', cls: 'is-balanced' };
+      return computeUnilateralBalance({
+        unilateral: true,
+        weightLeft: p.leftMaxWeightKg,
+        repsLeft: p.leftBestReps,
+        weightRight: p.rightMaxWeightKg,
+        repsRight: p.rightBestReps
+      });
     };
 
     const lastBal = getBalanceForPoint(lastP, lastLV, lastRV);

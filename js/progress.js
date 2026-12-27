@@ -5,8 +5,9 @@ import {
 import {
   uid, normalizeText, toLocalISODate, parseISODate, formatDateLong, formatDateMedium, formatDateShort,
   formatMonthYear, parseDecimal, fmtNum, clamp, escapeHtml, resolveCanonicalMuscleKey,
-  getMuscleImage, getExerciseCatalogEntry, CATALOG_BY_NAME, showToast, openDialog, closeDialog,
-  askConfirm, syncCustomSelect, unitLabel, toDisplayWeight, fromDisplayWeight, formatWeight, formatVolume
+  getMuscleImage, getExerciseCatalogEntry, CATALOG_BY_NAME, renderExerciseSetsDetailHtml,
+  showToast, openDialog, closeDialog, askConfirm, syncCustomSelect, unitLabel,
+  toDisplayWeight, fromDisplayWeight, formatWeight, formatVolume
 } from './utils.js';
 import {
   state, selectedProgressExerciseId, progressMetric, progressSideFilter, progressSearchTerm,
@@ -78,14 +79,48 @@ export function getExerciseSelectOptions(filterText = '') {
   syncCustomSelect(select);
 }
 
-export function getExerciseHistoryData(exerciseId) {
-  if (!exerciseId) return { points: [], prs: null, hasAnyUnilateral: false };
+let progressHistoryMode = null; // 'unilateral' | 'bilateral' | null (auto)
+let progressHistoryModeExerciseId = '';
+
+export function getExerciseHistoryData(exerciseId, modeOverride = null) {
+  if (!exerciseId) {
+    return { points: [], prs: null, isMixed: false, effectiveMode: 'bilateral', hasAnyUnilateral: false };
+  }
   const sorted = [...state.sessions].sort((a, b) => {
     if (a.date !== b.date) return a.date.localeCompare(b.date);
     return (a.createdAt || 0) - (b.createdAt || 0);
   });
 
-  // Agrupar por fecha para mantener un único punto diario en la gráfica
+  // Pasada 1: detectar si el historial tiene series unilaterales, bilaterales o ambos
+  let hasAnyUnilateralRaw = false;
+  let hasAnyBilateralRaw = false;
+  let latestMode = 'bilateral';
+  for (const ses of sorted) {
+    let sesHasUni = false;
+    let sesHasBi = false;
+    for (const en of ses.entries) {
+      if (en.exerciseId !== exerciseId || !Array.isArray(en.sets)) continue;
+      for (const st of en.sets) {
+        if (st && st.unilateral) {
+          hasAnyUnilateralRaw = true;
+          sesHasUni = true;
+        } else {
+          hasAnyBilateralRaw = true;
+          sesHasBi = true;
+        }
+      }
+    }
+    if (sesHasUni) latestMode = 'unilateral';
+    else if (sesHasBi) latestMode = 'bilateral';
+  }
+
+  const isMixed = hasAnyUnilateralRaw && hasAnyBilateralRaw;
+  const effectiveMode = isMixed
+    ? (['unilateral', 'bilateral'].includes(modeOverride) ? modeOverride : latestMode)
+    : (hasAnyUnilateralRaw ? 'unilateral' : 'bilateral');
+  const wantUnilateral = effectiveMode === 'unilateral';
+
+  // Pasada 2: agrupar por fecha filtrando estrictamente el modo seleccionado
   const byDate = new Map();
   let prMaxWeightKg = 0;
   let prMaxWeightDate = '';
@@ -99,39 +134,40 @@ export function getExerciseHistoryData(exerciseId) {
     const matches = ses.entries.filter((en) => en.exerciseId === exerciseId);
     if (!matches.length) continue;
 
-    let dayAgg = byDate.get(ses.date);
-    if (!dayAgg) {
-      dayAgg = {
-        date: ses.date,
-        maxWeightKg: 0,
-        totalVolKg: 0,
-        bestSetText: '',
-        bestSet: null,
-        hasUnilateral: false,
-        leftMaxWeightKg: 0,
-        leftBestReps: 0,
-        leftVolKg: 0,
-        rightMaxWeightKg: 0,
-        rightBestReps: 0,
-        rightVolKg: 0
-      };
-      byDate.set(ses.date, dayAgg);
-    }
-
     for (const en of matches) {
       for (const st of en.sets) {
+        if (Boolean(st && st.unilateral) !== wantUnilateral) continue;
+
+        let dayAgg = byDate.get(ses.date);
+        if (!dayAgg) {
+          dayAgg = {
+            date: ses.date,
+            maxWeightKg: 0,
+            totalVolKg: 0,
+            bestSetText: '',
+            bestSet: null,
+            hasUnilateral: wantUnilateral,
+            leftMaxWeightKg: 0,
+            leftBestReps: 0,
+            leftVolKg: 0,
+            rightMaxWeightKg: 0,
+            rightBestReps: 0,
+            rightVolKg: 0
+          };
+          byDate.set(ses.date, dayAgg);
+        }
+
         const peak = computeSavedSetPeak(st);
         const w = peak.weight;
         const r = peak.reps;
         const score = computeSavedSetVolumeKg(st);
         dayAgg.totalVolKg += score;
 
-        if (st.unilateral) {
+        if (wantUnilateral) {
           const wL = Number(st.weightLeft) || 0;
           const rL = Number(st.repsLeft) || 0;
           const wR = Number(st.weightRight) || 0;
           const rR = Number(st.repsRight) || 0;
-          dayAgg.hasUnilateral = true;
           dayAgg.leftVolKg += wL * rL;
           dayAgg.rightVolKg += wR * rR;
           if (wL > dayAgg.leftMaxWeightKg || (wL === dayAgg.leftMaxWeightKg && rL > dayAgg.leftBestReps)) {
@@ -147,7 +183,7 @@ export function getExerciseHistoryData(exerciseId) {
         if (w > dayAgg.maxWeightKg || (w === dayAgg.maxWeightKg && !dayAgg.bestSetText)) {
           dayAgg.maxWeightKg = w;
           dayAgg.bestSetText = `${formatWeight(w)} × ${fmtNum(r, 0)}`;
-          dayAgg.bestSet = st.unilateral
+          dayAgg.bestSet = wantUnilateral
             ? {
                 unilateral: true,
                 weightLeft: Number(st.weightLeft) || 0,
@@ -163,7 +199,7 @@ export function getExerciseHistoryData(exerciseId) {
         }
         if (score > prBestSetScore) {
           prBestSetScore = score;
-          prBestSet = st.unilateral
+          prBestSet = wantUnilateral
             ? {
                 weight: w,
                 reps: r,
@@ -210,9 +246,9 @@ export function getExerciseHistoryData(exerciseId) {
   const prs = points.length
     ? { prMaxWeightKg, prMaxWeightDate, prBestSet, prBestVolKg, prBestVolDate, prBest1RMKg }
     : null;
-  const hasAnyUnilateral = points.some((p) => p.hasUnilateral);
+  const hasAnyUnilateral = wantUnilateral && points.length > 0;
 
-  return { points, prs, hasAnyUnilateral };
+  return { points, prs, isMixed, effectiveMode, hasAnyUnilateral };
 }
 
 
@@ -551,8 +587,23 @@ export function renderProgressView() {
   document.getElementById('volume-note').hidden = progressMetric !== 'volume';
 
   getExerciseSelectOptions(progressSearchTerm);
-  const { points, prs, hasAnyUnilateral } = getExerciseHistoryData(selectedProgressExerciseId);
-  renderProgressChart(points, hasAnyUnilateral);
+  if (selectedProgressExerciseId !== progressHistoryModeExerciseId) {
+    progressHistoryMode = null;
+    progressHistoryModeExerciseId = selectedProgressExerciseId;
+  }
+  const { points, prs, isMixed, effectiveMode } = getExerciseHistoryData(selectedProgressExerciseId, progressHistoryMode);
+  const modeSwitch = document.getElementById('chart-mode-switch');
+  if (modeSwitch) {
+    modeSwitch.hidden = !isMixed;
+    if (isMixed) {
+      modeSwitch.querySelectorAll('[data-chart-mode]').forEach((btn) => {
+        const isAct = btn.dataset.chartMode === effectiveMode;
+        btn.classList.toggle('is-active', isAct);
+        btn.setAttribute('aria-pressed', String(isAct));
+      });
+    }
+  }
+  renderProgressChart(points, effectiveMode === 'unilateral');
   renderPrCard(prs);
   renderWeeklyEnergyCard();
   renderMuscleRecoveryCard();
@@ -636,8 +687,11 @@ export function renderHistoryList() {
     const groupNames = Array.from(groupBuckets.keys());
     const groupsDetailHtml = Array.from(groupBuckets.values()).map((gb) => {
       const exRows = Array.from(gb.exMap.values()).map((exAgg) => {
-        const summary = exAgg.sets.map((st) => formatSavedSetText(st)).join(', ');
-        return `<li><div class="history-entry-main"><strong>${escapeHtml(exAgg.exerciseName)}</strong><span>${escapeHtml(summary)}</span></div>${renderSetNotesHtml(exAgg.sets)}</li>`;
+        const detail = renderExerciseSetsDetailHtml(exAgg.sets);
+        if (detail.isUnilateral) {
+          return `<li class="is-unilateral"><div class="history-entry-uni-head"><strong>${escapeHtml(exAgg.exerciseName)}</strong></div>${detail.html}${renderSetNotesHtml(exAgg.sets)}</li>`;
+        }
+        return `<li><div class="history-entry-main"><strong>${escapeHtml(exAgg.exerciseName)}</strong><span>${detail.html}</span></div>${renderSetNotesHtml(exAgg.sets)}</li>`;
       }).join('');
       return `
         <div class="history-group-block">
@@ -828,9 +882,25 @@ export function bindProgressEvents() {
   });
   document.getElementById('progress-exercise-select').addEventListener('change', (e) => {
     setSelectedProgressExerciseId(e.target.value);
+    progressHistoryMode = null;
+    progressHistoryModeExerciseId = e.target.value;
     setProgressSideFilter('both');
     renderProgressView();
   });
+  const chartModeSwitch = document.getElementById('chart-mode-switch');
+  if (chartModeSwitch) {
+    chartModeSwitch.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-chart-mode]');
+      if (!btn) return;
+      const nextMode = btn.dataset.chartMode;
+      if (['unilateral', 'bilateral'].includes(nextMode) && nextMode !== progressHistoryMode) {
+        progressHistoryMode = nextMode;
+        progressHistoryModeExerciseId = selectedProgressExerciseId;
+        setProgressSideFilter('both');
+        renderProgressView();
+      }
+    });
+  }
   const chartSideSwitch = document.getElementById('chart-side-switch');
   if (chartSideSwitch) {
     chartSideSwitch.addEventListener('click', (e) => {

@@ -2,7 +2,7 @@
 import { MONTHS_ES, CARDIO_ACTIVITIES, CARDIO_INTENSITY_LABELS, icon } from './constants.js';
 import {
   toLocalISODate, formatDateLong, formatDateMedium, formatDateShort, fmtNum, escapeHtml, clamp,
-  renderMacroChipsHtml, showToast, askConfirm, unitLabel, formatVolume
+  renderMacroChipsHtml, renderExerciseSetsDetailHtml, showToast, askConfirm, unitLabel, formatVolume
 } from './utils.js';
 import {
   state, calYear, calMonth, selectedCalendarDate, activeCalendarSubTab,
@@ -67,7 +67,7 @@ export function renderCalendarDayDetail(iso) {
   } else {
     trainingHtml = daySessions.map((ses) => {
       const groups = [...new Set(ses.entries.map((e) => e.groupName || 'General'))];
-      const volKg = ses.entries.reduce((acc, en) => acc + en.sets.reduce((sA, st) => sA + ((st.weight || 0) * (st.reps || 0)), 0), 0);
+      const volKg = ses.entries.reduce((acc, en) => acc + en.sets.reduce((sA, st) => sA + computeSavedSetVolumeKg(st), 0), 0);
       return `
         <div class="day-session-card">
           <div class="day-session-top">
@@ -81,8 +81,11 @@ export function renderCalendarDayDetail(iso) {
             </div>
           </div>
           ${ses.entries.map((en) => {
-            const setsText = en.sets.map((st) => formatSavedSetText(st)).join(', ');
-            return `<div class="day-entry-line"><strong>${escapeHtml(en.exerciseName)}</strong>${escapeHtml(setsText)}${renderSetNotesHtml(en.sets)}</div>`;
+            const detail = renderExerciseSetsDetailHtml(en.sets);
+            if (detail.isUnilateral) {
+              return `<div class="day-entry-line is-unilateral"><strong>${escapeHtml(en.exerciseName)}</strong>${detail.html}${renderSetNotesHtml(en.sets)}</div>`;
+            }
+            return `<div class="day-entry-line"><strong>${escapeHtml(en.exerciseName)}</strong>${detail.html}${renderSetNotesHtml(en.sets)}</div>`;
           }).join('')}
         </div>
       `;
