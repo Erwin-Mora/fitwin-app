@@ -165,19 +165,63 @@
           <div class="week-bars" id="home-week-bars"></div>
         </div>
 
-        <!-- Acciones rápidas -->
-        <div class="quick-actions-grid">
-          <button type="button" class="quick-action-btn is-primary" data-goto-tab="entrenar">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6.5" y1="12" x2="17.5" y2="12"/><rect x="4" y="6.5" width="2.5" height="11" rx="1"/><rect x="1.5" y="8.5" width="2.5" height="7" rx="1"/><rect x="17.5" y="6.5" width="2.5" height="11" rx="1"/><rect x="20" y="8.5" width="2.5" height="7" rx="1"/></svg>
-            <span>Iniciar entreno</span>
-          </button>
-          <button type="button" class="quick-action-btn" data-goto-tab="nutricion">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z"/><path d="M10 2c1 .5 2 2 2 5"/></svg>
-            <span>Registrar comida</span>
-          </button>
-          <button type="button" class="quick-action-btn" data-goto-tab="calendario">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-            <span>Ver calendario</span>
+        <!-- Tarjetas útiles de Inicio (reemplaza botones redundantes) -->
+        <div class="home-widgets-stack">
+          <!-- 1. Tu sesión de hoy -->
+          <div class="card home-session-card" id="home-session-card">
+            <div class="card-row-header">
+              <span class="home-widget-eyebrow">Tu sesión de hoy</span>
+              <span class="mini-pill" id="home-session-badge">Hoy</span>
+            </div>
+            <h3 class="home-session-title" id="home-session-title">Cargando sesión...</h3>
+            <p class="muted-text home-session-sub" id="home-session-sub" hidden></p>
+            <div class="home-session-muscles" id="home-session-muscles"></div>
+            <button type="button" class="btn btn-primary btn-sm btn-block" id="btn-home-start-session">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              <span>Empezar sesión</span>
+            </button>
+          </div>
+
+          <!-- 2. Hidratación -->
+          <div class="card home-water-card" id="home-water-card">
+            <div class="card-row-header">
+              <div class="home-water-head">
+                <span class="kpi-tile-icon icon-blue" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+                </span>
+                <h3 class="card-title">Hidratación</h3>
+              </div>
+              <div class="home-water-right">
+                <strong class="water-val-text" id="home-water-val">0 / 2.5 L</strong>
+                <button type="button" class="water-goal-btn" id="btn-water-edit-goal" aria-expanded="false" aria-controls="water-goal-editor">Meta</button>
+              </div>
+            </div>
+            <div class="water-goal-editor" id="water-goal-editor" hidden>
+              <label class="sr-only" for="water-goal-input">Meta diaria de agua en ml</label>
+              <input type="number" inputmode="numeric" step="100" min="500" max="8000" data-int id="water-goal-input" class="input input-num" placeholder="2500">
+              <span class="muted-text" style="font-size:0.78rem;">ml</span>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-water-save-goal">Guardar</button>
+            </div>
+            <div class="progress-track water-track">
+              <div class="progress-fill water-progress-fill" id="home-water-bar" style="width:0%"></div>
+            </div>
+            <div class="water-controls">
+              <button type="button" class="btn btn-secondary water-btn-minus" id="btn-water-minus" aria-label="Restar 250 ml" disabled>−</button>
+              <button type="button" class="btn btn-primary water-btn-plus" id="btn-water-plus">+ 250 ml</button>
+            </div>
+          </div>
+
+          <!-- 3. Último récord personal (PR) -->
+          <button type="button" class="card home-pr-card" id="home-pr-card">
+            <div class="home-pr-head">
+              <span class="kpi-tile-icon icon-amber" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+              </span>
+              <span class="home-widget-eyebrow">Último récord personal (PR)</span>
+            </div>
+            <div class="home-last-pr-body" id="home-last-pr-body">
+              <span class="muted-text">Aún no hay récords registrados.</span>
+            </div>
           </button>
         </div>
       </section>
@@ -448,12 +492,25 @@
           </div>
           <p class="energy-profile-notice" id="energy-profile-notice" hidden>Usando 1700 kcal base. Completa peso, altura y edad en Perfil para un cálculo más exacto.</p>
           <div class="chart-wrap energy-chart-wrap" id="energy-chart"></div>
-          <div class="chart-tooltip energy-tooltip" id="energy-tooltip" hidden></div>
+          <div class="energy-tooltip" id="energy-tooltip" hidden></div>
           <div class="energy-legend">
             <span class="energy-legend-item"><i class="energy-dot dot-consumed"></i>Consumidas</span>
             <span class="energy-legend-item"><i class="energy-dot dot-burned"></i>Quemadas</span>
           </div>
           <p class="energy-footnote">Estimación basada en tu perfil, series de fuerza y cardio.</p>
+        </div>
+
+        <!-- Recuperación muscular -->
+        <div class="card recovery-card" id="recovery-card">
+          <div class="card-row-header">
+            <div>
+              <h3 class="card-title">Recuperación muscular</h3>
+              <span class="muted-text" id="recovery-subtitle" style="font-size:0.75rem;">Basado en tus últimas sesiones</span>
+            </div>
+            <span class="mini-pill" id="recovery-ready-pill">14/14 listos</span>
+          </div>
+          <div class="recovery-list" id="recovery-list"></div>
+          <button type="button" class="btn btn-secondary btn-sm btn-block" id="btn-recovery-toggle" hidden>Ver los 14 músculos</button>
         </div>
 
         <!-- Fotos de progreso (IndexedDB) -->
@@ -987,7 +1044,7 @@
           </div>
           <p class="settings-hint">FITWIN · Almacenamiento local offline. Los pesos se guardan internamente en kg y se convierten automáticamente entre kg y lb.</p>
           <div class="app-version-footer" aria-label="Versión de la aplicación">
-            <span class="app-version-badge">v3.7.0</span>
+            <span class="app-version-badge">v3.8.0</span>
           </div>
         </div>
       </div>

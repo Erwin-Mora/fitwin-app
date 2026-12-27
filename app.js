@@ -6,7 +6,7 @@
   'use strict';
 
   // -------------------- Constantes globales --------------------
-  const APP_VERSION = '3.7.0';
+  const APP_VERSION = '3.8.0';
   const LAST_QUOTE_IDX_KEY = 'fitwin_last_quote_idx';
   const STORAGE_KEY = 'fitwin_data_v1'; // Clave histórica para compatibilidad total
   const BACKUP_V1_KEY = 'fitwin_backup_v1';
@@ -1398,7 +1398,8 @@
         autoRestTimer: false,
         restPreset: ROUTINES[defaultRoutineId].rest,
         activeRoutine: defaultRoutineId,
-        weeklyGoal: null
+        weeklyGoal: null,
+        waterGoalMl: 2500
       },
       profile: {
         name: '',
@@ -1427,6 +1428,7 @@
       completedWorkoutDates: {},
       nutritionGoal: { kcal: 2400, protein: 160, carbs: 260, fat: 75 },
       mealsByDate: {},
+      waterByDate: {},
       favoriteMeals: [
         { id: 'fav_avena', name: 'Avena con proteína', kcal: 430, protein: 34, carbs: 52, fat: 9 },
         { id: 'fav_pollo', name: 'Pollo con arroz', kcal: 610, protein: 48, carbs: 68, fat: 14 },
@@ -1555,12 +1557,14 @@
 
     const theme = raw.theme === 'light' ? 'light' : 'dark';
     const rawWg = Number(raw.settings?.weeklyGoal);
+    const rawWaterGoal = Number(raw.settings?.waterGoalMl);
     const settings = {
       unit: raw.settings?.unit === 'lb' ? 'lb' : 'kg',
       autoRestTimer: Boolean(raw.settings?.autoRestTimer),
       restPreset: [60, 90, 120, 180].includes(Number(raw.settings?.restPreset)) ? Number(raw.settings.restPreset) : 90,
       activeRoutine: normalizeRoutineId(raw.settings?.activeRoutine),
-      weeklyGoal: Number.isInteger(rawWg) && rawWg >= 1 && rawWg <= 7 ? rawWg : null
+      weeklyGoal: Number.isInteger(rawWg) && rawWg >= 1 && rawWg <= 7 ? rawWg : null,
+      waterGoalMl: Number.isFinite(rawWaterGoal) && rawWaterGoal >= 500 ? clamp(Math.round(rawWaterGoal), 500, 8000) : 2500
     };
 
     const rp = raw.profile || {};
@@ -1781,6 +1785,17 @@
           })
       : [];
 
+    const waterByDate = {};
+    if (raw.waterByDate && typeof raw.waterByDate === 'object') {
+      for (const [dKey, ml] of Object.entries(raw.waterByDate)) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dKey)) continue;
+        const val = Number(ml);
+        if (Number.isFinite(val) && val > 0) {
+          waterByDate[dKey] = clamp(Math.round(val), 0, 15000);
+        }
+      }
+    }
+
     return {
       version: 3,
       theme,
@@ -1794,6 +1809,7 @@
       completedWorkoutDates,
       nutritionGoal,
       mealsByDate,
+      waterByDate,
       favoriteMeals,
       customFoods
     };
@@ -1870,6 +1886,9 @@
   let progressPhotosCache = [];
   let pendingPhotoDataUrl = '';
   let activeViewerPhotoId = null;
+  let recoveryShowAll = false;
+  let lastHomeSessionGroupId = '';
+  let lastHomePrExerciseId = '';
 
   // Base de alimentos cargada dinámicamente + resultados online (Open Food Facts)
   let loadedFoodDb = FALLBACK_FOOD_DB;
@@ -2973,6 +2992,166 @@
         </div>
       `;
     }).join('');
+
+    renderHomeWidgets(todayISO, now);
+  }
+
+  // -------------------- Widgets renovados de Inicio (v3.8.0) --------------------
+  function formatLiters(ml) {
+    const l = Math.max(0, Number(ml) || 0) / 1000;
+    return Number.isInteger(l) ? l.toFixed(1) : String(Number(l.toFixed(2)));
+  }
+
+  function getTodayRoutineSessionInfo(now = new Date()) {
+    const monIdx = (now.getDay() + 6) % 7;
+    const rawWd = WEEKDAYS_ES[now.getDay()] || 'hoy';
+    const dayName = rawWd.charAt(0).toUpperCase() + rawWd.slice(1);
+    const routine = ROUTINES[normalizeRoutineId(state.settings.activeRoutine)] || ROUTINES.ppl_ul;
+
+    if (routine.id === 'personalizado') {
+      return {
+        isRest: false,
+        badge: 'Personalizada',
+        title: `${dayName} · Rutina personalizada · ${state.exercises.length} ejercicios`,
+        subtitle: '',
+        muscles: state.groups.slice(0, 4).map((g) => g.name),
+        firstMuscleKey: state.groups[0]?.muscle || null
+      };
+    }
+
+    const weekSlot = routine.week[monIdx];
+    if (!weekSlot || weekSlot.isRest) {
+      return {
+        isRest: true,
+        badge: 'Descanso',
+        title: 'Día de descanso activo',
+        subtitle: `${dayName} · ${routine.shortName} · Recuperación y movilidad`,
+        muscles: [],
+        firstMuscleKey: null
+      };
+    }
+
+    const dayPlan = (routine.days || []).find((dp) => Array.isArray(dp.weekIndices) && dp.weekIndices.includes(monIdx))
+      || (routine.days || []).find((dp) => normalizeText(dp.title) === normalizeText(weekSlot.label))
+      || null;
+
+    if (!dayPlan) {
+      return {
+        isRest: false,
+        badge: routine.shortName,
+        title: `${dayName} · ${weekSlot.label}`,
+        subtitle: '',
+        muscles: [],
+        firstMuscleKey: null
+      };
+    }
+
+    const muscleKeys = [...new Set(dayPlan.items.map((it) => resolveCanonicalMuscleKey(it.muscle)))];
+    return {
+      isRest: false,
+      badge: routine.shortName,
+      title: `${dayName} · ${dayPlan.title} · ${dayPlan.items.length} ejercicios`,
+      subtitle: '',
+      muscles: muscleKeys.map((k) => MUSCLE_LABELS[k] || k),
+      firstMuscleKey: muscleKeys[0] || null
+    };
+  }
+
+  function renderHomeWaterCard(todayISO = toLocalISODate()) {
+    const ml = Math.max(0, Number(state.waterByDate?.[todayISO]) || 0);
+    const goalMl = state.settings.waterGoalMl || 2500;
+    const pct = clamp((ml / goalMl) * 100, 0, 100);
+    const valEl = document.getElementById('home-water-val');
+    const barEl = document.getElementById('home-water-bar');
+    const minusBtn = document.getElementById('btn-water-minus');
+    if (valEl) valEl.textContent = `${formatLiters(ml)} / ${formatLiters(goalMl)} L`;
+    if (barEl) {
+      barEl.style.width = `${pct}%`;
+      barEl.classList.toggle('is-complete', ml >= goalMl);
+    }
+    if (minusBtn) minusBtn.disabled = ml <= 0;
+  }
+
+  function getMostRecentPR() {
+    const sorted = [...state.sessions].sort((a, b) => {
+      if (a.date !== b.date) return a.date.localeCompare(b.date);
+      return (a.createdAt || 0) - (b.createdAt || 0);
+    });
+    const bestByEx = new Map();
+    let latestPr = null;
+
+    for (const ses of sorted) {
+      for (const en of ses.entries) {
+        const key = en.exerciseId || normalizeText(en.exerciseName);
+        let best = bestByEx.get(key) || { weight: 0, reps: 0 };
+        for (const st of en.sets) {
+          const w = Number(st.weight) || 0;
+          const r = Number(st.reps) || 0;
+          if (w <= 0 || r <= 0) continue;
+          if (w > best.weight || (w === best.weight && r > best.reps)) {
+            best = { weight: w, reps: r };
+            bestByEx.set(key, best);
+            latestPr = {
+              exerciseId: en.exerciseId || '',
+              exerciseName: en.exerciseName || 'Ejercicio',
+              weight: w,
+              reps: r,
+              date: ses.date
+            };
+          }
+        }
+      }
+    }
+    return latestPr;
+  }
+
+  function renderHomeWidgets(todayISO, now) {
+    // 1. Tu sesión de hoy
+    const info = getTodayRoutineSessionInfo(now);
+    const badgeEl = document.getElementById('home-session-badge');
+    const titleEl = document.getElementById('home-session-title');
+    const subEl = document.getElementById('home-session-sub');
+    const musclesEl = document.getElementById('home-session-muscles');
+    const startBtn = document.getElementById('btn-home-start-session');
+
+    if (badgeEl) badgeEl.textContent = info.badge;
+    if (titleEl) titleEl.textContent = info.title;
+    if (subEl) {
+      subEl.textContent = info.subtitle || '';
+      subEl.hidden = !info.subtitle;
+    }
+    if (musclesEl) {
+      musclesEl.innerHTML = info.muscles.map((m) => `<span class="tag">${escapeHtml(m)}</span>`).join('');
+    }
+    if (startBtn) {
+      const span = startBtn.querySelector('span');
+      if (span) span.textContent = info.isRest ? 'Ir a Entreno' : 'Empezar sesión';
+    }
+    const matchingGrp = info.firstMuscleKey
+      ? state.groups.find((g) => resolveCanonicalMuscleKey(g.muscle, g.name) === info.firstMuscleKey)
+      : null;
+    lastHomeSessionGroupId = matchingGrp ? matchingGrp.id : '';
+
+    // 2. Hidratación
+    renderHomeWaterCard(todayISO);
+
+    // 3. Último récord personal (PR)
+    const prBodyEl = document.getElementById('home-last-pr-body');
+    const pr = getMostRecentPR();
+    lastHomePrExerciseId = pr ? pr.exerciseId : '';
+    if (prBodyEl) {
+      if (!pr) {
+        prBodyEl.innerHTML = '<span class="muted-text" style="font-size:0.82rem;">Completa tu primera sesión con peso para ver tu último PR.</span>';
+      } else {
+        prBodyEl.innerHTML = `
+          <div class="home-pr-left">
+            <strong class="home-pr-ex-name">${escapeHtml(pr.exerciseName)}</strong>
+            <span class="home-pr-date">${escapeHtml(formatDateShort(pr.date))}</span>
+          </div>
+          <span class="home-pr-score">${escapeHtml(formatWeight(pr.weight))} × ${fmtNum(pr.reps, 0)}</span>
+        `;
+      }
+    }
   }
 
   // ==========================================================
@@ -4275,20 +4454,22 @@
 
   function computeDayEnergyBreakdown(iso, baseInfo, todayISO) {
     if (iso > todayISO) {
-      return { iso, isFuture: true, consumed: 0, bmr: 0, strengthKcal: 0, cardioKcal: 0, burned: 0, setsCount: 0 };
+      return { iso, isFuture: true, isEmpty: true, consumed: 0, bmr: 0, strengthKcal: 0, cardioKcal: 0, burned: 0, setsCount: 0 };
     }
+    const mealsCount = getMealsForDate(iso).length;
     const consumed = Math.round(computeDayNutritionTotals(iso).kcal);
     const setsCount = state.sessions
       .filter((s) => s.date === iso)
       .reduce((a, s) => a + s.entries.reduce((ea, en) => ea + en.sets.length, 0), 0);
+    const cardioList = (state.cardioSessions || []).filter((c) => c.date === iso);
+    const hasActivity = mealsCount > 0 || setsCount > 0 || cardioList.length > 0;
+    if (!hasActivity) {
+      return { iso, isFuture: false, isEmpty: true, consumed: 0, bmr: 0, strengthKcal: 0, cardioKcal: 0, burned: 0, setsCount: 0 };
+    }
     const strengthKcal = Math.round(5.0 * baseInfo.weightKg * ((setsCount * 2.5) / 60));
-    const cardioKcal = Math.round(
-      (state.cardioSessions || [])
-        .filter((c) => c.date === iso)
-        .reduce((a, c) => a + (Number(c.kcal) || 0), 0)
-    );
+    const cardioKcal = Math.round(cardioList.reduce((a, c) => a + (Number(c.kcal) || 0), 0));
     const burned = baseInfo.bmr + strengthKcal + cardioKcal;
-    return { iso, isFuture: false, consumed, bmr: baseInfo.bmr, strengthKcal, cardioKcal, burned, setsCount };
+    return { iso, isFuture: false, isEmpty: false, consumed, bmr: baseInfo.bmr, strengthKcal, cardioKcal, burned, setsCount };
   }
 
   function renderEnergyTooltip(days) {
@@ -4303,18 +4484,41 @@
     const dateLabel = formatDateLong(item.iso);
     if (item.isFuture) {
       tipEl.hidden = false;
-      tipEl.innerHTML = `<strong>${escapeHtml(dateLabel)}</strong> · Día futuro sin datos.`;
+      tipEl.innerHTML = `
+        <div class="energy-tip-date">${escapeHtml(dateLabel)}</div>
+        <p class="energy-tip-empty">Día futuro sin datos.</p>
+      `;
+      return;
+    }
+    if (item.isEmpty) {
+      tipEl.hidden = false;
+      tipEl.innerHTML = `
+        <div class="energy-tip-date">${escapeHtml(dateLabel)}</div>
+        <p class="energy-tip-empty">Sin registros este día.</p>
+      `;
       return;
     }
     const bal = item.consumed - item.burned;
+    const balClass = bal > 0 ? 'is-positive' : (bal < 0 ? 'is-negative' : '');
     const balText = `${bal > 0 ? '+' : ''}${fmtNum(bal, 0)} kcal`;
     tipEl.hidden = false;
     tipEl.innerHTML = `
-      <strong>${escapeHtml(dateLabel)}</strong> ·
-      Consumidas: <span style="color:#F59E0B;font-weight:700;">${fmtNum(item.consumed, 0)} kcal</span> ·
-      Quemadas: <span style="color:var(--accent-fg);font-weight:700;">${fmtNum(item.burned, 0)} kcal</span>
-      (${item.bmr} base + ${item.strengthKcal} fuerza + ${item.cardioKcal} cardio) ·
-      Balance: <strong>${balText}</strong>
+      <div class="energy-tip-date">${escapeHtml(dateLabel)}</div>
+      <div class="energy-tip-grid">
+        <div class="energy-tip-cell">
+          <span class="energy-tip-label">Consumidas</span>
+          <strong class="energy-tip-val is-consumed">${fmtNum(item.consumed, 0)} kcal</strong>
+        </div>
+        <div class="energy-tip-cell">
+          <span class="energy-tip-label">Quemadas</span>
+          <strong class="energy-tip-val is-burned">${fmtNum(item.burned, 0)} kcal</strong>
+        </div>
+        <div class="energy-tip-cell">
+          <span class="energy-tip-label">Balance</span>
+          <strong class="energy-tip-val ${balClass}">${balText}</strong>
+        </div>
+      </div>
+      <p class="energy-tip-breakdown">Base: ${item.bmr} · Fuerza: ${item.strengthKcal} · Cardio: ${item.cardioKcal} kcal</p>
     `;
   }
 
@@ -4350,14 +4554,15 @@
     balEl.classList.toggle('is-positive', balance > 0);
     balEl.classList.toggle('is-negative', balance < 0);
 
-    const rawMax = Math.max(2000, ...days.map((d) => Math.max(d.consumed, d.burned)));
+    const goalKcal = Math.max(0, Math.round(Number(state.nutritionGoal?.kcal) || 0));
+    const rawMax = Math.max(2000, goalKcal * 1.12, ...days.map((d) => Math.max(d.consumed, d.burned)));
     const maxVal = Math.max(2500, Math.ceil(rawMax / 500) * 500);
 
     const W = 340;
-    const H = 190;
+    const H = 192;
     const padL = 44;
     const padR = 8;
-    const padT = 14;
+    const padT = 18;
     const padB = 26;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
@@ -4377,7 +4582,7 @@
     const barsSvg = days.map((d, i) => {
       const cx = padL + i * slotW + slotW / 2;
       const hCons = d.consumed > 0 ? Math.max(2, (d.consumed / maxVal) * plotH) : 0;
-      const hBurn = d.burned > 0 ? Math.max(2, (d.burned / maxVal) * plotH) : 0;
+      const hBurn = !d.isEmpty && d.burned > 0 ? Math.max(2, (d.burned / maxVal) * plotH) : 0;
       const yCons = padT + plotH - hCons;
       const yBurn = padT + plotH - hBurn;
       const isToday = d.iso === todayISO;
@@ -4388,14 +4593,136 @@
       return `
         ${bgHighlight}
         ${hCons > 0 ? `<rect x="${(cx - barW - 1.5).toFixed(1)}" y="${yCons.toFixed(1)}" width="${barW.toFixed(1)}" height="${hCons.toFixed(1)}" rx="3" fill="#F59E0B"/>` : ''}
-        ${hBurn > 0 ? `<rect x="${(cx + 1.5).toFixed(1)}" y="${yBurn.toFixed(1)}" width="${barW.toFixed(1)}" height="${hBurn.toFixed(1)}" rx="3" fill="#C8F53B" opacity="${d.isFuture ? '0' : '1'}"/>` : ''}
+        ${hBurn > 0 ? `<rect x="${(cx + 1.5).toFixed(1)}" y="${yBurn.toFixed(1)}" width="${barW.toFixed(1)}" height="${hBurn.toFixed(1)}" rx="3" fill="#C8F53B"/>` : ''}
         <text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" class="energy-day-label ${isToday ? 'is-today' : ''} ${isSel ? 'is-selected' : ''}">${WEEKDAYS_MON_SHORT[i]}</text>
         <rect class="energy-hit" data-energy-day="${i}" x="${(padL + i * slotW).toFixed(1)}" y="${padT}" width="${slotW.toFixed(1)}" height="${plotH + padB}"/>
       `;
     }).join('');
 
-    chartEl.innerHTML = `<svg class="energy-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfica de calorías consumidas vs quemadas">${gridSvg}${barsSvg}</svg>`;
+    let goalLineSvg = '';
+    if (goalKcal > 0 && goalKcal <= maxVal) {
+      const yGoal = padT + plotH - (goalKcal / maxVal) * plotH;
+      const goalShort = goalKcal >= 1000 ? `${(goalKcal / 1000).toFixed(1).replace(/\.0$/, '')}k` : String(goalKcal);
+      const labelText = `Meta ${goalShort}`;
+      const pillW = 50;
+      const pillX = W - padR - pillW;
+      const pillY = Math.max(2, yGoal - 12);
+      goalLineSvg = `
+        <line x1="${padL}" y1="${yGoal.toFixed(1)}" x2="${W - padR}" y2="${yGoal.toFixed(1)}" stroke="#F59E0B" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.8"/>
+        <rect x="${pillX.toFixed(1)}" y="${pillY.toFixed(1)}" width="${pillW}" height="12" rx="4" fill="rgba(12,13,14,0.88)" stroke="rgba(245,158,11,0.45)" stroke-width="0.6"/>
+        <text x="${(pillX + pillW / 2).toFixed(1)}" y="${(pillY + 8.8).toFixed(1)}" text-anchor="middle" class="energy-goal-label">${labelText}</text>
+      `;
+    }
+
+    chartEl.innerHTML = `<svg class="energy-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfica de calorías consumidas vs quemadas">${gridSvg}${barsSvg}${goalLineSvg}</svg>`;
     renderEnergyTooltip(days);
+  }
+
+  // -------------------- Recuperación muscular (v3.8.0) --------------------
+  const LARGE_MUSCLES = new Set(['pecho', 'espalda', 'cuadriceps', 'isquiotibiales', 'gluteos']);
+  const RECOVERY_MUSCLE_KEYS = MUSCLE_KEYS.filter((k) => k !== 'fullbody');
+
+  function resolveEntryMuscleKey(en) {
+    const exObj = en.exerciseId ? state.exercises.find((e) => e.id === en.exerciseId) : null;
+    if (exObj) {
+      const cat = getExerciseCatalogEntry(exObj);
+      if (cat && cat.muscleKey && cat.muscleKey !== 'fullbody') return cat.muscleKey;
+    }
+    const catByName = CATALOG_BY_NAME.get(normalizeText(en.exerciseName));
+    if (catByName && catByName.muscleKey && catByName.muscleKey !== 'fullbody') return catByName.muscleKey;
+    const grp = en.groupId ? getGroupById(en.groupId) : null;
+    return resolveCanonicalMuscleKey(grp?.muscle || en.groupName, grp?.name || en.groupName);
+  }
+
+  function getSessionTimestampMs(ses) {
+    if (Number.isFinite(ses.createdAt) && ses.createdAt > 0) {
+      if (toLocalISODate(new Date(ses.createdAt)) === ses.date) return ses.createdAt;
+    }
+    const d = parseISODate(ses.date);
+    d.setHours(18, 0, 0, 0);
+    return Math.min(d.getTime(), Date.now());
+  }
+
+  function renderMuscleRecoveryCard() {
+    const listEl = document.getElementById('recovery-list');
+    const pillEl = document.getElementById('recovery-ready-pill');
+    const toggleBtn = document.getElementById('btn-recovery-toggle');
+    if (!listEl) return;
+
+    const nowMs = Date.now();
+    const lastTsByMuscle = new Map();
+    for (const ses of state.sessions) {
+      const ts = getSessionTimestampMs(ses);
+      for (const en of ses.entries) {
+        if (!en.sets || !en.sets.length) continue;
+        const mKey = resolveEntryMuscleKey(en);
+        if (!RECOVERY_MUSCLE_KEYS.includes(mKey)) continue;
+        const prev = lastTsByMuscle.get(mKey) || 0;
+        if (ts > prev) lastTsByMuscle.set(mKey, ts);
+      }
+    }
+
+    const items = RECOVERY_MUSCLE_KEYS.map((key) => {
+      const windowHours = LARGE_MUSCLES.has(key) ? 72 : 48;
+      const lastTs = lastTsByMuscle.get(key) || 0;
+      if (!lastTs) {
+        return { key, label: MUSCLE_LABELS[key] || key, pct: 100, sub: 'Listo', windowHours };
+      }
+      const hoursElapsed = Math.max(0, (nowMs - lastTs) / 3600000);
+      const pct = clamp(Math.round((hoursElapsed / windowHours) * 100), 0, 100);
+      let sub = 'Listo';
+      if (pct < 100) {
+        if (hoursElapsed < 1) sub = 'Hace < 1 h';
+        else if (hoursElapsed < 48) sub = `Hace ${Math.floor(hoursElapsed)} h`;
+        else sub = `Hace ${Math.floor(hoursElapsed / 24)} d`;
+      }
+      return { key, label: MUSCLE_LABELS[key] || key, pct, sub, windowHours };
+    });
+
+    items.sort((a, b) => {
+      const aRec = a.pct < 100 ? 0 : 1;
+      const bRec = b.pct < 100 ? 0 : 1;
+      if (aRec !== bRec) return aRec - bRec;
+      if (a.pct !== b.pct) return a.pct - b.pct;
+      return a.label.localeCompare(b.label, 'es');
+    });
+
+    const readyCount = items.filter((it) => it.pct >= 90).length;
+    if (pillEl) pillEl.textContent = `${readyCount}/${items.length} listos`;
+
+    const recoveringCount = items.filter((it) => it.pct < 100).length;
+    const defaultCount = Math.max(6, recoveringCount);
+    const visibleItems = recoveryShowAll ? items : items.slice(0, defaultCount);
+
+    if (toggleBtn) {
+      if (items.length <= defaultCount) {
+        toggleBtn.hidden = true;
+      } else {
+        toggleBtn.hidden = false;
+        toggleBtn.textContent = recoveryShowAll ? 'Mostrar menos' : `Ver los ${items.length} músculos`;
+      }
+    }
+
+    listEl.innerHTML = visibleItems.map((it) => {
+      const stateCls = it.pct < 50 ? 'is-low' : (it.pct < 90 ? 'is-mid' : 'is-ready');
+      return `
+        <div class="recovery-row">
+          <img class="recovery-thumb" src="${getMuscleImage(it.key)}" alt="${escapeHtml(it.label)}" loading="lazy">
+          <div class="recovery-main">
+            <div class="recovery-top">
+              <span class="recovery-name">${escapeHtml(it.label)}</span>
+              <span class="recovery-sub">${escapeHtml(it.sub)} · ${it.windowHours} h</span>
+            </div>
+            <div class="recovery-bar-row">
+              <div class="recovery-track">
+                <div class="recovery-fill ${stateCls}" style="width:${it.pct}%"></div>
+              </div>
+              <span class="recovery-pct ${stateCls}">${it.pct}%</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
   }
 
   // -------------------- Fotos de progreso (IndexedDB) --------------------
@@ -4662,6 +4989,7 @@
     renderProgressChart(points);
     renderPrCard(prs);
     renderWeeklyEnergyCard();
+    renderMuscleRecoveryCard();
     renderPhotosSection();
     renderHistoryList();
   }
@@ -5776,10 +6104,68 @@
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
 
-    // Acciones rápidas de Inicio
-    document.getElementById('view-inicio').addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-goto-tab]');
-      if (btn) switchTab(btn.dataset.gotoTab);
+    // Widgets de Inicio (Tu sesión de hoy, Hidratación, Último PR)
+    document.getElementById('btn-home-start-session').addEventListener('click', () => {
+      if (lastHomeSessionGroupId && state.groups.some((g) => g.id === lastHomeSessionGroupId)) {
+        state.draft.activeGroupId = lastHomeSessionGroupId;
+        saveState();
+      }
+      switchTab('entrenar');
+    });
+
+    document.getElementById('btn-water-plus').addEventListener('click', () => {
+      const todayISO = toLocalISODate();
+      if (!state.waterByDate) state.waterByDate = {};
+      const prev = Math.max(0, Number(state.waterByDate[todayISO]) || 0);
+      const goal = state.settings.waterGoalMl || 2500;
+      const next = clamp(prev + 250, 0, 15000);
+      state.waterByDate[todayISO] = next;
+      saveState();
+      renderHomeWaterCard(todayISO);
+      if (prev < goal && next >= goal) showToast('Meta de hidratación cumplida');
+    });
+
+    document.getElementById('btn-water-minus').addEventListener('click', () => {
+      const todayISO = toLocalISODate();
+      if (!state.waterByDate) state.waterByDate = {};
+      const prev = Math.max(0, Number(state.waterByDate[todayISO]) || 0);
+      const next = Math.max(0, prev - 250);
+      if (next > 0) state.waterByDate[todayISO] = next;
+      else delete state.waterByDate[todayISO];
+      saveState();
+      renderHomeWaterCard(todayISO);
+    });
+
+    document.getElementById('btn-water-edit-goal').addEventListener('click', () => {
+      const editor = document.getElementById('water-goal-editor');
+      const btn = document.getElementById('btn-water-edit-goal');
+      const open = editor.hidden;
+      editor.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+      if (open) {
+        const inp = document.getElementById('water-goal-input');
+        inp.value = String(state.settings.waterGoalMl || 2500);
+        inp.focus();
+      }
+    });
+
+    document.getElementById('btn-water-save-goal').addEventListener('click', () => {
+      const val = parseDecimal(document.getElementById('water-goal-input').value);
+      if (!Number.isFinite(val) || val < 500) {
+        showToast('Ingresa una meta válida (mínimo 500 ml)', true);
+        return;
+      }
+      state.settings.waterGoalMl = clamp(Math.round(val), 500, 8000);
+      saveState();
+      document.getElementById('water-goal-editor').hidden = true;
+      document.getElementById('btn-water-edit-goal').setAttribute('aria-expanded', 'false');
+      renderHomeWaterCard(toLocalISODate());
+      showToast(`Meta de agua: ${formatLiters(state.settings.waterGoalMl)} L`);
+    });
+
+    document.getElementById('home-pr-card').addEventListener('click', () => {
+      if (lastHomePrExerciseId) selectedProgressExerciseId = lastHomePrExerciseId;
+      switchTab('progreso');
     });
 
     // --- Onboarding ---
@@ -6506,6 +6892,12 @@
       const idx = Number(hit.dataset.energyDay);
       selectedEnergyDayIdx = selectedEnergyDayIdx === idx ? null : idx;
       renderWeeklyEnergyCard();
+    });
+
+    // Recuperación muscular (expandir / contraer)
+    document.getElementById('btn-recovery-toggle').addEventListener('click', () => {
+      recoveryShowAll = !recoveryShowAll;
+      renderMuscleRecoveryCard();
     });
 
     // Fotos de progreso (IndexedDB)
