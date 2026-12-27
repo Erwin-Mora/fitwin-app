@@ -6,7 +6,7 @@
   'use strict';
 
   // -------------------- Constantes globales --------------------
-  const APP_VERSION = '3.8.5';
+  const APP_VERSION = '3.8.6';
   const NAV_STATE_KEY = 'fitwin_nav_state';
   const LAST_QUOTE_IDX_KEY = 'fitwin_last_quote_idx';
   const STORAGE_KEY = 'fitwin_data_v1'; // Clave histórica para compatibilidad total
@@ -1955,6 +1955,7 @@
   let calcGoalType = state.profile.goalType || 'volumen';
   let activeTrainMode = 'fuerza';
   let activeCardioIntensity = 'media';
+  let editCardioIntensity = 'media';
   let lastExerciseMismatchKey = '';
   let energyWeekOffset = 0;
   let selectedEnergyDayIdx = null;
@@ -2369,6 +2370,7 @@
     'group-muscle': { title: 'Ilustración muscular', search: true, placeholder: 'Buscar músculo...', showMuscleThumb: true },
     'exercise-group': { title: 'Grupo muscular', search: false },
     'cardio-activity': { title: 'Actividad de cardio', search: false },
+    'edit-cardio-activity': { title: 'Actividad de cardio', search: false },
     'compare-photo-1': { title: 'Foto 1 (Antes)', search: false },
     'compare-photo-2': { title: 'Foto 2 (Después)', search: false },
     'calc-activity': { title: 'Nivel de actividad', search: false },
@@ -3091,6 +3093,11 @@
     const trainProg = getWorkoutProgressForDate(todayISO);
     const kcalToday = computeDayNutritionTotals(todayISO).kcal;
     const goalKcal = state.nutritionGoal.kcal || 2400;
+    const waterMl = Math.max(0, Number(state.waterByDate?.[todayISO]) || 0);
+    const waterGoalMl = state.settings.waterGoalMl || 2500;
+    const todayPlan = getTodayRoutineSessionInfo(now);
+    const isRestDay = Boolean(todayPlan && todayPlan.isRest);
+    const hasCardioToday = (state.cardioSessions || []).some((c) => c.date === todayISO);
     const weekDates = getMondayWeekDates(todayISO);
     const weeklyStreak = computeWeeklyStreak();
 
@@ -3103,33 +3110,66 @@
     if (streakSubEl) streakSubEl.textContent = `${weeklyStreak.currentWeekDone} de ${weeklyStreak.goal} esta semana`;
     document.getElementById('home-kpi-week').textContent = String(weeklyStreak.currentWeekDone);
 
-    // Anillo circular de progreso diario (50% entreno real + 50% calorías)
-    const trainScore = trainProg.ratio * 50;
-    const foodScore = clamp((kcalToday / goalKcal) * 50, 0, 50);
-    const totalPct = Math.round(clamp(trainScore + foodScore, 0, 100));
+    // Anillo circular de progreso diario adaptado a día de entreno vs día de descanso
+    const foodRatio = clamp(kcalToday / goalKcal, 0, 1);
+    const waterRatio = clamp(waterMl / waterGoalMl, 0, 1);
+    const totalPct = isRestDay
+      ? Math.round(clamp(foodRatio * 70 + waterRatio * 30, 0, 100))
+      : Math.round(clamp(trainProg.ratio * 50 + foodRatio * 35 + waterRatio * 15, 0, 100));
 
     const circ = 2 * Math.PI * 50; // 314.16
     const ring = document.getElementById('home-ring-fill');
     ring.style.strokeDashoffset = String(circ * (1 - totalPct / 100));
     document.getElementById('home-ring-pct').textContent = `${totalPct}%`;
 
-    let ringMsg = 'Empieza registrando una serie o tu primera comida del día.';
-    if (trainProg.status === 'completed' && totalPct >= 90) {
-      ringMsg = 'Día completo. Entreno finalizado y buena adherencia a tus calorías.';
-    } else if (trainProg.status === 'in_progress') {
-      ringMsg = `Entreno en progreso (${trainProg.totalSets} / ${trainProg.plannedSets} series). Sigue hasta completar o pulsa Finalizar entreno.`;
-    } else if (trainProg.status === 'completed') {
-      ringMsg = 'Entreno completado hoy. Ahora cuida tu meta de calorías.';
-    } else if (kcalToday > 0) {
-      ringMsg = 'Ya sumaste comidas hoy. Tu entreno sigue sin iniciar.';
+    let ringMsg = '';
+    if (isRestDay) {
+      ringMsg = 'Día de descanso · Enfócate en tu nutrición e hidratación';
+    } else {
+      ringMsg = 'Empieza registrando una serie, tu primera comida o un vaso de agua.';
+      if (trainProg.status === 'completed' && totalPct >= 90) {
+        ringMsg = 'Día completo. Entreno, calorías e hidratación en buen camino.';
+      } else if (trainProg.status === 'in_progress') {
+        ringMsg = `Entreno en progreso (${trainProg.totalSets} / ${trainProg.plannedSets} series). Sigue hasta completar o pulsa Finalizar entreno.`;
+      } else if (trainProg.status === 'completed') {
+        ringMsg = 'Entreno completado hoy. Completa tus calorías y tu agua.';
+      } else if (kcalToday > 0 || waterMl > 0) {
+        ringMsg = 'Ya avanzaste con tu nutrición o agua. Tu entreno sigue sin iniciar.';
+      }
     }
     document.getElementById('home-ring-msg').textContent = ringMsg;
 
     const pillTrain = document.getElementById('home-pill-train');
-    pillTrain.textContent = trainProg.label;
-    pillTrain.classList.remove('is-progress', 'is-done');
-    if (trainProg.pillClass) pillTrain.classList.add(trainProg.pillClass);
-    document.getElementById('home-pill-food').textContent = `${fmtNum(kcalToday, 0)} / ${goalKcal} kcal`;
+    const pillFood = document.getElementById('home-pill-food');
+    const pillWater = document.getElementById('home-pill-water');
+    const pillExtra = document.getElementById('home-pill-extra');
+
+    if (pillTrain) {
+      pillTrain.hidden = isRestDay;
+      pillTrain.textContent = trainProg.label;
+      pillTrain.classList.remove('is-progress', 'is-done');
+      if (!isRestDay && trainProg.pillClass) pillTrain.classList.add(trainProg.pillClass);
+    }
+    if (pillFood) {
+      pillFood.textContent = `Calorías: ${fmtNum(kcalToday, 0)} / ${goalKcal} kcal`;
+      pillFood.classList.toggle('is-done', foodRatio >= 0.9);
+    }
+    if (pillWater) {
+      pillWater.textContent = `Agua: ${formatLiters(waterMl)} / ${formatLiters(waterGoalMl)} L`;
+      pillWater.classList.toggle('is-done', waterRatio >= 1);
+    }
+    if (pillExtra) {
+      if (isRestDay && (trainProg.totalSets > 0 || trainProg.status === 'completed')) {
+        pillExtra.hidden = false;
+        pillExtra.textContent = 'Entreno extra';
+      } else if (isRestDay && hasCardioToday) {
+        pillExtra.hidden = false;
+        pillExtra.textContent = 'Descanso activo';
+      } else {
+        pillExtra.hidden = true;
+        pillExtra.textContent = '';
+      }
+    }
 
     // Actividad de la semana (7 barras Lun–Dom)
     const scores = weekDates.map((iso) => {
@@ -3574,15 +3614,40 @@
     return { weight: Number(st.weight) || 0, reps: Number(st.reps) || 0 };
   }
 
+  function formatUnilateralBreakdown(st) {
+    if (!st || !st.unilateral) return '';
+    const wL = Number(st.weightLeft) || 0;
+    const rL = Number(st.repsLeft) || 0;
+    const wR = Number(st.weightRight) || 0;
+    const rR = Number(st.repsRight) || 0;
+    return `Izq ${formatWeight(wL)}×${fmtNum(rL, 0)} · Der ${formatWeight(wR)}×${fmtNum(rR, 0)}`;
+  }
+
+  function computeUnilateralBalance(st) {
+    if (!st || !st.unilateral) return null;
+    const u = unitLabel();
+    const factor = u === 'lb' ? LB_PER_KG : 1;
+    const wLDisp = (Number(st.weightLeft) || 0) * factor;
+    const wRDisp = (Number(st.weightRight) || 0) * factor;
+    const rL = Math.round(Number(st.repsLeft) || 0);
+    const rR = Math.round(Number(st.repsRight) || 0);
+    const wDiff = wLDisp - wRDisp;
+    if (Math.abs(wDiff) >= 0.05) {
+      const side = wDiff > 0 ? 'Izq' : 'Der';
+      return { text: `${side} +${fmtNum(Math.abs(wDiff), 1)} ${u}`, cls: 'is-asym' };
+    }
+    const rDiff = rL - rR;
+    if (rDiff !== 0) {
+      const side = rDiff > 0 ? 'Izq' : 'Der';
+      const absR = Math.abs(rDiff);
+      return { text: `${side} +${absR} ${absR === 1 ? 'rep' : 'reps'}`, cls: 'is-asym' };
+    }
+    return { text: 'Equilibrado', cls: 'is-balanced' };
+  }
+
   function formatSavedSetText(st) {
     if (!st) return '';
-    if (st.unilateral) {
-      const wL = Number(st.weightLeft) || 0;
-      const rL = Number(st.repsLeft) || 0;
-      const wR = Number(st.weightRight) || 0;
-      const rR = Number(st.repsRight) || 0;
-      return `Izq ${formatWeight(wL)}×${fmtNum(rL, 0)} · Der ${formatWeight(wR)}×${fmtNum(rR, 0)}`;
-    }
+    if (st.unilateral) return formatUnilateralBreakdown(st);
     return `${formatWeight(st.weight)}×${fmtNum(st.reps, 0)}`;
   }
 
@@ -3823,7 +3888,10 @@
               <span class="cardio-item-title">${escapeHtml(c.activityLabel || CARDIO_ACTIVITIES[c.activity]?.label || 'Cardio')}</span>
               <span class="mini-pill">${escapeHtml(CARDIO_INTENSITY_LABELS[c.intensity] || 'Media')}</span>
             </div>
-            <button type="button" class="icon-btn-tiny danger" data-delete-cardio="${escapeHtml(c.id)}" aria-label="Eliminar cardio">${icon('trash', 15)}</button>
+            <div class="inline-actions">
+              <button type="button" class="icon-btn-tiny" data-edit-cardio="${escapeHtml(c.id)}" aria-label="Editar cardio" title="Editar">${icon('edit', 15)}</button>
+              <button type="button" class="icon-btn-tiny danger" data-delete-cardio="${escapeHtml(c.id)}" aria-label="Eliminar cardio" title="Eliminar">${icon('trash', 15)}</button>
+            </div>
           </div>
           <div class="cardio-item-meta">
             <span>${c.minutes} min${distText}</span>
@@ -3834,6 +3902,41 @@
         </div>
       `;
     }).join('');
+  }
+
+  function updateEditCardioEstimate() {
+    const actSel = document.getElementById('edit-cardio-activity');
+    const minsEl = document.getElementById('edit-cardio-minutes');
+    const previewEl = document.getElementById('edit-cardio-kcal-preview');
+    const metaEl = document.getElementById('edit-cardio-estimate-meta');
+    if (!actSel || !previewEl || !metaEl) return;
+    const act = CARDIO_ACTIVITIES[actSel.value] || CARDIO_ACTIVITIES.caminadora;
+    const met = act.mets[editCardioIntensity] || act.mets.media;
+    const mins = Math.max(0, parseDecimal(minsEl?.value) || 0);
+    const weightKg = state.profile.weightKg && state.profile.weightKg > 0 ? state.profile.weightKg : 70;
+    const kcal = mins > 0 ? Math.round(met * weightKg * (mins / 60)) : 0;
+    previewEl.textContent = `${fmtNum(kcal, 0)} kcal`;
+    metaEl.textContent = `MET ${met.toFixed(1)} · ${fmtNum(weightKg, 1)} kg`;
+  }
+
+  function openEditCardioModal(cardioId) {
+    const item = (state.cardioSessions || []).find((c) => c.id === cardioId);
+    if (!item) return;
+    document.getElementById('edit-cardio-id').value = item.id;
+    const actSel = document.getElementById('edit-cardio-activity');
+    actSel.value = CARDIO_ACTIVITIES[item.activity] ? item.activity : 'caminadora';
+    syncCustomSelect(actSel);
+    editCardioIntensity = ['baja', 'media', 'alta'].includes(item.intensity) ? item.intensity : 'media';
+    document.querySelectorAll('[data-edit-cardio-intensity]').forEach((btn) => {
+      const act = btn.dataset.editCardioIntensity === editCardioIntensity;
+      btn.classList.toggle('is-active', act);
+      btn.setAttribute('aria-pressed', String(act));
+    });
+    document.getElementById('edit-cardio-minutes').value = String(item.minutes || '');
+    document.getElementById('edit-cardio-distance').value = item.distanceKm ? String(item.distanceKm) : '';
+    document.getElementById('edit-cardio-date').value = item.date || toLocalISODate();
+    updateEditCardioEstimate();
+    openDialog('modal-cardio-edit');
   }
 
   function renderTrainView() {
@@ -4521,7 +4624,7 @@
 
       let dayAgg = byDate.get(ses.date);
       if (!dayAgg) {
-        dayAgg = { date: ses.date, maxWeightKg: 0, totalVolKg: 0, bestSetText: '' };
+        dayAgg = { date: ses.date, maxWeightKg: 0, totalVolKg: 0, bestSetText: '', bestSet: null };
         byDate.set(ses.date, dayAgg);
       }
 
@@ -4536,6 +4639,15 @@
           if (w > dayAgg.maxWeightKg || (w === dayAgg.maxWeightKg && !dayAgg.bestSetText)) {
             dayAgg.maxWeightKg = w;
             dayAgg.bestSetText = `${formatWeight(w)} × ${fmtNum(r, 0)}`;
+            dayAgg.bestSet = st.unilateral
+              ? {
+                  unilateral: true,
+                  weightLeft: Number(st.weightLeft) || 0,
+                  repsLeft: Number(st.repsLeft) || 0,
+                  weightRight: Number(st.weightRight) || 0,
+                  repsRight: Number(st.repsRight) || 0
+                }
+              : { unilateral: false, weight: w, reps: r };
           }
           if (w > prMaxWeightKg || (w === prMaxWeightKg && !prMaxWeightDate)) {
             prMaxWeightKg = w;
@@ -4543,7 +4655,18 @@
           }
           if (score > prBestSetScore) {
             prBestSetScore = score;
-            prBestSet = { weight: w, reps: r, date: ses.date };
+            prBestSet = st.unilateral
+              ? {
+                  weight: w,
+                  reps: r,
+                  date: ses.date,
+                  unilateral: true,
+                  weightLeft: Number(st.weightLeft) || 0,
+                  repsLeft: Number(st.repsLeft) || 0,
+                  weightRight: Number(st.weightRight) || 0,
+                  repsRight: Number(st.repsRight) || 0
+                }
+              : { weight: w, reps: r, date: ses.date, unilateral: false };
           }
           if (r > 0 && w > 0) {
             const epley = w * (1 + r / 30);
@@ -4564,7 +4687,8 @@
         label: formatDateShort(dayAgg.date),
         maxWeightKg: dayAgg.maxWeightKg,
         volumeKg: dayAgg.totalVolKg,
-        bestSetText: dayAgg.bestSetText
+        bestSetText: dayAgg.bestSetText,
+        bestSet: dayAgg.bestSet
       });
     }
 
@@ -4772,10 +4896,27 @@
       pointEls.forEach((pt, i) => pt.classList.toggle('is-active', i === safeIdx));
 
       tooltipEl.hidden = false;
-      tooltipEl.innerHTML = `
-        <span>${escapeHtml(formatDateMedium(c.p.date))} · ${escapeHtml(c.p.bestSetText)}</span>
-        <strong>${fmtNum(c.v, dec)} ${unit}</strong>
-      `;
+      const bs = c.p.bestSet;
+      if (bs && bs.unilateral) {
+        const bal = computeUnilateralBalance(bs);
+        tooltipEl.classList.add('has-uni');
+        tooltipEl.innerHTML = `
+          <div class="chart-tooltip-top">
+            <span>${escapeHtml(formatDateMedium(c.p.date))}</span>
+            <strong>${fmtNum(c.v, dec)} ${unit}</strong>
+          </div>
+          <div class="chart-tooltip-uni">
+            <span>${escapeHtml(formatUnilateralBreakdown(bs))}</span>
+            ${bal ? `<span class="uni-balance-badge ${bal.cls}">${escapeHtml(bal.text)}</span>` : ''}
+          </div>
+        `;
+      } else {
+        tooltipEl.classList.remove('has-uni');
+        tooltipEl.innerHTML = `
+          <span>${escapeHtml(formatDateMedium(c.p.date))} · ${escapeHtml(c.p.bestSetText)}</span>
+          <strong>${fmtNum(c.v, dec)} ${unit}</strong>
+        `;
+      }
     };
 
     setActivePoint(coords.length - 1);
@@ -4827,6 +4968,9 @@
     const bestSetStr = prs.prBestSet
       ? `${formatWeight(prs.prBestSet.weight)} × ${fmtNum(prs.prBestSet.reps, 0)}`
       : '—';
+    const bestSetUniDetail = (prs.prBestSet && prs.prBestSet.unilateral)
+      ? `<span class="pr-uni-detail">${escapeHtml(formatUnilateralBreakdown(prs.prBestSet))}</span>`
+      : '';
 
     prEl.innerHTML = `
       <h3 class="card-title">Récords personales (PR)</h3>
@@ -4839,6 +4983,7 @@
         <div class="pr-box">
           <span class="pr-box-label">Mejor serie</span>
           <strong class="pr-box-value">${escapeHtml(bestSetStr)}</strong>
+          ${bestSetUniDetail}
           <span class="pr-box-sub">${prs.prBestSet ? escapeHtml(formatDateShort(prs.prBestSet.date)) : ''}</span>
         </div>
         <div class="pr-box">
@@ -5127,11 +5272,11 @@
       }
       const hoursElapsed = Math.max(0, (nowMs - lastTs) / 3600000);
       const pct = clamp(Math.round((hoursElapsed / windowHours) * 100), 0, 100);
+      const remainingHours = Math.max(0, windowHours - hoursElapsed);
       let sub = 'Listo';
       if (pct < 100) {
-        if (hoursElapsed < 1) sub = 'Hace < 1 h';
-        else if (hoursElapsed < 48) sub = `Hace ${Math.floor(hoursElapsed)} h`;
-        else sub = `Hace ${Math.floor(hoursElapsed / 24)} d`;
+        if (remainingHours < 1) sub = 'Falta < 1 h';
+        else sub = `Faltan ${Math.ceil(remainingHours)} h`;
       }
       return { key, label: MUSCLE_LABELS[key] || key, pct, sub, windowHours };
     });
@@ -5168,7 +5313,7 @@
           <div class="recovery-main">
             <div class="recovery-top">
               <span class="recovery-name">${escapeHtml(it.label)}</span>
-              <span class="recovery-sub">${escapeHtml(it.sub)} · ${it.windowHours} h</span>
+              <span class="recovery-sub">${escapeHtml(it.sub)}</span>
             </div>
             <div class="recovery-bar-row">
               <div class="recovery-track">
@@ -6887,7 +7032,10 @@
                   <span class="cardio-item-title">${escapeHtml(c.activityLabel || CARDIO_ACTIVITIES[c.activity]?.label || 'Cardio')}</span>
                   <span class="mini-pill">${escapeHtml(CARDIO_INTENSITY_LABELS[c.intensity] || 'Media')}</span>
                 </div>
-                <button type="button" class="icon-btn-tiny danger" data-cal-del-cardio="${escapeHtml(c.id)}" aria-label="Borrar cardio" title="Borrar">${icon('trash', 15)}</button>
+                <div class="inline-actions">
+                  <button type="button" class="icon-btn-tiny" data-cal-edit-cardio="${escapeHtml(c.id)}" aria-label="Editar cardio" title="Editar">${icon('edit', 15)}</button>
+                  <button type="button" class="icon-btn-tiny danger" data-cal-del-cardio="${escapeHtml(c.id)}" aria-label="Borrar cardio" title="Borrar">${icon('trash', 15)}</button>
+                </div>
               </div>
               <div class="cardio-item-meta">
                 <span>${c.minutes} min${distText}</span>
@@ -7110,7 +7258,7 @@
       const next = clamp(prev + 250, 0, 15000);
       state.waterByDate[todayISO] = next;
       saveState();
-      renderHomeWaterCard(todayISO);
+      renderHomeView();
       if (prev < goal && next >= goal) showToast('Meta de hidratación cumplida');
     });
 
@@ -7122,7 +7270,7 @@
       if (next > 0) state.waterByDate[todayISO] = next;
       else delete state.waterByDate[todayISO];
       saveState();
-      renderHomeWaterCard(todayISO);
+      renderHomeView();
     });
 
     document.getElementById('btn-water-edit-goal').addEventListener('click', () => {
@@ -7148,7 +7296,7 @@
       saveState();
       document.getElementById('water-goal-editor').hidden = true;
       document.getElementById('btn-water-edit-goal').setAttribute('aria-expanded', 'false');
-      renderHomeWaterCard(toLocalISODate());
+      renderHomeView();
       showToast(`Meta de agua: ${formatLiters(state.settings.waterGoalMl)} L`);
     });
 
@@ -7432,6 +7580,11 @@
       showToast(`Cardio guardado (~${fmtNum(kcal, 0)} kcal)`);
     });
     document.getElementById('cardio-day-list').addEventListener('click', (e) => {
+      const editBtn = e.target.closest('[data-edit-cardio]');
+      if (editBtn) {
+        openEditCardioModal(editBtn.dataset.editCardio);
+        return;
+      }
       const delBtn = e.target.closest('[data-delete-cardio]');
       if (!delBtn) return;
       const cid = delBtn.dataset.deleteCardio;
@@ -7441,6 +7594,66 @@
         renderCardioPanel();
         showToast('Cardio eliminado');
       }, 'Eliminar');
+    });
+
+    // Modal Editar registro de Cardio
+    document.getElementById('edit-cardio-activity').addEventListener('change', updateEditCardioEstimate);
+    document.getElementById('edit-cardio-minutes').addEventListener('input', updateEditCardioEstimate);
+    document.querySelectorAll('[data-edit-cardio-intensity]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        editCardioIntensity = btn.dataset.editCardioIntensity;
+        document.querySelectorAll('[data-edit-cardio-intensity]').forEach((b) => {
+          const act = b.dataset.editCardioIntensity === editCardioIntensity;
+          b.classList.toggle('is-active', act);
+          b.setAttribute('aria-pressed', String(act));
+        });
+        updateEditCardioEstimate();
+      });
+    });
+    document.getElementById('form-cardio-edit').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const cid = document.getElementById('edit-cardio-id').value;
+      const idx = (state.cardioSessions || []).findIndex((c) => c.id === cid);
+      if (idx < 0) return;
+      const minutes = parseDecimal(document.getElementById('edit-cardio-minutes').value);
+      if (!Number.isFinite(minutes) || minutes <= 0) {
+        showToast('Ingresa una duración mayor a 0 minutos', true);
+        return;
+      }
+      const dateVal = document.getElementById('edit-cardio-date').value;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateVal)) {
+        showToast('Selecciona una fecha válida', true);
+        return;
+      }
+      const actKey = CARDIO_ACTIVITIES[document.getElementById('edit-cardio-activity').value]
+        ? document.getElementById('edit-cardio-activity').value
+        : 'caminadora';
+      const act = CARDIO_ACTIVITIES[actKey];
+      const met = act.mets[editCardioIntensity] || act.mets.media;
+      const weightUsedKg = state.profile.weightKg && state.profile.weightKg > 0 ? state.profile.weightKg : 70;
+      const roundedMins = clamp(Math.round(minutes), 1, 600);
+      const distRaw = document.getElementById('edit-cardio-distance').value.trim();
+      const distNum = distRaw === '' ? null : parseDecimal(distRaw);
+      const distanceKm = Number.isFinite(distNum) && distNum > 0 ? Number(distNum.toFixed(2)) : null;
+      const kcal = Math.round(met * weightUsedKg * (roundedMins / 60));
+
+      state.cardioSessions[idx] = {
+        ...state.cardioSessions[idx],
+        date: dateVal,
+        activity: actKey,
+        activityLabel: act.label,
+        minutes: roundedMins,
+        intensity: editCardioIntensity,
+        distanceKm,
+        met,
+        weightUsedKg,
+        kcal
+      };
+      saveState();
+      closeDialog(document.getElementById('modal-cardio-edit'));
+      refreshAll();
+      if (activeTab === 'entrenar' && activeTrainMode === 'cardio') renderCardioPanel();
+      showToast('Cardio actualizado');
     });
 
     // Guía rápida de RIR (?) desde tabla de series y modal de editar ejercicio
@@ -7957,11 +8170,13 @@
       renderWeeklyEnergyCard();
     });
 
-    // Recuperación muscular (expandir / contraer)
+    // Recuperación muscular (expandir / contraer y ayuda ?)
     document.getElementById('btn-recovery-toggle').addEventListener('click', () => {
       recoveryShowAll = !recoveryShowAll;
       renderMuscleRecoveryCard();
     });
+    const recHelpBtn = document.getElementById('btn-recovery-help');
+    if (recHelpBtn) recHelpBtn.addEventListener('click', () => openDialog('modal-recovery-guide'));
 
     // Fotos de progreso (IndexedDB)
     document.getElementById('btn-add-photo').addEventListener('click', openPhotoUploadModal);
@@ -8730,6 +8945,11 @@
         const dStr = editMeal.dataset.calMealDate;
         const m = getMealsForDate(dStr).find((x) => x.id === editMeal.dataset.calEditMeal);
         if (m) openMealModal('edit-meal', m, dStr);
+        return;
+      }
+      const editCardio = e.target.closest('[data-cal-edit-cardio]');
+      if (editCardio) {
+        openEditCardioModal(editCardio.dataset.calEditCardio);
         return;
       }
       const delCardio = e.target.closest('[data-cal-del-cardio]');

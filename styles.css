@@ -3838,21 +3838,36 @@ dialog.modal {
 }
 
 .splash-logo {
-  width: 204px;
-  height: auto;
+  width: 192px;
+  height: 192px;
   display: block;
   object-fit: contain;
   border: none;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
+  will-change: transform, opacity, filter;
+  animation: fwSplashLogoIn 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .splash-line {
-  width: 42px;
+  width: 56px;
   height: 3px;
   border-radius: 999px;
+  background: rgba(200, 245, 59, 0.18);
+  position: relative;
+  overflow: hidden;
+}
+
+.splash-line::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
   background: #C8F53B;
+  transform-origin: left center;
+  transform: scaleX(0);
+  animation: fwSplashLineFill 1.2s ease-out 0.15s forwards;
 }
 
 .splash-quote {
@@ -3862,6 +3877,57 @@ dialog.modal {
   line-height: 1.45;
   color: #F5F7FA;
   letter-spacing: -0.01em;
+  opacity: 0;
+  animation: fwSplashQuoteUp 0.55s ease-out 0.25s forwards;
+}
+
+@keyframes fwSplashLogoIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.9);
+    filter: drop-shadow(0 0 0 rgba(200, 245, 59, 0));
+  }
+  58% {
+    opacity: 1;
+    transform: scale(1.035);
+    filter: drop-shadow(0 0 18px rgba(200, 245, 59, 0.34));
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: drop-shadow(0 0 8px rgba(200, 245, 59, 0.16));
+  }
+}
+
+@keyframes fwSplashLineFill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes fwSplashQuoteUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-logo,
+  .splash-line::after,
+  .splash-quote {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
 }
 
 /* ---------- Selectores personalizados (Bottom-Sheet Lima Atlético) ---------- */
@@ -5793,4 +5859,64 @@ dialog:focus-visible {
   .recipe-modal-footer {
     grid-template-columns: 1fr;
   }
+}
+
+/* ---------- v3.8.6: Recuperación, unilateral en Progreso y edición de cardio ---------- */
+.recovery-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart-tooltip.has-uni {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.chart-tooltip-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.chart-tooltip-uni {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  font-size: 0.76rem;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.uni-balance-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.uni-balance-badge.is-balanced {
+  background: var(--accent-soft);
+  color: var(--accent-fg);
+}
+
+.uni-balance-badge.is-asym {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.pr-uni-detail {
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
 }

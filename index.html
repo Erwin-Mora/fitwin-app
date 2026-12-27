@@ -24,7 +24,7 @@
   <!-- ==================== SPLASH IN-APP (v3.5.1) ==================== -->
   <div class="splash-overlay" id="splash-overlay" role="dialog" aria-label="Bienvenida FITWIN">
     <div class="splash-inner">
-      <img src="icon-fw-512.png" alt="FITWIN" class="splash-logo" width="204" height="204">
+      <img src="icon-fw-512.png" alt="FITWIN" class="splash-logo" width="192" height="192">
       <div class="splash-line" aria-hidden="true"></div>
       <p class="splash-quote" id="splash-quote">Solo compite con tu yo de ayer.</p>
     </div>
@@ -179,6 +179,8 @@
             <div class="ring-pills">
               <span class="mini-pill" id="home-pill-train">Sin iniciar</span>
               <span class="mini-pill" id="home-pill-food">0 / 2400 kcal</span>
+              <span class="mini-pill" id="home-pill-water">Agua: 0 / 2.5 L</span>
+              <span class="mini-pill is-done" id="home-pill-extra" hidden></span>
             </div>
           </div>
         </div>
@@ -490,7 +492,10 @@
           <div class="card recovery-card" id="recovery-card">
             <div class="card-row-header">
               <div>
-                <h3 class="card-title">Recuperación muscular</h3>
+                <div class="recovery-title-row">
+                  <h3 class="card-title">Recuperación muscular</h3>
+                  <button type="button" class="rir-help-btn" id="btn-recovery-help" aria-label="Cómo se calcula la recuperación muscular" title="¿Cómo se calcula?">?</button>
+                </div>
                 <span class="muted-text" id="recovery-subtitle" style="font-size:0.75rem;">Basado en tus últimas sesiones</span>
               </div>
               <span class="mini-pill" id="recovery-ready-pill">14/14 listos</span>
@@ -1057,7 +1062,7 @@
           </div>
           <p class="settings-hint">FITWIN · Almacenamiento local offline. Los pesos se guardan internamente en kg y se convierten automáticamente entre kg y lb.</p>
           <div class="app-version-footer" aria-label="Versión de la aplicación">
-            <span class="app-version-badge">v3.8.5</span>
+            <span class="app-version-badge">v3.8.6</span>
           </div>
         </div>
       </div>
@@ -1635,6 +1640,111 @@
           <button type="button" class="btn btn-primary btn-block" data-close-dialog>Entendido</button>
         </div>
       </div>
+    </div>
+  </dialog>
+
+  <!-- Modal Explicación de Recuperación muscular -->
+  <dialog class="modal" id="modal-recovery-guide" tabindex="-1" aria-labelledby="modal-recovery-guide-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-recovery-guide-title">Recuperación muscular</h2>
+        <button type="button" class="icon-btn-tiny" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-text">FITWIN estima el tiempo de recuperación a partir de tu última sesión registrada en cada músculo:</p>
+        <div class="rir-scale-list">
+          <div class="rir-scale-item">
+            <span class="rir-badge portion-badge">48 h</span>
+            <div class="rir-scale-copy">
+              <strong>Músculos pequeños y medianos</strong>
+              <span>Hombros, bíceps, tríceps, antebrazos, abdomen, pantorrillas, trapecio y lumbar.</span>
+            </div>
+          </div>
+          <div class="rir-scale-item">
+            <span class="rir-badge rir-badge-1">72 h</span>
+            <div class="rir-scale-copy">
+              <strong>Músculos grandes</strong>
+              <span>Pecho, espalda, cuádriceps, isquiotibiales y glúteos.</span>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-primary btn-block" data-close-dialog>Entendido</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Modal Editar registro de Cardio -->
+  <dialog class="modal" id="modal-cardio-edit" tabindex="-1" aria-labelledby="modal-cardio-edit-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-cardio-edit-title">Editar cardio</h2>
+        <button type="button" class="icon-btn-tiny" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="form-cardio-edit" class="modal-body" novalidate>
+        <input type="hidden" id="edit-cardio-id">
+        <div class="form-field">
+          <label class="field-label" for="edit-cardio-activity">Actividad</label>
+          <select id="edit-cardio-activity" hidden tabindex="-1" aria-hidden="true">
+            <option value="caminadora">Caminadora / Caminar</option>
+            <option value="correr">Correr</option>
+            <option value="cuerda">Saltar la cuerda</option>
+            <option value="bicicleta">Bicicleta</option>
+            <option value="eliptica">Elíptica</option>
+            <option value="escaladora">Escaladora</option>
+            <option value="natacion">Natación</option>
+            <option value="remo">Remo</option>
+            <option value="hiit">HIIT / Circuito</option>
+          </select>
+          <button type="button" class="input custom-select-trigger" data-select-for="edit-cardio-activity" aria-haspopup="listbox">
+            <span class="cs-trigger-label">Caminadora / Caminar</span>
+            <svg class="cs-trigger-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+        </div>
+
+        <div class="form-field">
+          <span class="field-label">Intensidad</span>
+          <div class="segmented segmented-3" role="group" aria-label="Intensidad del cardio">
+            <button type="button" class="seg-btn" data-edit-cardio-intensity="baja" aria-pressed="false">Baja</button>
+            <button type="button" class="seg-btn is-active" data-edit-cardio-intensity="media" aria-pressed="true">Media</button>
+            <button type="button" class="seg-btn" data-edit-cardio-intensity="alta" aria-pressed="false">Alta</button>
+          </div>
+        </div>
+
+        <div class="two-col-grid">
+          <div class="form-field">
+            <label class="field-label" for="edit-cardio-minutes">Duración (min)</label>
+            <input type="number" inputmode="numeric" step="1" min="1" data-int id="edit-cardio-minutes" class="input input-num" placeholder="30">
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="edit-cardio-distance">Distancia (km)</label>
+            <input type="number" inputmode="decimal" step="0.1" min="0" id="edit-cardio-distance" class="input input-num" placeholder="0">
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label class="field-label" for="edit-cardio-date">Fecha</label>
+          <input type="date" id="edit-cardio-date" class="input">
+        </div>
+
+        <div class="cardio-estimate-box">
+          <div class="cardio-estimate-left">
+            <span class="cardio-estimate-label">Calorías estimadas</span>
+            <strong class="cardio-estimate-kcal" id="edit-cardio-kcal-preview">0 kcal</strong>
+          </div>
+          <span class="cardio-estimate-meta" id="edit-cardio-estimate-meta">MET — · — kg</span>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-dialog>Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar cambios</button>
+        </div>
+      </form>
     </div>
   </dialog>
 
