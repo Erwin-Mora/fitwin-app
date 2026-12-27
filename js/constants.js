@@ -1,7 +1,7 @@
-/* FITWIN v3.9.1 - js/constants.js (Capa 0: constantes, catálogos y configuración) */
+/* FITWIN v3.9.2 - js/constants.js (Capa 0: constantes, catálogos y configuración) */
 
 // -------------------- Constantes globales --------------------
-export const APP_VERSION = '3.9.1';
+export const APP_VERSION = '3.9.2';
 export const NAV_STATE_KEY = 'fitwin_nav_state';
 export const LAST_QUOTE_IDX_KEY = 'fitwin_last_quote_idx';
 export const STORAGE_KEY = 'fitwin_data_v1'; // Clave histórica para compatibilidad total

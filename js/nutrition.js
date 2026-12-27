@@ -4,8 +4,8 @@ import {
   uid, normalizeText, toLocalISODate, parseISODate, getMondayWeekDates, formatDateMedium,
   formatDateShort, getCurrentTimeHHMM, parseDecimal, parseHeightCm, fmtNum,
   escapeHtml, clamp, calcNutritionPlan, pluralizeUnitLabel, getFoodGramsPerUnit,
-  matchesFoodQuery, renderMacroChipsHtml, showToast, openDialog, closeDialog,
-  askConfirm, syncCustomSelect, formatWeight, fromDisplayWeight
+  getSmartPortionChips, matchesFoodQuery, renderMacroChipsHtml, showToast,
+  openDialog, closeDialog, askConfirm, syncCustomSelect, formatWeight, fromDisplayWeight
 } from './utils.js';
 import {
   state, activeTab, activeNutritionTab, nutritionDate, selectedFoodId, selectedFoodMode,

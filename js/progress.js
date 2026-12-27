@@ -586,7 +586,7 @@ export function renderProgressView() {
   document.getElementById('metric-volume').setAttribute('aria-pressed', String(progressMetric === 'volume'));
   document.getElementById('volume-note').hidden = progressMetric !== 'volume';
 
-  getExerciseSelectOptions(progressSearchTerm);
+  getExerciseSelectOptions('');
   if (selectedProgressExerciseId !== progressHistoryModeExerciseId) {
     progressHistoryMode = null;
     progressHistoryModeExerciseId = selectedProgressExerciseId;
@@ -876,10 +876,6 @@ export function bindProgressEvents() {
   document.querySelectorAll('[data-prog-tab]').forEach((btn) => {
     btn.addEventListener('click', () => setProgressSubTab(btn.dataset.progTab));
   });
-  document.getElementById('progress-search').addEventListener('input', (e) => {
-    setProgressSearchTerm(e.target.value);
-    renderProgressView();
-  });
   document.getElementById('progress-exercise-select').addEventListener('change', (e) => {
     setSelectedProgressExerciseId(e.target.value);
     progressHistoryMode = null;
@@ -901,16 +897,16 @@ export function bindProgressEvents() {
       }
     });
   }
-  const chartSideSwitch = document.getElementById('chart-side-switch');
-  if (chartSideSwitch) {
-    chartSideSwitch.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-chart-side]');
+  const kpiUniEl = document.getElementById('chart-kpi-uni');
+  if (kpiUniEl) {
+    kpiUniEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-chart-side-toggle]');
       if (!btn) return;
-      const nextSide = btn.dataset.chartSide;
-      if (['both', 'left', 'right'].includes(nextSide) && nextSide !== progressSideFilter) {
-        setProgressSideFilter(nextSide);
-        renderProgressView();
-      }
+      const clicked = btn.dataset.chartSideToggle;
+      if (clicked !== 'left' && clicked !== 'right') return;
+      const nextSide = progressSideFilter === clicked ? 'both' : clicked;
+      setProgressSideFilter(nextSide);
+      renderProgressView();
     });
   }
   document.getElementById('metric-weight').addEventListener('click', () => { setProgressMetric('weight'); renderProgressView(); });

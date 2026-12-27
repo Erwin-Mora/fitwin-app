@@ -16,7 +16,7 @@
 - Al terminar cambios importantes, actualizar `README.md` y subir `CACHE_NAME` en `sw.js` (manteniendo `ASSETS_CACHE = 'fitwin-assets-v1'` intacto).
 - Código limpio, bien comentado y sin modificar archivos de recursos que no se pidan (`assets/muscles/*`, `data/foods.json`).
 
-## Mapa de arquitectura modular (`v3.9.1`)
+## Mapa de arquitectura modular (`v3.9.2`)
 
 ```text
 index.html              Shell semántico, 5 pestañas, splash SVG animado y modales <dialog>

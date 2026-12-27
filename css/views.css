@@ -3856,14 +3856,59 @@
   line-height: 1.25;
 }
 
-/* ---------- v3.8.7: Gráfica de doble línea unilateral ---------- */
-.chart-side-switch {
+/* ---------- v3.8.7 / v3.9.2: Gráfica unilateral interactiva y chips discretos ---------- */
+.chart-filters-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
   margin-bottom: 10px;
 }
 
-.chart-side-switch .seg-btn {
-  min-height: 34px;
-  font-size: 0.78rem;
+.chart-chip-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.filter-chip {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1;
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.filter-chip:hover {
+  color: var(--text);
+  border-color: var(--text-muted);
+}
+
+.filter-chip.is-active {
+  color: #C8F53B;
+  border-color: rgba(200, 245, 59, 0.7);
+  background: rgba(200, 245, 59, 0.1);
+}
+
+[data-theme="light"] .filter-chip.is-active {
+  color: #3F6212;
+  border-color: #65A30D;
+  background: rgba(101, 163, 13, 0.12);
+}
+
+.chart-card .volume-note {
+  margin: -4px 0 6px;
+  font-size: 0.72rem;
 }
 
 .chart-uni-header {
@@ -3880,14 +3925,51 @@
 }
 
 .chart-uni-box {
+  appearance: none;
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  color: inherit;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-radius: 12px;
   padding: 9px 10px;
+  min-height: 54px;
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+  cursor: pointer;
+  transition: border-color 0.16s ease, opacity 0.16s ease, background 0.16s ease;
+}
+
+.chart-uni-box.is-left.is-isolated {
+  border-color: #C8F53B;
+  background: rgba(200, 245, 59, 0.09);
+}
+
+.chart-uni-box.is-right.is-isolated {
+  border-color: #38BDF8;
+  background: rgba(56, 189, 248, 0.1);
+}
+
+[data-theme="light"] .chart-uni-box.is-left.is-isolated {
+  border-color: #65A30D;
+  background: rgba(101, 163, 13, 0.1);
+}
+
+[data-theme="light"] .chart-uni-box.is-right.is-isolated {
+  border-color: #0284C7;
+  background: rgba(2, 132, 199, 0.1);
+}
+
+.chart-uni-box.is-dimmed {
+  opacity: 0.42;
+}
+
+.chart-uni-box:focus-visible {
+  outline: none;
+  border-color: var(--accent-fg);
 }
 
 .chart-uni-box-head {
@@ -3959,15 +4041,7 @@
   pointer-events: none;
 }
 
-/* ---------- v3.9.1: Selector Unilateral | Bilateral y lista vertical de series ---------- */
-.chart-mode-switch {
-  margin-bottom: -2px;
-}
-
-.chart-mode-switch .seg-btn {
-  min-height: 36px;
-  font-size: 0.8rem;
-}
+/* ---------- v3.9.1: Lista vertical de series unilaterales ---------- */
 
 .history-entry-uni-head {
   display: flex;

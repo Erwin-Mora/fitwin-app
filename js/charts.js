@@ -121,7 +121,6 @@ export function renderProgressChart(points, isUnilateralMode = false) {
   const kpiEl = document.getElementById('chart-kpi');
   const kpiRowSingle = document.getElementById('chart-kpi-row-single');
   const kpiUniEl = document.getElementById('chart-kpi-uni');
-  const sideSwitch = document.getElementById('chart-side-switch');
   const legendEl = document.getElementById('chart-uni-legend');
   const kpiLabel = document.getElementById('chart-kpi-label');
   const badgeEl = document.getElementById('chart-badge');
@@ -136,7 +135,6 @@ export function renderProgressChart(points, isUnilateralMode = false) {
   kpiLabel.textContent = isVol ? `Volumen total último (${unit})` : `Peso máximo actual (${unit})`;
 
   if (!points.length) {
-    if (sideSwitch) sideSwitch.hidden = true;
     if (kpiUniEl) { kpiUniEl.hidden = true; kpiUniEl.innerHTML = ''; }
     if (kpiRowSingle) kpiRowSingle.hidden = false;
     if (legendEl) legendEl.hidden = true;
@@ -160,14 +158,6 @@ export function renderProgressChart(points, isUnilateralMode = false) {
     const showLeft = sideMode !== 'right';
     const showRight = sideMode !== 'left';
 
-    if (sideSwitch) {
-      sideSwitch.hidden = false;
-      sideSwitch.querySelectorAll('[data-chart-side]').forEach((btn) => {
-        const isAct = btn.dataset.chartSide === sideMode;
-        btn.classList.toggle('is-active', isAct);
-        btn.setAttribute('aria-pressed', String(isAct));
-      });
-    }
     if (kpiRowSingle) kpiRowSingle.hidden = true;
     if (rangeEl) rangeEl.hidden = true;
     if (kpiUniEl) kpiUniEl.hidden = false;
@@ -208,15 +198,15 @@ export function renderProgressChart(points, isUnilateralMode = false) {
 
     if (kpiUniEl) {
       kpiUniEl.innerHTML = `
-        <div class="chart-uni-grid">
-          <div class="chart-uni-box">
+        <div class="chart-uni-grid" role="group" aria-label="Filtrar curva por lado">
+          <button type="button" class="chart-uni-box is-left ${sideMode === 'left' ? 'is-isolated' : (sideMode === 'right' ? 'is-dimmed' : '')}" data-chart-side-toggle="left" aria-pressed="${showLeft}">
             <span class="chart-uni-box-head"><i class="chart-legend-dot dot-left"></i>Izquierdo</span>
             <strong>${escapeHtml(leftHeadText)}</strong>
-          </div>
-          <div class="chart-uni-box">
+          </button>
+          <button type="button" class="chart-uni-box is-right ${sideMode === 'right' ? 'is-isolated' : (sideMode === 'left' ? 'is-dimmed' : '')}" data-chart-side-toggle="right" aria-pressed="${showRight}">
             <span class="chart-uni-box-head"><i class="chart-legend-dot dot-right"></i>Derecho</span>
             <strong>${escapeHtml(rightHeadText)}</strong>
-          </div>
+          </button>
         </div>
         <div class="chart-uni-balance-row">
           <span class="muted-text" style="font-size:0.74rem;">${escapeHtml(rangeTxt)}</span>
@@ -451,7 +441,6 @@ export function renderProgressChart(points, isUnilateralMode = false) {
   }
 
   // ---- Modo bilateral simple (sin cambios) ----
-  if (sideSwitch) sideSwitch.hidden = true;
   if (kpiUniEl) { kpiUniEl.hidden = true; kpiUniEl.innerHTML = ''; }
   if (kpiRowSingle) kpiRowSingle.hidden = false;
   if (legendEl) legendEl.hidden = true;

@@ -796,6 +796,67 @@ export function getFoodGramsPerUnit(food) {
   return Number.isFinite(g) && g > 0 ? Math.round(g) : 0;
 }
 
+// Chips rápidos de porciones caseras/inteligentes para alimentos y recetas (restaurado v3.9.2)
+export function getSmartPortionChips(food, mode = 'portion') {
+  if (!food) return [{ qty: 100, label: '100 g' }];
+  if (food.base === '100g') {
+    const nameNorm = normalizeText(food.name);
+    const u = String(food.unitLabel || 'g').toLowerCase();
+    if (u === 'ml' || /leche|jugo|agua|yogurt bebible|gaseosa|cafe|te|batido|cerveza|bebida/.test(nameNorm)) {
+      return [
+        { qty: 100, label: '100 ml' },
+        { qty: 200, label: '1 vaso (200 ml)' },
+        { qty: 250, label: '1 taza (250 ml)' },
+        { qty: 350, label: '350 ml' }
+      ];
+    }
+    if (/aceite|mantequilla|miel|mermelada|azucar|mayonesa|salsa|crema de mani/.test(nameNorm)) {
+      return [
+        { qty: 10, label: '1 cdta (10 g)' },
+        { qty: 15, label: '1 cda (15 g)' },
+        { qty: 30, label: '2 cdas (30 g)' },
+        { qty: 50, label: '50 g' }
+      ];
+    }
+    if (/avena|almendra|nuez|nueces|mani|chia|linaza|semilla|granola|cereal/.test(nameNorm)) {
+      return [
+        { qty: 30, label: '1 puñado (30 g)' },
+        { qty: 50, label: '½ taza (50 g)' },
+        { qty: 80, label: '80 g' },
+        { qty: 100, label: '100 g' }
+      ];
+    }
+    if (/arroz|pasta|fideo|quinua|lenteja|frejol|garbanzo|papa|camote|yuca|brocoli|ensalada|espinaca|verdura/.test(nameNorm)) {
+      return [
+        { qty: 100, label: '½ taza (100 g)' },
+        { qty: 150, label: '1 taza (150 g)' },
+        { qty: 200, label: '200 g' },
+        { qty: 250, label: '250 g' }
+      ];
+    }
+    return [
+      { qty: 50, label: '50 g' },
+      { qty: 100, label: '100 g' },
+      { qty: 150, label: '1 palma (150 g)' },
+      { qty: 200, label: '200 g' }
+    ];
+  }
+
+  if (mode === 'grams') {
+    const gpu = getFoodGramsPerUnit(food);
+    const raw = gpu > 0
+      ? [Math.round(gpu * 0.5), gpu, Math.round(gpu * 1.5), gpu * 2]
+      : [50, 100, 150, 200];
+    const unique = [...new Set(raw.filter((v) => v > 0))];
+    return unique.map((q) => ({ qty: q, label: `${q} g` }));
+  }
+
+  return [0.5, 1, 1.5, 2, 3].map((q) => ({
+    qty: q,
+    label: q === 0.5 ? `½ ${food.unitLabel}` : `${q} ${pluralizeUnitLabel(food.unitLabel, q)}`
+  }));
+}
+
 
 export function bindCustomSelectEvents() {
   document.getElementById('cs-search-input')?.addEventListener('input', (e) => {

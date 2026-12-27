@@ -1,4 +1,4 @@
-# FITWIN v3.9.1 — PWA Atlética de Entrenamiento y Nutrición
+# FITWIN v3.9.2 — PWA Atlética de Entrenamiento y Nutrición
 
 Aplicación web progresiva (**PWA**) 100% HTML5, CSS3 y JavaScript puro (ES6+), sin Node.js, sin frameworks y sin librerías JS/CSS externas por CDN. Diseñada bajo el sistema visual **Lima Atlético** (`#0C0D0E` / `#16181A` / `#1F2226` / `#C8F53B`), con **cero emojis** (únicamente íconos vectoriales SVG inline finos), enfoque *mobile-first* a 390px y lista para publicarse en **GitHub Pages**.
 
@@ -13,7 +13,7 @@ Aplicación web progresiva (**PWA**) 100% HTML5, CSS3 y JavaScript puro (ES6+), 
 | `js/*.js` | **12 ES Modules nativos** (sin bundler, grafo acíclico estricto): `constants.js`, `storage-db.js`, `utils.js`, `state.js`, `charts.js`, `onboarding.js`, `home.js`, `workout.js`, `nutrition.js`, `progress.js`, `calendar.js` y `main.js`. Mantiene intactas todas las funciones de `v3.8.7` (splash SVG animado `FW`, gráfica doble línea unilateral, recetas, `Porción \| Gramos`, edición de cardio, Progreso diario inteligente, recuperación muscular clara y protección de foco/escritura `v3.8.4`). |
 | `data/foods.json` | Base local offline de **337 alimentos** en español (incluye **44 platos caseros y típicos de Ecuador**, **35 ítems de cadenas/comida rápida** como KFC, McDonald's, Burger King, Subway y antojos, y **básicos de supermercados de Ecuador** con aliases de marcas locales; `gramsPerUnit` en todos los alimentos por unidad/plato) con calorías, macros (`p`, `c`, `f`), base (`100g` o `unidad`) y `aliases`. |
 | `manifest.json` | Configuración PWA (`standalone`, vertical, `#0C0D0E`, íconos PNG `icon-fw-192.png` y `icon-fw-512.png` con versión `maskable`). |
-| `sw.js` | *Service Worker* offline-first con 3 cachés separados: `fitwin-cache-v3.9.1` (incluye todos los `css/*.css`, `js/*.js`, `data/foods.json` y core), `fitwin-assets-v1` (15 ilustraciones de `assets/muscles/` para no redescargarlas en futuras actualizaciones) y `fitwin-ex-img-v1` (animaciones remotas de `free-exercise-db`). |
+| `sw.js` | *Service Worker* offline-first con 3 cachés separados: `fitwin-cache-v3.9.2` (incluye todos los `css/*.css`, `js/*.js`, `data/foods.json` y core), `fitwin-assets-v1` (15 ilustraciones de `assets/muscles/` para no redescargarlas en futuras actualizaciones) y `fitwin-ex-img-v1` (animaciones remotas de `free-exercise-db`). |
 | `icon-fw-192.png` / `icon-fw-512.png` | Íconos PNG cuadrados sobre `#0C0D0E` generados desde el logo vectorial simétrico `FW` con ~19% de margen de seguridad por lado (seguros para recorte circular `maskable` en Android y redes sociales; también usados en favicon y `apple-touch-icon`). |
 | `assets/muscles/*.jpeg` | 15 ilustraciones anatómicas exactas 1 a 1 (`pecho`, `espalda`, `hombros`, `hombro-posterior`, `trapecio`, `lumbar`, `biceps`, `triceps`, `antebrazos`, `abdomen`, `cuadriceps`, `isquiotibiales`, `gluteos`, `pantorrillas`, `fullbody`), optimizadas a `512×512` JPEG (306.8 KB total) y cargadas con `loading="lazy"`. |
 | `AGENTS.md` | Reglas de arquitectura, paleta Lima Atlético y cero emojis. |
@@ -23,7 +23,10 @@ Aplicación web progresiva (**PWA**) 100% HTML5, CSS3 y JavaScript puro (ES6+), 
 
 ---
 
-## Funciones principales (v3.9.1)
+## Funciones principales (v3.9.2)
+
+- **Fix modal de alimentos en Nutrición (`v3.9.2`):** Restaurado `getSmartPortionChips()` en `js/utils.js` (e importado en `js/nutrition.js`) para que tocar cualquier alimento local, propio u online de Open Food Facts (y también ingredientes en el armador de recetas) abra inmediatamente el bottom-sheet `#modal-food-select` con selector `Porción | Gramos (g)`, chips caseros, guía `?` (`¿Sin balanza?`), macros en vivo y botón `Añadir al día`.
+- **Progreso → Fuerza más limpio (`v3.9.2`):** Unificados búsqueda y selector de ejercicio en un solo botón con lupa y flecha que abre el bottom-sheet filtrable; filtros secundarios (`Peso máx | Volumen` y `Unilateral | Bilateral` solo en historial mixto) convertidos a una fila compacta de chips discretos (el relleno lima sólido queda reservado para las pestañas principales `Fuerza | Cuerpo | Energía`); y eliminada la barra `Ambos | Izq | Der` para filtrar las curvas tocando directamente las tarjetas interactivas **Izquierdo** / **Derecho**.
 
 - **Logo vectorial `FW` unificado (`v3.9.1`):** Diseño simétrico de discos izquierdo/derecho unificado como SVG inline en el splash animado, la barra superior (`topbar`), el paso 1 del Onboarding y el avatar predeterminado `logo`, además de los íconos PWA `icon-fw-192.png` e `icon-fw-512.png` con margen de seguridad generoso (~19% por lado) sobre `#0C0D0E`. Se eliminaron los archivos obsoletos `icon.png.jpeg` y `assets/logo.jpeg`.
 - **Series unilaterales en lista vertical (`v3.9.1`):** En **Progreso → Sesiones recientes (`Ver detalle`)** y **Calendario → Detalle del día**, cualquier ejercicio con al menos una serie unilateral se muestra en filas verticales numeradas (`S1`, `S2`, `S3`...) con puntos lima (`Izq`) y celeste (`Der`) y etiqueta `Bilateral` si se mezclan series en el mismo ejercicio.
@@ -37,14 +40,14 @@ Aplicación web progresiva (**PWA**) 100% HTML5, CSS3 y JavaScript puro (ES6+), 
   - En **`Fuerza`**, los ejercicios unilaterales muestran selector **`Ambos | Izq | Der`**, dos bloques KPI (**Izquierdo** `#C8F53B` y **Derecho** `#38BDF8`), gráfica SVG de doble línea interactiva con puntos activos duales y etiqueta de balance (`Equilibrado`, `Izq +...`, `Der +...`), además del desglose **`Izq / Der`** en la caja **Mejor serie** de **PRs**.
 - **Blindaje de inputs y modales:** Gestor centralizado `syncModalScrollLock()` conectado a `close` y `cancel` de todos los `<dialog>` (incluidos modales anidados, Escape y botón Atrás en Android), `user-select: text` / `touch-action: manipulation` explícitos en campos editables, overlay de splash con `pointer-events: none` / `display: none !important` al ocultarse, y `setupNumericGuards()` sin borrar estados intermedios decimales.
 - **Selectores personalizados "Lima Atlético" (*bottom-sheet*):** Todos los `<select>` nativos fueron reemplazados por un panel deslizable reutilizable con estética `#16181A` / `#262A2E` / `#C8F53B`. Todos los `<dialog>` incluyen `tabindex="-1"` y reciben foco una sola vez en el contenedor al abrirse para evitar que el teclado salte automáticamente en móvil.
-- **Encabezado global minimalista:** Logo vectorial `FW` + `FITWIN`, cambio de tema oscuro/claro y **avatar circular** que abre **Perfil y Ajustes** (con etiqueta discreta `v3.9.1`).
+- **Encabezado global minimalista:** Logo vectorial `FW` + `FITWIN`, cambio de tema oscuro/claro y **avatar circular** que abre **Perfil y Ajustes** (con etiqueta discreta `v3.9.2`).
 - **4. Nutrición — `Añadir` limpio, flujo rápido de recetas y 337 alimentos:**
   - En **Nutrición → `Añadir`**, el botón **`+ Armar plato / receta`** aparece arriba de **Base de alimentos**, y se eliminó el desplegable duplicado **"Registro manual rápido"**.
   - En **`#modal-recipe`**, al tocar un ingrediente se oculta temporalmente el buscador para enfocar la tarjeta de cantidad y se vuelve a mostrar limpio al pulsar **`+ Agregar ingrediente`** o **`×`**.
   - En **`+ Alimento propio`**, nueva casilla opcional **`Solo añadir hoy (sin guardar en mi base)`**.
   - En `#modal-food-select`, selector **`Porción | Gramos (g)`** (`gramsPerUnit`), plurales correctos, porciones caseras inteligentes, guía **`¿Sin balanza?` (`?`)** y limpieza de prefijos de idioma (`xx:`, `es:`, `en:`) en marcas de **Open Food Facts**.
   - Sección **Mis recetas** dentro de **Favoritas** (`state.customRecipes`, incluida en Exportar/Importar JSON y Limpiar datos) y estrella interactiva en lima (`#C8F53B`).
-- **Perfil y Ajustes:** Foto/avatar persistente (`profile.customPhoto`), datos físicos e IMC, rutina predeterminada, meta semanal, unidad base, descanso automático, apariencia, Exportar/Importar JSON, `Volver a ver bienvenida`, `Limpiar todos los datos` (incluyendo IndexedDB) y etiqueta `v3.9.1`.
+- **Perfil y Ajustes:** Foto/avatar persistente (`profile.customPhoto`), datos físicos e IMC, rutina predeterminada, meta semanal, unidad base, descanso automático, apariencia, Exportar/Importar JSON, `Volver a ver bienvenida`, `Limpiar todos los datos` (incluyendo IndexedDB) y etiqueta `v3.9.2`.
 
 ---
 
