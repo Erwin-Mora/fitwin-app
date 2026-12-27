@@ -5208,3 +5208,125 @@ dialog.modal {
 .recovery-pct.is-ready {
   color: var(--accent-fg);
 }
+
+/* ---------- v3.8.1: Filtro Hoy/Todos, Sub-pestañas Progreso y Calendario ---------- */
+.groups-header-row {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.groups-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mini-segmented {
+  display: inline-flex;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.mini-seg-btn {
+  min-height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.mini-seg-btn.is-active {
+  background: #C8F53B;
+  color: #0C0D0E;
+}
+
+.prog-subtabs {
+  margin-top: 2px;
+}
+
+.prog-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.prog-panel[hidden] {
+  display: none;
+}
+
+.energy-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.energy-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+@media (max-width: 360px) {
+  .energy-summary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.energy-summary-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 7px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  text-align: center;
+}
+
+.energy-summary-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  line-height: 1.25;
+}
+
+.energy-summary-val {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.energy-summary-val.is-consumed {
+  color: #F59E0B;
+}
+
+.energy-summary-val.is-burned {
+  color: var(--accent-fg);
+}
+
+.cal-subtabs {
+  margin: 10px 0 12px;
+}
+
+.cal-subpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cal-subpanel[hidden] {
+  display: none;
+}

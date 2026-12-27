@@ -6,7 +6,7 @@
   'use strict';
 
   // -------------------- Constantes globales --------------------
-  const APP_VERSION = '3.8.0';
+  const APP_VERSION = '3.8.1';
   const LAST_QUOTE_IDX_KEY = 'fitwin_last_quote_idx';
   const STORAGE_KEY = 'fitwin_data_v1'; // Clave histórica para compatibilidad total
   const BACKUP_V1_KEY = 'fitwin_backup_v1';
@@ -1889,6 +1889,9 @@
   let recoveryShowAll = false;
   let lastHomeSessionGroupId = '';
   let lastHomePrExerciseId = '';
+  let trainGroupFilter = 'todos';
+  let activeProgressTab = 'fuerza';
+  let activeCalendarSubTab = 'entrenamiento';
 
   // Base de alimentos cargada dinámicamente + resultados online (Open Food Facts)
   let loadedFoodDb = FALLBACK_FOOD_DB;
@@ -3011,10 +3014,13 @@
     if (routine.id === 'personalizado') {
       return {
         isRest: false,
+        isCustom: true,
         badge: 'Personalizada',
-        title: `${dayName} · Rutina personalizada · ${state.exercises.length} ejercicios`,
+        title: `${dayName} · Rutina personalizada · ${state.exercises.length} ${state.exercises.length === 1 ? 'ejercicio' : 'ejercicios'}`,
         subtitle: '',
         muscles: state.groups.slice(0, 4).map((g) => g.name),
+        matchedGroupIds: state.groups.map((g) => g.id),
+        firstGroupId: state.groups[0]?.id || '',
         firstMuscleKey: state.groups[0]?.muscle || null
       };
     }
@@ -3023,10 +3029,13 @@
     if (!weekSlot || weekSlot.isRest) {
       return {
         isRest: true,
+        isCustom: false,
         badge: 'Descanso',
         title: 'Día de descanso activo',
         subtitle: `${dayName} · ${routine.shortName} · Recuperación y movilidad`,
         muscles: [],
+        matchedGroupIds: [],
+        firstGroupId: '',
         firstMuscleKey: null
       };
     }
@@ -3038,22 +3047,56 @@
     if (!dayPlan) {
       return {
         isRest: false,
+        isCustom: false,
         badge: routine.shortName,
         title: `${dayName} · ${weekSlot.label}`,
         subtitle: '',
         muscles: [],
+        matchedGroupIds: [],
+        firstGroupId: '',
         firstMuscleKey: null
       };
     }
 
-    const muscleKeys = [...new Set(dayPlan.items.map((it) => resolveCanonicalMuscleKey(it.muscle)))];
+    // Sincronizar músculos y conteo de ejercicios con los que realmente existen en state.groups y state.exercises
+    const existingByMuscle = new Map();
+    for (const grp of state.groups) {
+      const key = resolveCanonicalMuscleKey(grp.muscle, grp.name);
+      if (!existingByMuscle.has(key)) existingByMuscle.set(key, []);
+      existingByMuscle.get(key).push(grp);
+    }
+
+    const plannedMuscleKeys = [...new Set(dayPlan.items.map((it) => resolveCanonicalMuscleKey(it.muscle)))];
+    const matchedGroups = [];
+    const seenIds = new Set();
+    for (const mk of plannedMuscleKeys) {
+      const grps = existingByMuscle.get(mk) || [];
+      for (const g of grps) {
+        if (!seenIds.has(g.id)) {
+          seenIds.add(g.id);
+          matchedGroups.push(g);
+        }
+      }
+    }
+
+    const matchedGroupIds = matchedGroups.map((g) => g.id);
+    const dayTitleNorm = normalizeText(dayPlan.title);
+    const realExCount = state.exercises.filter((ex) => {
+      if (!seenIds.has(ex.groupId)) return false;
+      if (!ex.dayLabel) return true;
+      return ex.dayLabel.split(' · ').some((lbl) => normalizeText(lbl) === dayTitleNorm);
+    }).length;
+
     return {
       isRest: false,
+      isCustom: false,
       badge: routine.shortName,
-      title: `${dayName} · ${dayPlan.title} · ${dayPlan.items.length} ejercicios`,
-      subtitle: '',
-      muscles: muscleKeys.map((k) => MUSCLE_LABELS[k] || k),
-      firstMuscleKey: muscleKeys[0] || null
+      title: `${dayName} · ${dayPlan.title} · ${realExCount} ${realExCount === 1 ? 'ejercicio' : 'ejercicios'}`,
+      subtitle: matchedGroups.length === 0 ? 'Los grupos de esta sesión fueron eliminados de tu plantilla.' : '',
+      muscles: matchedGroups.map((g) => g.name),
+      matchedGroupIds,
+      firstGroupId: matchedGroupIds[0] || '',
+      firstMuscleKey: matchedGroups[0]?.muscle || null
     };
   }
 
@@ -3127,10 +3170,7 @@
       const span = startBtn.querySelector('span');
       if (span) span.textContent = info.isRest ? 'Ir a Entreno' : 'Empezar sesión';
     }
-    const matchingGrp = info.firstMuscleKey
-      ? state.groups.find((g) => resolveCanonicalMuscleKey(g.muscle, g.name) === info.firstMuscleKey)
-      : null;
-    lastHomeSessionGroupId = matchingGrp ? matchingGrp.id : '';
+    lastHomeSessionGroupId = info.firstGroupId || '';
 
     // 2. Hidratación
     renderHomeWaterCard(todayISO);
@@ -3578,8 +3618,24 @@
     renderRoutineSelector();
     updateTimerUI();
 
-    if (!state.groups.some((g) => g.id === state.draft.activeGroupId)) {
-      state.draft.activeGroupId = state.groups[0]?.id || '';
+    const todayInfo = getTodayRoutineSessionInfo(new Date());
+    const canFilterToday = !todayInfo.isRest && !todayInfo.isCustom && todayInfo.matchedGroupIds.length > 0;
+    const effectiveFilter = trainGroupFilter === 'hoy' && canFilterToday ? 'hoy' : 'todos';
+
+    document.querySelectorAll('[data-group-filter]').forEach((btn) => {
+      const isAct = btn.dataset.groupFilter === trainGroupFilter;
+      btn.classList.toggle('is-active', isAct);
+      btn.setAttribute('aria-selected', String(isAct));
+    });
+
+    const visibleGroups = effectiveFilter === 'hoy'
+      ? todayInfo.matchedGroupIds
+          .map((gid) => state.groups.find((g) => g.id === gid))
+          .filter(Boolean)
+      : state.groups;
+
+    if (!visibleGroups.some((g) => g.id === state.draft.activeGroupId)) {
+      state.draft.activeGroupId = visibleGroups[0]?.id || state.groups[0]?.id || '';
     }
     document.getElementById('train-date').value = state.draft.date || toLocalISODate();
     if (activeTrainMode === 'cardio') {
@@ -3588,7 +3644,7 @@
 
     // Carrusel de grupos musculares con imágenes anatómicas reales
     const groupsEl = document.getElementById('groups-list');
-    groupsEl.innerHTML = state.groups.map((grp) => {
+    groupsEl.innerHTML = visibleGroups.map((grp) => {
       const exs = state.exercises.filter((e) => e.groupId === grp.id);
       let doneSets = 0;
       let totalSets = 0;
@@ -4616,6 +4672,22 @@
 
     chartEl.innerHTML = `<svg class="energy-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfica de calorías consumidas vs quemadas">${gridSvg}${barsSvg}${goalLineSvg}</svg>`;
     renderEnergyTooltip(days);
+
+    // Actualizar tarjeta Resumen semanal (solo sobre días con registro)
+    const activeDays = days.filter((d) => !d.isEmpty && !d.isFuture);
+    const activeCount = activeDays.length;
+    const avgConsumed = activeCount > 0 ? Math.round(totalConsumed / activeCount) : null;
+    const avgBurned = activeCount > 0 ? Math.round(totalBurned / activeCount) : null;
+    const goalMetDays = activeDays.filter((d) => isKcalGoalMet(d.iso)).length;
+
+    const sumDaysEl = document.getElementById('energy-summary-days');
+    const avgConsEl = document.getElementById('energy-avg-consumed');
+    const avgBurnEl = document.getElementById('energy-avg-burned');
+    const goalDaysEl = document.getElementById('energy-goal-days');
+    if (sumDaysEl) sumDaysEl.textContent = `${activeCount} ${activeCount === 1 ? 'día' : 'días'} con registro`;
+    if (avgConsEl) avgConsEl.textContent = avgConsumed !== null ? `${fmtNum(avgConsumed, 0)} kcal` : '—';
+    if (avgBurnEl) avgBurnEl.textContent = avgBurned !== null ? `${fmtNum(avgBurned, 0)} kcal` : '—';
+    if (goalDaysEl) goalDaysEl.textContent = `${goalMetDays} de ${activeCount} ${activeCount === 1 ? 'día' : 'días'}`;
   }
 
   // -------------------- Recuperación muscular (v3.8.0) --------------------
@@ -4977,7 +5049,24 @@
     openDialog('modal-photo-compare');
   }
 
+  function setProgressSubTab(tabName) {
+    const valid = ['fuerza', 'cuerpo', 'energia'];
+    activeProgressTab = valid.includes(tabName) ? tabName : 'fuerza';
+    document.querySelectorAll('[data-prog-tab]').forEach((btn) => {
+      const isAct = btn.dataset.progTab === activeProgressTab;
+      btn.classList.toggle('is-active', isAct);
+      btn.setAttribute('aria-selected', String(isAct));
+    });
+    const pFuerza = document.getElementById('prog-panel-fuerza');
+    const pCuerpo = document.getElementById('prog-panel-cuerpo');
+    const pEnergia = document.getElementById('prog-panel-energia');
+    if (pFuerza) pFuerza.hidden = activeProgressTab !== 'fuerza';
+    if (pCuerpo) pCuerpo.hidden = activeProgressTab !== 'cuerpo';
+    if (pEnergia) pEnergia.hidden = activeProgressTab !== 'energia';
+  }
+
   function renderProgressView() {
+    setProgressSubTab(activeProgressTab);
     document.getElementById('metric-weight').classList.toggle('is-active', progressMetric === 'weight');
     document.getElementById('metric-weight').setAttribute('aria-pressed', String(progressMetric === 'weight'));
     document.getElementById('metric-volume').classList.toggle('is-active', progressMetric === 'volume');
@@ -5968,6 +6057,9 @@
       `;
     }
 
+    const trainItemsCount = daySessions.reduce((a, s) => a + s.entries.length, 0) + dayCardio.length;
+    const foodItemsCount = dayMeals.length;
+
     detailEl.innerHTML = `
       <div class="day-detail-header">
         <div>
@@ -5980,7 +6072,12 @@
         </div>
       </div>
 
-      <div class="day-detail-block">
+      <div class="segmented segmented-2 cal-subtabs" role="tablist" aria-label="Detalle del día">
+        <button type="button" class="seg-btn ${activeCalendarSubTab === 'entrenamiento' ? 'is-active' : ''}" role="tab" aria-selected="${activeCalendarSubTab === 'entrenamiento'}" data-cal-subtab="entrenamiento">Entrenamiento${trainItemsCount > 0 ? ` (${trainItemsCount})` : ''}</button>
+        <button type="button" class="seg-btn ${activeCalendarSubTab === 'nutricion' ? 'is-active' : ''}" role="tab" aria-selected="${activeCalendarSubTab === 'nutricion'}" data-cal-subtab="nutricion">Nutrición${foodItemsCount > 0 ? ` (${foodItemsCount})` : ''}</button>
+      </div>
+
+      <div class="cal-subpanel" ${activeCalendarSubTab !== 'entrenamiento' ? 'hidden' : ''}>
         <div class="day-section-head">
           <h4>Entrenamiento</h4>
           <div class="unit-switch" role="group" aria-label="Unidad en calendario">
@@ -5991,7 +6088,7 @@
         ${trainingHtml}
       </div>
 
-      <div class="day-detail-block">
+      <div class="cal-subpanel" ${activeCalendarSubTab !== 'nutricion' ? 'hidden' : ''}>
         <div class="day-section-head">
           <h4>Nutrición</h4>
         </div>
@@ -6106,11 +6203,22 @@
 
     // Widgets de Inicio (Tu sesión de hoy, Hidratación, Último PR)
     document.getElementById('btn-home-start-session').addEventListener('click', () => {
-      if (lastHomeSessionGroupId && state.groups.some((g) => g.id === lastHomeSessionGroupId)) {
-        state.draft.activeGroupId = lastHomeSessionGroupId;
+      setTrainMode('fuerza');
+      const info = getTodayRoutineSessionInfo(new Date());
+      if (!info.isRest && !info.isCustom && info.matchedGroupIds.length > 0) {
+        trainGroupFilter = 'hoy';
+        state.draft.activeGroupId = info.matchedGroupIds[0];
         saveState();
+      } else {
+        trainGroupFilter = 'todos';
       }
       switchTab('entrenar');
+      requestAnimationFrame(() => {
+        const activeCard = document.querySelector('#groups-list .group-card.is-active');
+        if (activeCard && typeof activeCard.scrollIntoView === 'function') {
+          activeCard.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }
+      });
     });
 
     document.getElementById('btn-water-plus').addEventListener('click', () => {
@@ -6164,6 +6272,7 @@
     });
 
     document.getElementById('home-pr-card').addEventListener('click', () => {
+      activeProgressTab = 'fuerza';
       if (lastHomePrExerciseId) selectedProgressExerciseId = lastHomePrExerciseId;
       switchTab('progreso');
     });
@@ -6370,9 +6479,21 @@
       );
     });
 
-    // --- Entreno: modo Fuerza | Cardio, rutina y cronómetro ---
+    // --- Entreno: modo Fuerza | Cardio, filtro Hoy | Todos, rutina y cronómetro ---
     document.querySelectorAll('[data-train-mode]').forEach((btn) => {
       btn.addEventListener('click', () => setTrainMode(btn.dataset.trainMode));
+    });
+    document.querySelectorAll('[data-group-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        trainGroupFilter = btn.dataset.groupFilter === 'hoy' ? 'hoy' : 'todos';
+        renderTrainView();
+        requestAnimationFrame(() => {
+          const activeCard = document.querySelector('#groups-list .group-card.is-active');
+          if (activeCard && typeof activeCard.scrollIntoView === 'function') {
+            activeCard.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+          }
+        });
+      });
     });
     document.getElementById('cardio-activity').addEventListener('change', updateCardioEstimate);
     document.getElementById('cardio-minutes').addEventListener('input', updateCardioEstimate);
@@ -6864,6 +6985,9 @@
     });
 
     // --- Progreso ---
+    document.querySelectorAll('[data-prog-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => setProgressSubTab(btn.dataset.progTab));
+    });
     document.getElementById('progress-search').addEventListener('input', (e) => {
       progressSearchTerm = e.target.value;
       renderProgressView();
@@ -7462,6 +7586,12 @@
       renderCalendarView();
     });
     document.getElementById('cal-day-detail').addEventListener('click', (e) => {
+      const calSub = e.target.closest('[data-cal-subtab]');
+      if (calSub) {
+        activeCalendarSubTab = calSub.dataset.calSubtab === 'nutricion' ? 'nutricion' : 'entrenamiento';
+        renderCalendarDayDetail(selectedCalendarDate);
+        return;
+      }
       const jump = e.target.closest('[data-jump]');
       if (jump) {
         if (jump.dataset.jump === 'entrenar') { state.draft.date = jump.dataset.date; saveState(); }
