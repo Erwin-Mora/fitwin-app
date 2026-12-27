@@ -3837,17 +3837,38 @@ dialog.modal {
   gap: 16px;
 }
 
-.splash-logo {
-  width: 192px;
-  height: 192px;
+.splash-logo-svg {
+  width: 232px;
+  max-width: 78vw;
+  height: auto;
   display: block;
-  object-fit: contain;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  will-change: transform, opacity, filter;
-  animation: fwSplashLogoIn 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  overflow: visible;
+  will-change: transform, filter;
+  animation: fwSplashGlow 1.15s ease-out forwards;
+}
+
+.splash-letters-fw {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: fwLettersIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.05s forwards;
+}
+
+.splash-plates-left {
+  transform-box: fill-box;
+  transform-origin: right center;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: fwPlatesLeftIn 0.68s cubic-bezier(0.22, 1, 0.36, 1) 0.22s forwards;
+}
+
+.splash-plates-right {
+  transform-box: fill-box;
+  transform-origin: left center;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: fwPlatesRightIn 0.68s cubic-bezier(0.22, 1, 0.36, 1) 0.22s forwards;
 }
 
 .splash-line {
@@ -3881,21 +3902,60 @@ dialog.modal {
   animation: fwSplashQuoteUp 0.55s ease-out 0.25s forwards;
 }
 
-@keyframes fwSplashLogoIn {
+@keyframes fwSplashGlow {
   0% {
-    opacity: 0;
-    transform: scale(0.9);
     filter: drop-shadow(0 0 0 rgba(200, 245, 59, 0));
   }
   58% {
+    filter: drop-shadow(0 0 14px rgba(200, 245, 59, 0.38));
+  }
+  100% {
+    filter: drop-shadow(0 0 7px rgba(200, 245, 59, 0.18));
+  }
+}
+
+@keyframes fwLettersIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  62% {
     opacity: 1;
-    transform: scale(1.035);
-    filter: drop-shadow(0 0 18px rgba(200, 245, 59, 0.34));
+    transform: scale(1.04);
   }
   100% {
     opacity: 1;
     transform: scale(1);
-    filter: drop-shadow(0 0 8px rgba(200, 245, 59, 0.16));
+  }
+}
+
+@keyframes fwPlatesLeftIn {
+  0% {
+    opacity: 0;
+    transform: translateX(-34px);
+  }
+  68% {
+    opacity: 1;
+    transform: translateX(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes fwPlatesRightIn {
+  0% {
+    opacity: 0;
+    transform: translateX(34px);
+  }
+  68% {
+    opacity: 1;
+    transform: translateX(-4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
   }
 }
 
@@ -3920,7 +3980,10 @@ dialog.modal {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .splash-logo,
+  .splash-logo-svg,
+  .splash-letters-fw,
+  .splash-plates-left,
+  .splash-plates-right,
   .splash-line::after,
   .splash-quote {
     animation: none !important;
@@ -5919,4 +5982,112 @@ dialog:focus-visible {
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
+}
+
+/* ---------- v3.8.7: Gráfica de doble línea unilateral ---------- */
+.chart-side-switch {
+  margin-bottom: 10px;
+}
+
+.chart-side-switch .seg-btn {
+  min-height: 34px;
+  font-size: 0.78rem;
+}
+
+.chart-uni-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.chart-uni-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.chart-uni-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.chart-uni-box-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.chart-uni-box strong {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chart-uni-balance-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.chart-uni-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.chart-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart-legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.chart-legend-dot.dot-left {
+  background: #C8F53B;
+}
+
+.chart-legend-dot.dot-right {
+  background: #38BDF8;
+}
+
+.chart-point-left,
+.chart-point-right,
+#chart-active-halo-left,
+#chart-active-dot-left,
+#chart-active-halo-right,
+#chart-active-dot-right {
+  pointer-events: none;
+}
+
+.chart-point-left.is-active,
+.chart-point-right.is-active {
+  opacity: 0;
 }

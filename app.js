@@ -6,7 +6,7 @@
   'use strict';
 
   // -------------------- Constantes globales --------------------
-  const APP_VERSION = '3.8.6';
+  const APP_VERSION = '3.8.7';
   const NAV_STATE_KEY = 'fitwin_nav_state';
   const LAST_QUOTE_IDX_KEY = 'fitwin_last_quote_idx';
   const STORAGE_KEY = 'fitwin_data_v1'; // Clave histórica para compatibilidad total
@@ -1940,6 +1940,7 @@
 
   let selectedProgressExerciseId = state.exercises[0]?.id || '';
   let progressMetric = 'weight';
+  let progressSideFilter = 'both';
   let progressSearchTerm = '';
   let historyLimit = HISTORY_PAGE_SIZE;
 
@@ -4602,7 +4603,7 @@
   }
 
   function getExerciseHistoryData(exerciseId) {
-    if (!exerciseId) return { points: [], prs: null };
+    if (!exerciseId) return { points: [], prs: null, hasAnyUnilateral: false };
     const sorted = [...state.sessions].sort((a, b) => {
       if (a.date !== b.date) return a.date.localeCompare(b.date);
       return (a.createdAt || 0) - (b.createdAt || 0);
@@ -4624,7 +4625,20 @@
 
       let dayAgg = byDate.get(ses.date);
       if (!dayAgg) {
-        dayAgg = { date: ses.date, maxWeightKg: 0, totalVolKg: 0, bestSetText: '', bestSet: null };
+        dayAgg = {
+          date: ses.date,
+          maxWeightKg: 0,
+          totalVolKg: 0,
+          bestSetText: '',
+          bestSet: null,
+          hasUnilateral: false,
+          leftMaxWeightKg: 0,
+          leftBestReps: 0,
+          leftVolKg: 0,
+          rightMaxWeightKg: 0,
+          rightBestReps: 0,
+          rightVolKg: 0
+        };
         byDate.set(ses.date, dayAgg);
       }
 
@@ -4635,6 +4649,24 @@
           const r = peak.reps;
           const score = computeSavedSetVolumeKg(st);
           dayAgg.totalVolKg += score;
+
+          if (st.unilateral) {
+            const wL = Number(st.weightLeft) || 0;
+            const rL = Number(st.repsLeft) || 0;
+            const wR = Number(st.weightRight) || 0;
+            const rR = Number(st.repsRight) || 0;
+            dayAgg.hasUnilateral = true;
+            dayAgg.leftVolKg += wL * rL;
+            dayAgg.rightVolKg += wR * rR;
+            if (wL > dayAgg.leftMaxWeightKg || (wL === dayAgg.leftMaxWeightKg && rL > dayAgg.leftBestReps)) {
+              dayAgg.leftMaxWeightKg = wL;
+              dayAgg.leftBestReps = rL;
+            }
+            if (wR > dayAgg.rightMaxWeightKg || (wR === dayAgg.rightMaxWeightKg && rR > dayAgg.rightBestReps)) {
+              dayAgg.rightMaxWeightKg = wR;
+              dayAgg.rightBestReps = rR;
+            }
+          }
 
           if (w > dayAgg.maxWeightKg || (w === dayAgg.maxWeightKg && !dayAgg.bestSetText)) {
             dayAgg.maxWeightKg = w;
@@ -4688,20 +4720,32 @@
         maxWeightKg: dayAgg.maxWeightKg,
         volumeKg: dayAgg.totalVolKg,
         bestSetText: dayAgg.bestSetText,
-        bestSet: dayAgg.bestSet
+        bestSet: dayAgg.bestSet,
+        hasUnilateral: dayAgg.hasUnilateral,
+        leftMaxWeightKg: dayAgg.leftMaxWeightKg,
+        leftBestReps: dayAgg.leftBestReps,
+        leftVolKg: dayAgg.leftVolKg,
+        rightMaxWeightKg: dayAgg.rightMaxWeightKg,
+        rightBestReps: dayAgg.rightBestReps,
+        rightVolKg: dayAgg.rightVolKg
       });
     }
 
     const prs = points.length
       ? { prMaxWeightKg, prMaxWeightDate, prBestSet, prBestVolKg, prBestVolDate, prBest1RMKg }
       : null;
+    const hasAnyUnilateral = points.some((p) => p.hasUnilateral);
 
-    return { points, prs };
+    return { points, prs, hasAnyUnilateral };
   }
 
-  function renderProgressChart(points) {
+  function renderProgressChart(points, hasAnyUnilateral = false) {
     const chartEl = document.getElementById('chart');
     const kpiEl = document.getElementById('chart-kpi');
+    const kpiRowSingle = document.getElementById('chart-kpi-row-single');
+    const kpiUniEl = document.getElementById('chart-kpi-uni');
+    const sideSwitch = document.getElementById('chart-side-switch');
+    const legendEl = document.getElementById('chart-uni-legend');
     const kpiLabel = document.getElementById('chart-kpi-label');
     const badgeEl = document.getElementById('chart-badge');
     const rangeEl = document.getElementById('chart-range');
@@ -4715,6 +4759,11 @@
     kpiLabel.textContent = isVol ? `Volumen total último (${unit})` : `Peso máximo actual (${unit})`;
 
     if (!points.length) {
+      if (sideSwitch) sideSwitch.hidden = true;
+      if (kpiUniEl) { kpiUniEl.hidden = true; kpiUniEl.innerHTML = ''; }
+      if (kpiRowSingle) kpiRowSingle.hidden = false;
+      if (legendEl) legendEl.hidden = true;
+      if (rangeEl) rangeEl.hidden = false;
       kpiEl.textContent = '—';
       badgeEl.hidden = true;
       rangeEl.textContent = 'Sin sesiones registradas';
@@ -4727,6 +4776,322 @@
       `;
       return;
     }
+
+    // ---- Modo doble línea para ejercicios unilaterales (v3.8.7) ----
+    if (hasAnyUnilateral) {
+      const sideMode = ['both', 'left', 'right'].includes(progressSideFilter) ? progressSideFilter : 'both';
+      const showLeft = sideMode !== 'right';
+      const showRight = sideMode !== 'left';
+
+      if (sideSwitch) {
+        sideSwitch.hidden = false;
+        sideSwitch.querySelectorAll('[data-chart-side]').forEach((btn) => {
+          const isAct = btn.dataset.chartSide === sideMode;
+          btn.classList.toggle('is-active', isAct);
+          btn.setAttribute('aria-pressed', String(isAct));
+        });
+      }
+      if (kpiRowSingle) kpiRowSingle.hidden = true;
+      if (rangeEl) rangeEl.hidden = true;
+      if (kpiUniEl) kpiUniEl.hidden = false;
+      if (legendEl) legendEl.hidden = sideMode !== 'both';
+
+      const leftVals = points.map((p) => {
+        const raw = isVol
+          ? (p.hasUnilateral ? p.leftVolKg : p.volumeKg / 2)
+          : (p.hasUnilateral ? p.leftMaxWeightKg : p.maxWeightKg);
+        return Number((raw * factor).toFixed(dec));
+      });
+      const rightVals = points.map((p) => {
+        const raw = isVol
+          ? (p.hasUnilateral ? p.rightVolKg : p.volumeKg / 2)
+          : (p.hasUnilateral ? p.rightMaxWeightKg : p.maxWeightKg);
+        return Number((raw * factor).toFixed(dec));
+      });
+
+      const lastP = points[points.length - 1];
+      const lastLV = leftVals[leftVals.length - 1];
+      const lastRV = rightVals[rightVals.length - 1];
+      const leftHeadText = isVol
+        ? `${fmtNum(lastLV, dec)} ${unit}`
+        : `${formatWeight(lastP.hasUnilateral ? lastP.leftMaxWeightKg : lastP.maxWeightKg)} × ${fmtNum(lastP.hasUnilateral ? lastP.leftBestReps : (lastP.bestSet?.reps || 0), 0)}`;
+      const rightHeadText = isVol
+        ? `${fmtNum(lastRV, dec)} ${unit}`
+        : `${formatWeight(lastP.hasUnilateral ? lastP.rightMaxWeightKg : lastP.maxWeightKg)} × ${fmtNum(lastP.hasUnilateral ? lastP.rightBestReps : (lastP.bestSet?.reps || 0), 0)}`;
+
+      const getBalanceForPoint = (p, lVal, rVal) => {
+        if (isVol) {
+          const diff = lVal - rVal;
+          if (Math.abs(diff) < 0.05) return { text: 'Equilibrado', cls: 'is-balanced' };
+          return { text: `${diff > 0 ? 'Izq' : 'Der'} +${fmtNum(Math.abs(diff), dec)} ${unit}`, cls: 'is-asym' };
+        }
+        if (p.hasUnilateral) {
+          return computeUnilateralBalance({
+            unilateral: true,
+            weightLeft: p.leftMaxWeightKg,
+            repsLeft: p.leftBestReps,
+            weightRight: p.rightMaxWeightKg,
+            repsRight: p.rightBestReps
+          });
+        }
+        return { text: 'Equilibrado', cls: 'is-balanced' };
+      };
+
+      const lastBal = getBalanceForPoint(lastP, lastLV, lastRV);
+      const rangeTxt = points.length === 1
+        ? formatDateMedium(points[0].date)
+        : `${formatDateShort(points[0].date)} – ${formatDateShort(lastP.date)}`;
+
+      if (kpiUniEl) {
+        kpiUniEl.innerHTML = `
+          <div class="chart-uni-grid">
+            <div class="chart-uni-box">
+              <span class="chart-uni-box-head"><i class="chart-legend-dot dot-left"></i>Izquierdo</span>
+              <strong>${escapeHtml(leftHeadText)}</strong>
+            </div>
+            <div class="chart-uni-box">
+              <span class="chart-uni-box-head"><i class="chart-legend-dot dot-right"></i>Derecho</span>
+              <strong>${escapeHtml(rightHeadText)}</strong>
+            </div>
+          </div>
+          <div class="chart-uni-balance-row">
+            <span class="muted-text" style="font-size:0.74rem;">${escapeHtml(rangeTxt)}</span>
+            ${lastBal ? `<span class="uni-balance-badge ${lastBal.cls}">${escapeHtml(lastBal.text)}</span>` : ''}
+          </div>
+        `;
+      }
+
+      const W = 340;
+      const H = 204;
+      const padL = 52;
+      const padR = 20;
+      const padT = 36;
+      const padB = 30;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      const activeVals = [];
+      if (showLeft) activeVals.push(...leftVals);
+      if (showRight) activeVals.push(...rightVals);
+
+      let minVal = Math.min(...activeVals);
+      let maxVal = Math.max(...activeVals);
+      if (minVal === maxVal) {
+        const spread = Math.max(2, maxVal * 0.16);
+        minVal = Math.max(0, minVal - spread);
+        maxVal += spread;
+      } else {
+        const pad = (maxVal - minVal) * 0.2;
+        minVal = Math.max(0, minVal - pad);
+        maxVal += pad;
+      }
+
+      const range = maxVal - minVal || 1;
+      const xAt = (i) => (points.length === 1 ? padL + plotW / 2 : padL + (i / (points.length - 1)) * plotW);
+      const yAt = (v) => padT + plotH - ((v - minVal) / range) * plotH;
+
+      let gridSvg = '';
+      for (let i = 0; i <= 3; i++) {
+        const t = i / 3;
+        const v = minVal + t * range;
+        const y = padT + plotH - t * plotH;
+        gridSvg += `
+          <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="var(--border)" stroke-dasharray="${i === 0 ? '' : '3 3'}" stroke-width="1"></line>
+          <text x="${padL - 9}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="9.5" fill="var(--text-muted)">${fmtNum(v, v >= 100 ? 0 : 1)}</text>
+        `;
+      }
+
+      const coords = points.map((p, i) => ({
+        x: xAt(i),
+        yL: yAt(leftVals[i]),
+        yR: yAt(rightVals[i]),
+        vL: leftVals[i],
+        vR: rightVals[i],
+        p
+      }));
+
+      const pathL = coords.map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.yL.toFixed(1)}`).join(' ');
+      const pathR = coords.map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.yR.toFixed(1)}`).join(' ');
+      const areaL = coords.length > 1
+        ? `${pathL} L ${coords[coords.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${coords[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
+        : '';
+      const areaR = coords.length > 1
+        ? `${pathR} L ${coords[coords.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${coords[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
+        : '';
+
+      const labelStep = Math.max(1, Math.ceil(points.length / 4));
+      let xLabelsSvg = '';
+      coords.forEach((c, i) => {
+        if (i % labelStep === 0 || i === coords.length - 1) {
+          const anchor = i === 0 && coords.length > 1 ? 'start' : (i === coords.length - 1 && coords.length > 1 ? 'end' : 'middle');
+          xLabelsSvg += `<text x="${c.x.toFixed(1)}" y="${H - 8}" text-anchor="${anchor}" font-size="9.5" fill="var(--text-muted)">${escapeHtml(c.p.label)}</text>`;
+        }
+      });
+
+      const dotsLeftSvg = showLeft ? coords.map((c, i) => `
+        <circle class="chart-point-left" cx="${c.x.toFixed(1)}" cy="${c.yL.toFixed(1)}" r="4" fill="var(--card)" stroke="#C8F53B" stroke-width="2" data-idx="${i}"></circle>
+      `).join('') : '';
+      const dotsRightSvg = showRight ? coords.map((c, i) => `
+        <circle class="chart-point-right" cx="${c.x.toFixed(1)}" cy="${c.yR.toFixed(1)}" r="3.6" fill="var(--card)" stroke="#38BDF8" stroke-width="2" data-idx="${i}"></circle>
+      `).join('') : '';
+
+      const hitColsSvg = coords.map((c, i) => {
+        const left = i === 0 ? padL - 10 : (coords[i - 1].x + c.x) / 2;
+        const right = i === coords.length - 1 ? W - padR + 10 : (c.x + coords[i + 1].x) / 2;
+        return `<rect class="chart-hit-col" data-idx="${i}" x="${left.toFixed(1)}" y="0" width="${Math.max(14, right - left).toFixed(1)}" height="${H}" fill="transparent"></rect>`;
+      }).join('');
+
+      const plotBottom = (padT + plotH).toFixed(1);
+      const pillFill = sideMode === 'right' ? '#38BDF8' : '#C8F53B';
+      const guideStroke = sideMode === 'right' ? '#38BDF8' : '#C8F53B';
+
+      chartEl.innerHTML = `
+        <svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfica unilateral de progreso">
+          <defs>
+            <linearGradient id="fw-area-left" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#C8F53B" stop-opacity="${sideMode === 'both' ? '0.13' : '0.26'}"></stop>
+              <stop offset="100%" stop-color="#C8F53B" stop-opacity="0.01"></stop>
+            </linearGradient>
+            <linearGradient id="fw-area-right" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.22"></stop>
+              <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.01"></stop>
+            </linearGradient>
+          </defs>
+          ${gridSvg}
+          ${showLeft && areaL ? `<path d="${areaL}" fill="url(#fw-area-left)"></path>` : ''}
+          ${showRight && sideMode === 'right' && areaR ? `<path d="${areaR}" fill="url(#fw-area-right)"></path>` : ''}
+          ${showLeft && coords.length > 1 ? `<path d="${pathL}" fill="none" stroke="#C8F53B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path>` : ''}
+          ${showRight && coords.length > 1 ? `<path d="${pathR}" fill="none" stroke="#38BDF8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path>` : ''}
+          ${xLabelsSvg}
+          ${dotsLeftSvg}
+          ${dotsRightSvg}
+          <line id="chart-active-guide" x1="0" y1="0" x2="0" y2="${plotBottom}" stroke="${guideStroke}" stroke-opacity="0.6" stroke-dasharray="3 3" stroke-width="1.25"></line>
+          ${showLeft ? '<circle id="chart-active-halo-left" cx="0" cy="0" r="10.5" fill="rgba(200, 245, 59, 0.2)"></circle>' : ''}
+          ${showRight ? '<circle id="chart-active-halo-right" cx="0" cy="0" r="9.5" fill="rgba(56, 189, 248, 0.22)"></circle>' : ''}
+          ${showLeft ? `<circle id="chart-active-dot-left" cx="0" cy="0" r="${sideMode === 'both' ? '5.8' : '5.5'}" fill="#C8F53B" stroke="var(--card)" stroke-width="2"></circle>` : ''}
+          ${showRight ? `<circle id="chart-active-dot-right" cx="0" cy="0" r="${sideMode === 'both' ? '4.1' : '5.5'}" fill="#38BDF8" stroke="var(--card)" stroke-width="1.8"></circle>` : ''}
+          <g id="chart-active-pill">
+            <rect id="chart-active-pill-bg" x="0" y="0" width="60" height="20" rx="6" ry="6" fill="${pillFill}"></rect>
+            <text id="chart-active-pill-text" x="0" y="0" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0C0D0E"></text>
+          </g>
+          ${hitColsSvg}
+        </svg>
+      `;
+
+      const svgEl = chartEl.querySelector('.chart-svg');
+      const guideEl = chartEl.querySelector('#chart-active-guide');
+      const haloL = chartEl.querySelector('#chart-active-halo-left');
+      const dotL = chartEl.querySelector('#chart-active-dot-left');
+      const haloR = chartEl.querySelector('#chart-active-halo-right');
+      const dotR = chartEl.querySelector('#chart-active-dot-right');
+      const pillBgEl = chartEl.querySelector('#chart-active-pill-bg');
+      const pillTextEl = chartEl.querySelector('#chart-active-pill-text');
+      const ptsL = Array.from(chartEl.querySelectorAll('.chart-point-left'));
+      const ptsR = Array.from(chartEl.querySelectorAll('.chart-point-right'));
+
+      const setActiveUniPoint = (idx) => {
+        const safeIdx = clamp(idx, 0, coords.length - 1);
+        const c = coords[safeIdx];
+        if (!c) return;
+        const cxStr = c.x.toFixed(1);
+        const topY = showLeft && showRight ? Math.min(c.yL, c.yR) : (showLeft ? c.yL : c.yR);
+
+        if (guideEl) {
+          guideEl.setAttribute('x1', cxStr);
+          guideEl.setAttribute('x2', cxStr);
+          guideEl.setAttribute('y1', topY.toFixed(1));
+        }
+        if (haloL && dotL) {
+          haloL.setAttribute('cx', cxStr); haloL.setAttribute('cy', c.yL.toFixed(1));
+          dotL.setAttribute('cx', cxStr); dotL.setAttribute('cy', c.yL.toFixed(1));
+        }
+        if (haloR && dotR) {
+          haloR.setAttribute('cx', cxStr); haloR.setAttribute('cy', c.yR.toFixed(1));
+          dotR.setAttribute('cx', cxStr); dotR.setAttribute('cy', c.yR.toFixed(1));
+        }
+        if (pillBgEl && pillTextEl) {
+          let label = '';
+          if (sideMode === 'both') {
+            label = Math.abs(c.vL - c.vR) < 0.01
+              ? `I/D ${fmtNum(c.vL, dec)} ${unit}`
+              : `I ${fmtNum(c.vL, dec)} · D ${fmtNum(c.vR, dec)} ${unit}`;
+          } else if (sideMode === 'left') {
+            label = `${fmtNum(c.vL, dec)} ${unit}`;
+          } else {
+            label = `${fmtNum(c.vR, dec)} ${unit}`;
+          }
+          const pillW = Math.max(52, label.length * 5.8 + 14);
+          const pillH = 20;
+          const pillX = clamp(c.x - pillW / 2, padL - 6, W - padR - pillW + 6);
+          const pillY = Math.max(4, topY - 30);
+          pillBgEl.setAttribute('x', pillX.toFixed(1));
+          pillBgEl.setAttribute('y', pillY.toFixed(1));
+          pillBgEl.setAttribute('width', pillW.toFixed(1));
+          pillBgEl.setAttribute('height', String(pillH));
+          pillTextEl.textContent = label;
+          pillTextEl.setAttribute('x', (pillX + pillW / 2).toFixed(1));
+          pillTextEl.setAttribute('y', (pillY + 13.5).toFixed(1));
+        }
+
+        ptsL.forEach((pt, i) => pt.classList.toggle('is-active', i === safeIdx));
+        ptsR.forEach((pt, i) => pt.classList.toggle('is-active', i === safeIdx));
+
+        const bal = getBalanceForPoint(c.p, c.vL, c.vR);
+        const detailStr = isVol
+          ? `Izq ${fmtNum(c.vL, dec)} ${unit} · Der ${fmtNum(c.vR, dec)} ${unit}`
+          : (c.p.hasUnilateral
+              ? `Izq ${formatWeight(c.p.leftMaxWeightKg)}×${fmtNum(c.p.leftBestReps, 0)} · Der ${formatWeight(c.p.rightMaxWeightKg)}×${fmtNum(c.p.rightBestReps, 0)}`
+              : escapeHtml(c.p.bestSetText));
+
+        tooltipEl.hidden = false;
+        tooltipEl.classList.add('has-uni');
+        tooltipEl.innerHTML = `
+          <div class="chart-tooltip-top">
+            <span>${escapeHtml(formatDateMedium(c.p.date))}</span>
+            <strong>${isVol ? `${fmtNum(c.vL + c.vR, dec)} ${unit}` : `${fmtNum(Math.max(c.vL, c.vR), dec)} ${unit}`}</strong>
+          </div>
+          <div class="chart-tooltip-uni">
+            <span>${escapeHtml(detailStr)}</span>
+            ${bal ? `<span class="uni-balance-badge ${bal.cls}">${escapeHtml(bal.text)}</span>` : ''}
+          </div>
+        `;
+      };
+
+      setActiveUniPoint(coords.length - 1);
+
+      if (svgEl) {
+        let isDragging = false;
+        const pickByClientX = (clientX) => {
+          const rect = svgEl.getBoundingClientRect();
+          if (!rect.width) return;
+          const svgX = ((clientX - rect.left) / rect.width) * W;
+          let closestIdx = 0;
+          let minDist = Infinity;
+          coords.forEach((c, i) => {
+            const d = Math.abs(c.x - svgX);
+            if (d < minDist) { minDist = d; closestIdx = i; }
+          });
+          setActiveUniPoint(closestIdx);
+        };
+        svgEl.addEventListener('pointerdown', (e) => { isDragging = true; pickByClientX(e.clientX); });
+        svgEl.addEventListener('pointermove', (e) => { if (isDragging) pickByClientX(e.clientX); });
+        const stopDrag = () => { isDragging = false; };
+        svgEl.addEventListener('pointerup', stopDrag);
+        svgEl.addEventListener('pointercancel', stopDrag);
+        svgEl.addEventListener('pointerleave', stopDrag);
+        svgEl.querySelectorAll('.chart-hit-col').forEach((col) => {
+          col.addEventListener('click', () => setActiveUniPoint(Number(col.dataset.idx)));
+        });
+      }
+      return;
+    }
+
+    // ---- Modo bilateral simple (sin cambios) ----
+    if (sideSwitch) sideSwitch.hidden = true;
+    if (kpiUniEl) { kpiUniEl.hidden = true; kpiUniEl.innerHTML = ''; }
+    if (kpiRowSingle) kpiRowSingle.hidden = false;
+    if (legendEl) legendEl.hidden = true;
+    if (rangeEl) rangeEl.hidden = false;
 
     const vals = points.map((p) => Number(((isVol ? p.volumeKg : p.maxWeightKg) * factor).toFixed(dec)));
     const firstVal = vals[0];
@@ -5607,8 +5972,8 @@
     document.getElementById('volume-note').hidden = progressMetric !== 'volume';
 
     getExerciseSelectOptions(progressSearchTerm);
-    const { points, prs } = getExerciseHistoryData(selectedProgressExerciseId);
-    renderProgressChart(points);
+    const { points, prs, hasAnyUnilateral } = getExerciseHistoryData(selectedProgressExerciseId);
+    renderProgressChart(points, hasAnyUnilateral);
     renderPrCard(prs);
     renderWeeklyEnergyCard();
     renderMuscleRecoveryCard();
@@ -8146,8 +8511,21 @@
     });
     document.getElementById('progress-exercise-select').addEventListener('change', (e) => {
       selectedProgressExerciseId = e.target.value;
+      progressSideFilter = 'both';
       renderProgressView();
     });
+    const chartSideSwitch = document.getElementById('chart-side-switch');
+    if (chartSideSwitch) {
+      chartSideSwitch.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-chart-side]');
+        if (!btn) return;
+        const nextSide = btn.dataset.chartSide;
+        if (['both', 'left', 'right'].includes(nextSide) && nextSide !== progressSideFilter) {
+          progressSideFilter = nextSide;
+          renderProgressView();
+        }
+      });
+    }
     document.getElementById('metric-weight').addEventListener('click', () => { progressMetric = 'weight'; renderProgressView(); });
     document.getElementById('metric-volume').addEventListener('click', () => { progressMetric = 'volume'; renderProgressView(); });
     document.getElementById('pr-card').addEventListener('click', (e) => {
