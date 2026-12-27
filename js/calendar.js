@@ -1,0 +1,282 @@
+/* FITWIN v3.9.0 - js/calendar.js (Capa 5: pestaña Calendario y resumen por día) */
+import { MONTHS_ES, CARDIO_ACTIVITIES, CARDIO_INTENSITY_LABELS, icon } from './constants.js';
+import {
+  toLocalISODate, formatDateLong, formatDateMedium, formatDateShort, fmtNum, escapeHtml, clamp,
+  renderMacroChipsHtml, showToast, askConfirm, unitLabel, formatVolume
+} from './utils.js';
+import {
+  state, calYear, calMonth, selectedCalendarDate, activeCalendarSubTab,
+  setCalYear, setCalMonth, setSelectedCalendarDate, setActiveCalendarSubTab,
+  setNutritionDate, saveState, saveNavState, getMealsForDate, computeDayNutritionTotals,
+  isKcalGoalMet, isWorkoutCompletedOnDate, computeSavedSetVolumeKg,
+  formatSavedSetText, renderSetNotesHtml, hooks
+} from './state.js';
+export function renderCalendarView() {
+  document.getElementById('cal-month-title').textContent = `${MONTHS_ES[calMonth]} ${calYear}`;
+
+  const firstDay = new Date(calYear, calMonth, 1);
+  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  const offset = (firstDay.getDay() + 6) % 7;
+  const todayISO = toLocalISODate();
+
+  const gridEl = document.getElementById('cal-grid');
+  let html = '';
+  for (let i = 0; i < offset; i++) {
+    html += '<div class="cal-cell is-empty" aria-hidden="true"></div>';
+  }
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const iso = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const hasTraining = state.sessions.some((s) => s.date === iso)
+      || (state.cardioSessions || []).some((c) => c.date === iso);
+    const hasFood = getMealsForDate(iso).length > 0;
+    const goalMet = isKcalGoalMet(iso);
+
+    const classes = ['cal-cell'];
+    if (iso === todayISO) classes.push('is-today');
+    if (iso === selectedCalendarDate) classes.push('is-selected');
+
+    html += `
+      <button type="button" class="${classes.join(' ')}" data-cal-date="${iso}" aria-label="${escapeHtml(formatDateLong(iso))}">
+        <span class="cal-num">${day}</span>
+        <span class="cal-dots" aria-hidden="true">
+          ${hasTraining ? '<i class="cal-dot dot-train"></i>' : ''}
+          ${hasFood ? '<i class="cal-dot dot-food"></i>' : ''}
+          ${goalMet ? '<i class="cal-dot dot-goal"></i>' : ''}
+        </span>
+      </button>
+    `;
+  }
+
+  gridEl.innerHTML = html;
+  renderCalendarDayDetail(selectedCalendarDate);
+}
+
+export function renderCalendarDayDetail(iso) {
+  const detailEl = document.getElementById('cal-day-detail');
+  const daySessions = state.sessions.filter((s) => s.date === iso);
+  const dayCardio = (state.cardioSessions || []).filter((c) => c.date === iso);
+  const dayMeals = getMealsForDate(iso);
+  const totals = computeDayNutritionTotals(iso);
+  const goalMet = isKcalGoalMet(iso);
+  const u = unitLabel();
+
+  let trainingHtml = '';
+  if (!daySessions.length && !dayCardio.length) {
+    trainingHtml = '<p class="muted-text">No hubo entrenamiento guardado en esta fecha.</p>';
+  } else {
+    trainingHtml = daySessions.map((ses) => {
+      const groups = [...new Set(ses.entries.map((e) => e.groupName || 'General'))];
+      const volKg = ses.entries.reduce((acc, en) => acc + en.sets.reduce((sA, st) => sA + ((st.weight || 0) * (st.reps || 0)), 0), 0);
+      return `
+        <div class="day-session-card">
+          <div class="day-session-top">
+            <div class="history-tags">
+              ${groups.map((g) => `<span class="tag">${escapeHtml(g)}</span>`).join('')}
+              <span class="mini-pill">${formatVolume(volKg)}</span>
+            </div>
+            <div class="card-corner-actions">
+              <button type="button" class="icon-btn-tiny" data-cal-edit-ses="${escapeHtml(ses.id)}" aria-label="Editar sesión" title="Editar">${icon('edit', 15)}</button>
+              <button type="button" class="icon-btn-tiny danger" data-cal-del-ses="${escapeHtml(ses.id)}" aria-label="Borrar sesión" title="Borrar">${icon('trash', 15)}</button>
+            </div>
+          </div>
+          ${ses.entries.map((en) => {
+            const setsText = en.sets.map((st) => formatSavedSetText(st)).join(', ');
+            return `<div class="day-entry-line"><strong>${escapeHtml(en.exerciseName)}</strong>${escapeHtml(setsText)}${renderSetNotesHtml(en.sets)}</div>`;
+          }).join('')}
+        </div>
+      `;
+    }).join('');
+
+    if (dayCardio.length) {
+      trainingHtml += dayCardio.map((c) => {
+        const distText = c.distanceKm ? ` · ${fmtNum(c.distanceKm, 1)} km` : '';
+        return `
+          <div class="cardio-item-card is-compact">
+            <div class="cardio-item-top">
+              <div class="cardio-item-title-row">
+                <span class="tag">Cardio</span>
+                <span class="cardio-item-title">${escapeHtml(c.activityLabel || CARDIO_ACTIVITIES[c.activity]?.label || 'Cardio')}</span>
+                <span class="mini-pill">${escapeHtml(CARDIO_INTENSITY_LABELS[c.intensity] || 'Media')}</span>
+              </div>
+              <div class="inline-actions">
+                <button type="button" class="icon-btn-tiny" data-cal-edit-cardio="${escapeHtml(c.id)}" aria-label="Editar cardio" title="Editar">${icon('edit', 15)}</button>
+                <button type="button" class="icon-btn-tiny danger" data-cal-del-cardio="${escapeHtml(c.id)}" aria-label="Borrar cardio" title="Borrar">${icon('trash', 15)}</button>
+              </div>
+            </div>
+            <div class="cardio-item-meta">
+              <span>${c.minutes} min${distText}</span>
+              <span>·</span>
+              <span class="cardio-item-kcal">~${fmtNum(c.kcal, 0)} kcal</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  let foodHtml = '';
+  if (!dayMeals.length) {
+    foodHtml = '<p class="muted-text">Sin comidas registradas en esta fecha.</p>';
+  } else {
+    const pct = state.nutritionGoal.kcal > 0 ? clamp((totals.kcal / state.nutritionGoal.kcal) * 100, 0, 100) : 0;
+    foodHtml = `
+      <div style="margin-bottom:8px;">
+        ${renderMacroChipsHtml({ kcal: totals.kcal, protein: totals.protein, carbs: totals.carbs, fat: totals.fat, kcalText: `${fmtNum(totals.kcal, 0)}/${state.nutritionGoal.kcal}`, decimals: 0, compact: true })}
+      </div>
+      <div class="progress-track" style="margin-bottom:9px;">
+        <div class="progress-fill fill-kcal" style="width:${pct}%"></div>
+      </div>
+      ${dayMeals.map((m) => `
+        <div class="day-meal-row">
+          <div class="meal-info">
+            <strong style="font-size:0.84rem;display:block;">${escapeHtml(m.name)}</strong>
+            <span class="muted-text" style="font-size:0.72rem;font-variant-numeric:tabular-nums;">${fmtNum(m.kcal, 0)} kcal · Prot. ${fmtNum(m.protein, 0)} g · Carbos ${fmtNum(m.carbs, 0)} g · Grasas ${fmtNum(m.fat, 0)} g</span>
+          </div>
+          <div class="card-corner-actions">
+            <button type="button" class="icon-btn-tiny" data-cal-edit-meal="${escapeHtml(m.id)}" data-cal-meal-date="${iso}" aria-label="Editar ${escapeHtml(m.name)}">${icon('edit', 15)}</button>
+            <button type="button" class="icon-btn-tiny danger" data-cal-del-meal="${escapeHtml(m.id)}" data-cal-meal-date="${iso}" aria-label="Borrar ${escapeHtml(m.name)}">${icon('trash', 15)}</button>
+          </div>
+        </div>
+      `).join('')}
+    `;
+  }
+
+  const trainItemsCount = daySessions.reduce((a, s) => a + s.entries.length, 0) + dayCardio.length;
+  const foodItemsCount = dayMeals.length;
+
+  detailEl.innerHTML = `
+    <div class="day-detail-header">
+      <div>
+        <h3 class="day-detail-title">${escapeHtml(formatDateLong(iso))}</h3>
+        <p class="muted-text">${daySessions.length} sesiones${dayCardio.length ? ` · ${dayCardio.length} cardio` : ''} · ${dayMeals.length} comidas</p>
+      </div>
+      <div class="inline-actions">
+        <button type="button" class="btn btn-secondary btn-sm" data-jump="entrenar" data-date="${iso}">+ Entreno</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-jump="nutricion" data-date="${iso}">+ Comida</button>
+      </div>
+    </div>
+
+    <div class="segmented segmented-2 cal-subtabs" role="tablist" aria-label="Detalle del día">
+      <button type="button" class="seg-btn ${activeCalendarSubTab === 'entrenamiento' ? 'is-active' : ''}" role="tab" aria-selected="${activeCalendarSubTab === 'entrenamiento'}" data-cal-subtab="entrenamiento">Entrenamiento${trainItemsCount > 0 ? ` (${trainItemsCount})` : ''}</button>
+      <button type="button" class="seg-btn ${activeCalendarSubTab === 'nutricion' ? 'is-active' : ''}" role="tab" aria-selected="${activeCalendarSubTab === 'nutricion'}" data-cal-subtab="nutricion">Nutrición${foodItemsCount > 0 ? ` (${foodItemsCount})` : ''}</button>
+    </div>
+
+    <div class="cal-subpanel" ${activeCalendarSubTab !== 'entrenamiento' ? 'hidden' : ''}>
+      <div class="day-section-head">
+        <h4>Entrenamiento</h4>
+        <div class="unit-switch" role="group" aria-label="Unidad en calendario">
+          <button type="button" class="unit-btn js-unit-btn ${u === 'kg' ? 'is-active' : ''}" data-unit="kg" aria-pressed="${u === 'kg'}">kg</button>
+          <button type="button" class="unit-btn js-unit-btn ${u === 'lb' ? 'is-active' : ''}" data-unit="lb" aria-pressed="${u === 'lb'}">lb</button>
+        </div>
+      </div>
+      ${trainingHtml}
+    </div>
+
+    <div class="cal-subpanel" ${activeCalendarSubTab !== 'nutricion' ? 'hidden' : ''}>
+      <div class="day-section-head">
+        <h4>Nutrición</h4>
+      </div>
+      ${foodHtml}
+    </div>
+  `;
+}
+
+
+export function bindCalendarEvents() {
+  // --- Calendario ---
+  document.getElementById('btn-cal-prev').addEventListener('click', () => {
+    setCalMonth(calMonth - 1);
+    if (calMonth < 0) { setCalMonth(11); setCalYear(calYear - 1); }
+    renderCalendarView();
+  });
+  document.getElementById('btn-cal-next').addEventListener('click', () => {
+    setCalMonth(calMonth + 1);
+    if (calMonth > 11) { setCalMonth(0); setCalYear(calYear + 1); }
+    renderCalendarView();
+  });
+  document.getElementById('btn-cal-today').addEventListener('click', () => {
+    const now = new Date();
+    setCalYear(now.getFullYear());
+    setCalMonth(now.getMonth());
+    setSelectedCalendarDate(toLocalISODate(now));
+    renderCalendarView();
+  });
+  document.getElementById('cal-grid').addEventListener('click', (e) => {
+    const cell = e.target.closest('[data-cal-date]');
+    if (!cell) return;
+    setSelectedCalendarDate(cell.dataset.calDate);
+    renderCalendarView();
+  });
+  document.getElementById('cal-day-detail').addEventListener('click', (e) => {
+    const calSub = e.target.closest('[data-cal-subtab]');
+    if (calSub) {
+      setActiveCalendarSubTab(calSub.dataset.calSubtab === 'nutricion' ? 'nutricion' : 'entrenamiento');
+      saveNavState();
+      renderCalendarDayDetail(selectedCalendarDate);
+      return;
+    }
+    const jump = e.target.closest('[data-jump]');
+    if (jump) {
+      if (jump.dataset.jump === 'entrenar') { state.draft.date = jump.dataset.date; saveState(); }
+      if (jump.dataset.jump === 'nutricion') { setNutritionDate(jump.dataset.date); }
+      hooks.switchTab(jump.dataset.jump);
+      return;
+    }
+    const editSes = e.target.closest('[data-cal-edit-ses]');
+    if (editSes) { hooks.openEditSessionModal(editSes.dataset.calEditSes); return; }
+    const delSes = e.target.closest('[data-cal-del-ses]');
+    if (delSes) {
+      const id = delSes.dataset.calDelSes;
+      askConfirm('Borrar sesión', 'Se eliminará esta sesión del calendario e historial.', () => {
+        const target = state.sessions.find((s) => s.id === id);
+        state.sessions = state.sessions.filter((s) => s.id !== id);
+        if (target && !state.sessions.some((s) => s.date === target.date)) {
+          if (state.completedWorkoutDates) delete state.completedWorkoutDates[target.date];
+        }
+        saveState();
+        hooks.refreshAll();
+        showToast('Sesión eliminada');
+      }, 'Borrar');
+      return;
+    }
+    const editMeal = e.target.closest('[data-cal-edit-meal]');
+    if (editMeal) {
+      const dStr = editMeal.dataset.calMealDate;
+      const m = getMealsForDate(dStr).find((x) => x.id === editMeal.dataset.calEditMeal);
+      if (m) hooks.openMealModal('edit-meal', m, dStr);
+      return;
+    }
+    const editCardio = e.target.closest('[data-cal-edit-cardio]');
+    if (editCardio) {
+      hooks.openEditCardioModal(editCardio.dataset.calEditCardio);
+      return;
+    }
+    const delCardio = e.target.closest('[data-cal-del-cardio]');
+    if (delCardio) {
+      const cid = delCardio.dataset.calDelCardio;
+      askConfirm('Borrar cardio', 'Se eliminará este registro de cardio del calendario.', () => {
+        state.cardioSessions = (state.cardioSessions || []).filter((c) => c.id !== cid);
+        saveState();
+        hooks.refreshAll();
+        showToast('Cardio eliminado');
+      }, 'Borrar');
+      return;
+    }
+    const delMeal = e.target.closest('[data-cal-del-meal]');
+    if (delMeal) {
+      const dStr = delMeal.dataset.calMealDate;
+      const meals = getMealsForDate(dStr);
+      const meal = meals.find((x) => x.id === delMeal.dataset.calDelMeal);
+      if (!meal) return;
+      askConfirm('Borrar comida', `¿Eliminar "${meal.name}" de ${formatDateShort(dStr)}?`, () => {
+        state.mealsByDate[dStr] = meals.filter((x) => x.id !== meal.id);
+        if (!state.mealsByDate[dStr].length) delete state.mealsByDate[dStr];
+        saveState();
+        hooks.refreshAll();
+        showToast('Comida eliminada');
+      }, 'Borrar');
+    }
+  });
+
+}

@@ -1,4 +1,4 @@
-# FITWIN v3.8.7 — PWA Atlética de Entrenamiento y Nutrición
+# FITWIN v3.9.0 — PWA Atlética de Entrenamiento y Nutrición
 
 Aplicación web progresiva (**PWA**) 100% HTML5, CSS3 y JavaScript puro (ES6+), sin Node.js, sin frameworks y sin librerías JS/CSS externas por CDN. Diseñada bajo el sistema visual **Lima Atlético** (`#0C0D0E` / `#16181A` / `#1F2226` / `#C8F53B`), con **cero emojis** (únicamente íconos vectoriales SVG inline finos), enfoque *mobile-first* a 390px y lista para publicarse en **GitHub Pages**.
 
@@ -8,12 +8,12 @@ Aplicación web progresiva (**PWA**) 100% HTML5, CSS3 y JavaScript puro (ES6+), 
 
 | Ruta | Función |
 | --- | --- |
-| `index.html` | Shell semántico, encabezado minimalista, 5 pestañas, onboarding paso a paso y modales `<dialog>`. |
-| `styles.css` | Sistema visual **Lima Atlético** (modo oscuro por defecto y modo claro vía `data-theme="light"`), áreas táctiles ≥44px y cero scroll horizontal. |
-| `app.js` | Lógica v3.8.7 completa: íconos SVG, **splash vectorial FW animado por capas (60 fps)** (omitido al recargar pestaña), **gráfica de doble línea (`Ambos \| Izq \| Der`) para ejercicios unilaterales** con puntos `#C8F53B` / `#38BDF8` y etiqueta de balance, **estado de navegación en `sessionStorage` (`fitwin_nav_state`)**, **gestor central `syncModalScrollLock()`** y blindaje de inputs/modales, migración automática segura v1/v2→v3.8.7, **Progreso diario inteligente**, **Recuperación muscular** con tiempo restante (`Faltan X h` / `Listo`) y ayuda `?`, **edición completa de registros de cardio** (`#modal-cardio-edit`), estrella favorita interactiva en lima, `kg \| lb` solo en contextos de peso, **modales sin auto-teclado (`tabindex="-1"`)**, etiqueta **`Total semanal`**, escala IMC `14–36`, **Energía semanal**, **Fotos de progreso** en **IndexedDB**, base `data/foods.json` (**337 alimentos**) + `Porción \| Gramos (g)`, **armador de platos / recetas (`state.customRecipes`)**, **`+ Alimento propio`** con **"Solo añadir hoy"** y **Open Food Facts rápido**. |
+| `index.html` | Shell semántico, encabezado minimalista, 5 pestañas, splash SVG animado `FW`, onboarding paso a paso y modales `<dialog>`. |
+| `css/*.css` | 5 hojas de estilo modulares (**Lima Atlético**, dark/light, sin `@import`): `tokens.css`, `base.css`, `components.css`, `onboarding.css` y `views.css`. |
+| `js/*.js` | **12 ES Modules nativos** (sin bundler, grafo acíclico estricto): `constants.js`, `storage-db.js`, `utils.js`, `state.js`, `charts.js`, `onboarding.js`, `home.js`, `workout.js`, `nutrition.js`, `progress.js`, `calendar.js` y `main.js`. Mantiene intactas todas las funciones de `v3.8.7` (splash SVG animado `FW`, gráfica doble línea unilateral, recetas, `Porción \| Gramos`, edición de cardio, Progreso diario inteligente, recuperación muscular clara y protección de foco/escritura `v3.8.4`). |
 | `data/foods.json` | Base local offline de **337 alimentos** en español (incluye **44 platos caseros y típicos de Ecuador**, **35 ítems de cadenas/comida rápida** como KFC, McDonald's, Burger King, Subway y antojos, y **básicos de supermercados de Ecuador** con aliases de marcas locales; `gramsPerUnit` en todos los alimentos por unidad/plato) con calorías, macros (`p`, `c`, `f`), base (`100g` o `unidad`) y `aliases`. |
 | `manifest.json` | Configuración PWA (`standalone`, vertical, `#0C0D0E`, íconos PNG `icon-fw-192.png` y `icon-fw-512.png` con versión `maskable`). |
-| `sw.js` | *Service Worker* offline-first con 3 cachés separados: `fitwin-cache-v3.8.7` (código, `data/foods.json` y core), `fitwin-assets-v1` (15 ilustraciones de `assets/muscles/` para no redescargarlas en futuras actualizaciones) y `fitwin-ex-img-v1` (animaciones remotas de `free-exercise-db`). |
+| `sw.js` | *Service Worker* offline-first con 3 cachés separados: `fitwin-cache-v3.9.0` (incluye todos los `css/*.css`, `js/*.js`, `data/foods.json` y core), `fitwin-assets-v1` (15 ilustraciones de `assets/muscles/` para no redescargarlas en futuras actualizaciones) y `fitwin-ex-img-v1` (animaciones remotas de `free-exercise-db`). |
 | `icon-fw-192.png` / `icon-fw-512.png` | Íconos PNG cuadrados sobre `#0C0D0E` (monograma FW al 70% de ancho, seguros para recorte circular `maskable` y usados también en favicon, `apple-touch-icon` y splash in-app). |
 | `icon.png.jpeg` | Logotipo circular del brazo usado dentro de la interfaz (encabezado y avatares), optimizado a `256×256` JPEG (9.2 KB). |
 | `assets/logo.jpeg` | Logotipo completo usado en la pantalla de bienvenida (onboarding). |
@@ -25,7 +25,7 @@ Aplicación web progresiva (**PWA**) 100% HTML5, CSS3 y JavaScript puro (ES6+), 
 
 ---
 
-## Funciones principales (v3.8.7)
+## Funciones principales (v3.9.0)
 
 - **Splash vectorial `FW` animado por capas (60 fps, sin borde cuadrado):** SVG inline fiel al monograma `FW` con discos de mancuerna a los lados (`discos-izq`, `letras-fw`, `discos-der`), sin fondo sólido ni recuadro: `FW` entra con escala elástica, los discos encajan desde los lados con rebote mecánico y el destello lima sigue el contorno real del vector (respetando `prefers-reduced-motion`). Si el usuario recarga dentro de la misma sesión, `sessionStorage` (`fitwin_nav_state`) restaura la pestaña y omite el splash.
 - **Inicio — Progreso diario inteligente:** En días de entreno el anillo pondera `Entreno (50%) + Calorías (35%) + Agua (15%)`. En días de descanso el entreno no penaliza: pondera `Calorías (70%) + Agua (30%)` y muestra **`Descanso activo`** o **`Entreno extra`** si corresponde.
@@ -35,14 +35,14 @@ Aplicación web progresiva (**PWA**) 100% HTML5, CSS3 y JavaScript puro (ES6+), 
   - En **`Fuerza`**, los ejercicios unilaterales muestran selector **`Ambos | Izq | Der`**, dos bloques KPI (**Izquierdo** `#C8F53B` y **Derecho** `#38BDF8`), gráfica SVG de doble línea interactiva con puntos activos duales y etiqueta de balance (`Equilibrado`, `Izq +...`, `Der +...`), además del desglose **`Izq / Der`** en la caja **Mejor serie** de **PRs**.
 - **Blindaje de inputs y modales:** Gestor centralizado `syncModalScrollLock()` conectado a `close` y `cancel` de todos los `<dialog>` (incluidos modales anidados, Escape y botón Atrás en Android), `user-select: text` / `touch-action: manipulation` explícitos en campos editables, overlay de splash con `pointer-events: none` / `display: none !important` al ocultarse, y `setupNumericGuards()` sin borrar estados intermedios decimales.
 - **Selectores personalizados "Lima Atlético" (*bottom-sheet*):** Todos los `<select>` nativos fueron reemplazados por un panel deslizable reutilizable con estética `#16181A` / `#262A2E` / `#C8F53B`. Todos los `<dialog>` incluyen `tabindex="-1"` y reciben foco una sola vez en el contenedor al abrirse para evitar que el teclado salte automáticamente en móvil.
-- **Encabezado global minimalista:** Logo circular + `FITWIN`, cambio de tema oscuro/claro y **avatar circular** que abre **Perfil y Ajustes** (con etiqueta discreta `v3.8.7`).
+- **Encabezado global minimalista:** Logo circular + `FITWIN`, cambio de tema oscuro/claro y **avatar circular** que abre **Perfil y Ajustes** (con etiqueta discreta `v3.9.0`).
 - **4. Nutrición — `Añadir` limpio, flujo rápido de recetas y 337 alimentos:**
   - En **Nutrición → `Añadir`**, el botón **`+ Armar plato / receta`** aparece arriba de **Base de alimentos**, y se eliminó el desplegable duplicado **"Registro manual rápido"**.
   - En **`#modal-recipe`**, al tocar un ingrediente se oculta temporalmente el buscador para enfocar la tarjeta de cantidad y se vuelve a mostrar limpio al pulsar **`+ Agregar ingrediente`** o **`×`**.
   - En **`+ Alimento propio`**, nueva casilla opcional **`Solo añadir hoy (sin guardar en mi base)`**.
   - En `#modal-food-select`, selector **`Porción | Gramos (g)`** (`gramsPerUnit`), plurales correctos, porciones caseras inteligentes, guía **`¿Sin balanza?` (`?`)** y limpieza de prefijos de idioma (`xx:`, `es:`, `en:`) en marcas de **Open Food Facts**.
   - Sección **Mis recetas** dentro de **Favoritas** (`state.customRecipes`, incluida en Exportar/Importar JSON y Limpiar datos) y estrella interactiva en lima (`#C8F53B`).
-- **Perfil y Ajustes:** Foto/avatar persistente (`profile.customPhoto`), datos físicos e IMC, rutina predeterminada, meta semanal, unidad base, descanso automático, apariencia, Exportar/Importar JSON, `Volver a ver bienvenida`, `Limpiar todos los datos` (incluyendo IndexedDB) y etiqueta `v3.8.7`.
+- **Perfil y Ajustes:** Foto/avatar persistente (`profile.customPhoto`), datos físicos e IMC, rutina predeterminada, meta semanal, unidad base, descanso automático, apariencia, Exportar/Importar JSON, `Volver a ver bienvenida`, `Limpiar todos los datos` (incluyendo IndexedDB) y etiqueta `v3.9.0`.
 
 ---
 
@@ -114,7 +114,7 @@ Aplicación web progresiva (**PWA**) 100% HTML5, CSS3 y JavaScript puro (ES6+), 
 
 ## Publicación en GitHub Pages
 
-1. Sube `index.html`, `styles.css`, `app.js`, `manifest.json`, `sw.js`, `icon-fw-192.png`, `icon-fw-512.png`, `icon.png.jpeg`, `data/foods.json`, `assets/` y `README.md` a la raíz de tu repositorio.
+1. Sube `index.html`, `css/`, `js/`, `manifest.json`, `sw.js`, `icon-fw-192.png`, `icon-fw-512.png`, `icon.png.jpeg`, `data/foods.json`, `assets/`, `AGENTS.md` y `README.md` a la raíz de tu repositorio.
 2. En GitHub: **Settings → Pages → Deploy from a branch → `main` / `/ (root)` → Save**.
 3. Abre la URL HTTPS en Chrome para Android → menú **Instalar aplicación**.
 4. En cada nueva versión que publiques, incrementa `CACHE_NAME` en `sw.js` (ej. `fitwin-cache-v3.5.2`); el caché `fitwin-assets-v1` conserva las imágenes musculares sin obligar a descargarlas de nuevo.

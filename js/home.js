@@ -1,0 +1,336 @@
+/* FITWIN v3.9.0 - js/home.js (Capa 5: pestaña Inicio — KPIs, hidratación, sesión de hoy, racha y último PR) */
+import { DAILY_QUOTES, ROUTINES, normalizeRoutineId } from './constants.js';
+import {
+  normalizeText, toLocalISODate, parseISODate, getMondayWeekDates, formatDateLong, formatDateShort,
+  formatLiters, getGreetingPrefix, formatWeekdayDayMonth, parseDecimal, fmtNum,
+  escapeHtml, clamp, showToast, muscleThumbHtml, formatWeight
+} from './utils.js';
+import {
+  state, activeTab, sessionQuoteIndex, lastHomeSessionGroupId, lastHomePrExerciseId,
+  setLastHomeSessionGroupId, setLastHomePrExerciseId, setTrainGroupFilter,
+  setActiveProgressTab, setSelectedProgressExerciseId, saveState,
+  getDefaultWeeklyGoal, getWeeklyWorkoutGoal,
+  getWorkoutProgressForDate, isWorkoutCompletedOnDate, computeDayNutritionTotals,
+  getTodayRoutineSessionInfo, computeSavedSetPeak, hooks
+} from './state.js';
+import { renderHomeProgressRing, renderHomeWeekBars } from './charts.js';
+
+export function renderHomeView() {
+  const now = new Date();
+  const todayISO = toLocalISODate(now);
+  const greetPrefix = getGreetingPrefix(now);
+  const name = state.profile.name ? `, ${state.profile.name}` : '';
+  document.getElementById('home-greeting').textContent = `${greetPrefix}${name}`;
+  document.getElementById('home-date-label').textContent = formatDateLong(todayISO);
+  document.getElementById('home-quote').textContent = DAILY_QUOTES[sessionQuoteIndex] || DAILY_QUOTES[0];
+
+  const trainProg = getWorkoutProgressForDate(todayISO);
+  const kcalToday = computeDayNutritionTotals(todayISO).kcal;
+  const goalKcal = state.nutritionGoal.kcal || 2400;
+  const weeklyStreak = computeWeeklyStreak();
+
+  document.getElementById('home-kpi-sets').textContent = String(trainProg.totalSets);
+  document.getElementById('home-kpi-kcal').textContent = fmtNum(kcalToday, 0);
+  const kcalSubEl = document.getElementById('home-kpi-kcal-sub');
+  if (kcalSubEl) kcalSubEl.textContent = `${fmtNum(kcalToday, 0)} / ${goalKcal} kcal`;
+  document.getElementById('home-kpi-streak').textContent = String(weeklyStreak.weeks);
+  const streakSubEl = document.getElementById('home-kpi-streak-sub');
+  if (streakSubEl) streakSubEl.textContent = `${weeklyStreak.currentWeekDone} de ${weeklyStreak.goal} esta semana`;
+  document.getElementById('home-kpi-week').textContent = String(weeklyStreak.currentWeekDone);
+
+  renderHomeProgressRing(todayISO, now);
+  renderHomeWeekBars(todayISO);
+  renderHomeWidgets(todayISO, now);
+}
+export function countCompletedWorkoutsInWeek(mondayDate) {
+  let count = 0;
+  for (let i = 0; i < 7; i++) {
+    const cur = new Date(mondayDate.getFullYear(), mondayDate.getMonth(), mondayDate.getDate() + i);
+    if (isWorkoutCompletedOnDate(toLocalISODate(cur))) count += 1;
+  }
+  return count;
+}
+
+// Opción A: Racha semanal por meta de entrenamientos (lunes a domingo)
+export function computeWeeklyStreak() {
+  const goal = getWeeklyWorkoutGoal();
+  const todayISO = toLocalISODate();
+  const curWeekDates = getMondayWeekDates(todayISO);
+  const curMon = parseISODate(curWeekDates[0]);
+
+  const currentWeekDone = countCompletedWorkoutsInWeek(curMon);
+  const currentWeekMet = currentWeekDone >= goal;
+
+  let oldestISO = null;
+  for (const s of state.sessions) {
+    if (!oldestISO || s.date < oldestISO) oldestISO = s.date;
+  }
+  for (const d of Object.keys(state.completedWorkoutDates || {})) {
+    if (!oldestISO || d < oldestISO) oldestISO = d;
+  }
+
+  let pastConsecutive = 0;
+  if (oldestISO) {
+    const oldestMon = parseISODate(getMondayWeekDates(oldestISO)[0]);
+    const cursor = new Date(curMon.getFullYear(), curMon.getMonth(), curMon.getDate() - 7);
+    let safety = 0;
+    while (cursor >= oldestMon && safety < 520) {
+      if (countCompletedWorkoutsInWeek(cursor) >= goal) {
+        pastConsecutive += 1;
+        cursor.setDate(cursor.getDate() - 7);
+        safety += 1;
+      } else {
+        break;
+      }
+    }
+  }
+
+  return {
+    weeks: pastConsecutive + (currentWeekMet ? 1 : 0),
+    currentWeekDone,
+    goal,
+    currentWeekMet
+  };
+}
+
+export function syncDraftDateToTodayIfClean() {
+  const todayISO = toLocalISODate();
+  if (!state.draft?.date || state.draft.date >= todayISO) return false;
+  let hasPendingData = false;
+  for (const sets of Object.values(state.draft.setsByExercise || {})) {
+    if (!Array.isArray(sets)) continue;
+    for (const s of sets) {
+      if (!s) continue;
+      if (s.done) { hasPendingData = true; break; }
+      if (s.note && String(s.note).trim() !== '') { hasPendingData = true; break; }
+      if (s.weightKg !== null && s.weightKg !== undefined) { hasPendingData = true; break; }
+      if (s.reps !== null && s.reps !== undefined) { hasPendingData = true; break; }
+      if (s.rir !== null && s.rir !== undefined) { hasPendingData = true; break; }
+      if (s.weightLeftKg !== null && s.weightLeftKg !== undefined) { hasPendingData = true; break; }
+      if (s.repsLeft !== null && s.repsLeft !== undefined) { hasPendingData = true; break; }
+      if (s.weightRightKg !== null && s.weightRightKg !== undefined) { hasPendingData = true; break; }
+      if (s.repsRight !== null && s.repsRight !== undefined) { hasPendingData = true; break; }
+    }
+    if (hasPendingData) break;
+  }
+  if (!hasPendingData) {
+    state.draft.date = todayISO;
+    saveState();
+    return true;
+  }
+  return false;
+}
+
+export function refreshTimeSensitiveUI() {
+  const draftUpdated = syncDraftDateToTodayIfClean();
+  const now = new Date();
+  const todayISO = toLocalISODate(now);
+  const greetPrefix = getGreetingPrefix(now);
+  const name = state.profile.name ? `, ${state.profile.name}` : '';
+  const greetEl = document.getElementById('home-greeting');
+  const dateEl = document.getElementById('home-date-label');
+  const quoteEl = document.getElementById('home-quote');
+  if (greetEl) greetEl.textContent = `${greetPrefix}${name}`;
+  if (dateEl) dateEl.textContent = formatDateLong(todayISO);
+  if (quoteEl) quoteEl.textContent = DAILY_QUOTES[sessionQuoteIndex] || DAILY_QUOTES[0];
+  // No re-renderizar vistas mientras el usuario escribe en un campo activo
+  const ae = document.activeElement;
+  if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable)) return;
+  if (activeTab === 'inicio') renderHomeView();
+  else if (activeTab === 'entrenar') {
+    if (draftUpdated) hooks.renderTrainView();
+    else hooks.updateTrainSummaryBars();
+  }
+}
+
+
+export function renderHomeWaterCard(todayISO = toLocalISODate()) {
+  const ml = Math.max(0, Number(state.waterByDate?.[todayISO]) || 0);
+  const goalMl = state.settings.waterGoalMl || 2500;
+  const pct = clamp((ml / goalMl) * 100, 0, 100);
+  const valEl = document.getElementById('home-water-val');
+  const barEl = document.getElementById('home-water-bar');
+  const minusBtn = document.getElementById('btn-water-minus');
+  if (valEl) valEl.textContent = `${formatLiters(ml)} / ${formatLiters(goalMl)} L`;
+  if (barEl) {
+    barEl.style.width = `${pct}%`;
+    barEl.classList.toggle('is-complete', ml >= goalMl);
+  }
+  if (minusBtn) minusBtn.disabled = ml <= 0;
+}
+
+export function getMostRecentPR() {
+  const sorted = [...state.sessions].sort((a, b) => {
+    if (a.date !== b.date) return a.date.localeCompare(b.date);
+    return (a.createdAt || 0) - (b.createdAt || 0);
+  });
+  const bestByEx = new Map();
+  let latestPr = null;
+
+  for (const ses of sorted) {
+    for (const en of ses.entries) {
+      const key = en.exerciseId || normalizeText(en.exerciseName);
+      let best = bestByEx.get(key) || { weight: 0, reps: 0 };
+      for (const st of en.sets) {
+        const peak = computeSavedSetPeak(st);
+        const w = peak.weight;
+        const r = peak.reps;
+        if (w <= 0 || r <= 0) continue;
+        if (w > best.weight || (w === best.weight && r > best.reps)) {
+          best = { weight: w, reps: r };
+          bestByEx.set(key, best);
+          latestPr = {
+            exerciseId: en.exerciseId || '',
+            exerciseName: en.exerciseName || 'Ejercicio',
+            weight: w,
+            reps: r,
+            date: ses.date
+          };
+        }
+      }
+    }
+  }
+  return latestPr;
+}
+
+export function renderHomeWidgets(todayISO, now) {
+  // 1. Tu sesión de hoy
+  const info = getTodayRoutineSessionInfo(now);
+  const badgeEl = document.getElementById('home-session-badge');
+  const titleEl = document.getElementById('home-session-title');
+  const subEl = document.getElementById('home-session-sub');
+  const musclesEl = document.getElementById('home-session-muscles');
+  const startBtn = document.getElementById('btn-home-start-session');
+
+  if (badgeEl) badgeEl.textContent = info.badge;
+  if (titleEl) titleEl.textContent = info.title;
+  if (subEl) {
+    subEl.textContent = info.subtitle || '';
+    subEl.hidden = !info.subtitle;
+  }
+  if (musclesEl) {
+    musclesEl.innerHTML = info.muscles.map((m) => `<span class="tag">${escapeHtml(m)}</span>`).join('');
+  }
+  const sessionCardEl = document.getElementById('home-session-card');
+  const restActionsEl = document.getElementById('home-rest-actions');
+  if (sessionCardEl) sessionCardEl.classList.toggle('is-rest-day', info.isRest);
+  if (startBtn) {
+    startBtn.hidden = info.isRest;
+    const span = startBtn.querySelector('span');
+    if (span) span.textContent = 'Empezar sesión';
+  }
+  if (restActionsEl) restActionsEl.hidden = !info.isRest;
+  setLastHomeSessionGroupId(info.firstGroupId || '');
+
+  // 2. Hidratación
+  renderHomeWaterCard(todayISO);
+
+  // 3. Último récord personal (PR)
+  const prBodyEl = document.getElementById('home-last-pr-body');
+  const pr = getMostRecentPR();
+  setLastHomePrExerciseId(pr ? pr.exerciseId : '');
+  if (prBodyEl) {
+    if (!pr) {
+      prBodyEl.innerHTML = '<span class="muted-text" style="font-size:0.82rem;">Completa tu primera sesión con peso para ver tu último PR.</span>';
+    } else {
+      prBodyEl.innerHTML = `
+        <div class="home-pr-left">
+          <strong class="home-pr-ex-name">${escapeHtml(pr.exerciseName)}</strong>
+          <span class="home-pr-date">${escapeHtml(formatDateShort(pr.date))}</span>
+        </div>
+        <span class="home-pr-score">${escapeHtml(formatWeight(pr.weight))} × ${fmtNum(pr.reps, 0)}</span>
+      `;
+    }
+  }
+}
+
+
+export function bindHomeEvents() {
+  // Widgets de Inicio (Tu sesión de hoy, Hidratación, Último PR)
+  document.getElementById('btn-home-start-session').addEventListener('click', () => {
+    hooks.setTrainMode('fuerza');
+    const info = getTodayRoutineSessionInfo(new Date());
+    if (!info.isRest && !info.isCustom && info.matchedGroupIds.length > 0) {
+      setTrainGroupFilter('hoy');
+      state.draft.activeGroupId = info.matchedGroupIds[0];
+      saveState();
+    } else {
+      setTrainGroupFilter('todos');
+    }
+    hooks.switchTab('entrenar');
+    requestAnimationFrame(() => {
+      const activeCard = document.querySelector('#groups-list .group-card.is-active');
+      if (activeCard && typeof activeCard.scrollIntoView === 'function') {
+        activeCard.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
+    });
+  });
+
+  document.getElementById('btn-home-rest-cardio').addEventListener('click', () => {
+    hooks.setTrainMode('cardio');
+    hooks.switchTab('entrenar');
+  });
+  document.getElementById('btn-home-rest-train').addEventListener('click', () => {
+    hooks.setTrainMode('fuerza');
+    setTrainGroupFilter('todos');
+    hooks.switchTab('entrenar');
+  });
+
+  document.getElementById('btn-water-plus').addEventListener('click', () => {
+    const todayISO = toLocalISODate();
+    if (!state.waterByDate) state.waterByDate = {};
+    const prev = Math.max(0, Number(state.waterByDate[todayISO]) || 0);
+    const goal = state.settings.waterGoalMl || 2500;
+    const next = clamp(prev + 250, 0, 15000);
+    state.waterByDate[todayISO] = next;
+    saveState();
+    renderHomeView();
+    if (prev < goal && next >= goal) showToast('Meta de hidratación cumplida');
+  });
+
+  document.getElementById('btn-water-minus').addEventListener('click', () => {
+    const todayISO = toLocalISODate();
+    if (!state.waterByDate) state.waterByDate = {};
+    const prev = Math.max(0, Number(state.waterByDate[todayISO]) || 0);
+    const next = Math.max(0, prev - 250);
+    if (next > 0) state.waterByDate[todayISO] = next;
+    else delete state.waterByDate[todayISO];
+    saveState();
+    renderHomeView();
+  });
+
+  document.getElementById('btn-water-edit-goal').addEventListener('click', () => {
+    const editor = document.getElementById('water-goal-editor');
+    const btn = document.getElementById('btn-water-edit-goal');
+    const open = editor.hidden;
+    editor.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+    if (open) {
+      const inp = document.getElementById('water-goal-input');
+      inp.value = String(state.settings.waterGoalMl || 2500);
+      inp.focus();
+    }
+  });
+
+  document.getElementById('btn-water-save-goal').addEventListener('click', () => {
+    const val = parseDecimal(document.getElementById('water-goal-input').value);
+    if (!Number.isFinite(val) || val < 500) {
+      showToast('Ingresa una meta válida (mínimo 500 ml)', true);
+      return;
+    }
+    state.settings.waterGoalMl = clamp(Math.round(val), 500, 8000);
+    saveState();
+    document.getElementById('water-goal-editor').hidden = true;
+    document.getElementById('btn-water-edit-goal').setAttribute('aria-expanded', 'false');
+    renderHomeView();
+    showToast(`Meta de agua: ${formatLiters(state.settings.waterGoalMl)} L`);
+  });
+
+  document.getElementById('home-pr-card').addEventListener('click', () => {
+    setActiveProgressTab('fuerza');
+    if (lastHomePrExerciseId) setSelectedProgressExerciseId(lastHomePrExerciseId);
+    hooks.switchTab('progreso');
+  });
+
+
+}

@@ -1,0 +1,1109 @@
+/* FITWIN v3.9.0 - js/progress.js (Capa 5: pestaña Progreso — fuerza, PRs, historial, recuperación muscular y fotos IndexedDB) */
+import {
+  HISTORY_PAGE_SIZE, LARGE_MUSCLES, RECOVERY_MUSCLE_KEYS, MUSCLE_LABELS, WEEKDAYS_SHORT_ES, icon
+} from './constants.js';
+import {
+  uid, normalizeText, toLocalISODate, parseISODate, formatDateLong, formatDateMedium, formatDateShort,
+  formatMonthYear, parseDecimal, fmtNum, clamp, escapeHtml, resolveCanonicalMuscleKey,
+  getMuscleImage, getExerciseCatalogEntry, CATALOG_BY_NAME, showToast, openDialog, closeDialog,
+  askConfirm, syncCustomSelect, unitLabel, toDisplayWeight, fromDisplayWeight, formatWeight, formatVolume
+} from './utils.js';
+import {
+  state, selectedProgressExerciseId, progressMetric, progressSideFilter, progressSearchTerm,
+  historyLimit, editingSessionCopy, progressPhotosCache, pendingPhotoDataUrl, activeViewerPhotoId,
+  recoveryShowAll, activeProgressTab, selectedEnergyDayIdx,
+  setSelectedProgressExerciseId, setProgressMetric, setProgressSideFilter, setProgressSearchTerm,
+  setHistoryLimit, setEditingSessionCopy, setProgressPhotosCache, setPendingPhotoDataUrl,
+  setActiveViewerPhotoId, setRecoveryShowAll, setActiveProgressTab, setEnergyWeekOffset,
+  setSelectedEnergyDayIdx, getGroupById,
+  saveState, saveNavState, computeSavedSetVolumeKg, computeSavedSetPeak,
+  formatUnilateralBreakdown, formatSavedSetText, renderSetNotesHtml, hooks
+} from './state.js';
+import {
+  saveProgressPhoto, getAllProgressPhotos, deleteProgressPhoto, compressProgressPhotoFile
+} from './storage-db.js';
+import { renderProgressChart, renderWeeklyEnergyCard } from './charts.js';
+// ==========================================================
+export function getExerciseSelectOptions(filterText = '') {
+  const select = document.getElementById('progress-exercise-select');
+  const q = normalizeText(filterText);
+  const seenIds = new Set();
+  let html = '';
+
+  for (const group of state.groups) {
+    const exs = state.exercises.filter((e) => {
+      if (e.groupId !== group.id) return false;
+      if (!q) return true;
+      return normalizeText(e.name).includes(q) || normalizeText(group.name).includes(q);
+    });
+    if (!exs.length) continue;
+    html += `<optgroup label="${escapeHtml(group.name)}">`;
+    for (const ex of exs) {
+      seenIds.add(ex.id);
+      const count = state.sessions.filter((s) => s.entries.some((en) => en.exerciseId === ex.id)).length;
+      html += `<option value="${escapeHtml(ex.id)}">${escapeHtml(ex.name)}${count ? ` (${count})` : ''}</option>`;
+    }
+    html += '</optgroup>';
+  }
+
+  const orphans = new Map();
+  for (const ses of state.sessions) {
+    for (const en of ses.entries) {
+      if (seenIds.has(en.exerciseId) || orphans.has(en.exerciseId)) continue;
+      if (q && !normalizeText(en.exerciseName).includes(q)) continue;
+      orphans.set(en.exerciseId, en.exerciseName);
+    }
+  }
+
+  if (orphans.size > 0) {
+    html += '<optgroup label="Historial">';
+    for (const [id, name] of orphans.entries()) {
+      html += `<option value="${escapeHtml(id)}">${escapeHtml(name)}</option>`;
+    }
+    html += '</optgroup>';
+  }
+
+  select.innerHTML = html || '<option value="">Sin coincidencias</option>';
+  const options = Array.from(select.options).map((o) => o.value).filter(Boolean);
+
+  if (options.includes(selectedProgressExerciseId)) {
+    select.value = selectedProgressExerciseId;
+  } else if (options.length > 0) {
+    const withData = options.find((id) => state.sessions.some((s) => s.entries.some((en) => en.exerciseId === id)));
+    setSelectedProgressExerciseId(withData || options[0]);
+    select.value = selectedProgressExerciseId;
+  } else {
+    setSelectedProgressExerciseId('');
+  }
+  syncCustomSelect(select);
+}
+
+export function getExerciseHistoryData(exerciseId) {
+  if (!exerciseId) return { points: [], prs: null, hasAnyUnilateral: false };
+  const sorted = [...state.sessions].sort((a, b) => {
+    if (a.date !== b.date) return a.date.localeCompare(b.date);
+    return (a.createdAt || 0) - (b.createdAt || 0);
+  });
+
+  // Agrupar por fecha para mantener un único punto diario en la gráfica
+  const byDate = new Map();
+  let prMaxWeightKg = 0;
+  let prMaxWeightDate = '';
+  let prBestSetScore = -1;
+  let prBestSet = null;
+  let prBestVolKg = 0;
+  let prBestVolDate = '';
+  let prBest1RMKg = 0;
+
+  for (const ses of sorted) {
+    const matches = ses.entries.filter((en) => en.exerciseId === exerciseId);
+    if (!matches.length) continue;
+
+    let dayAgg = byDate.get(ses.date);
+    if (!dayAgg) {
+      dayAgg = {
+        date: ses.date,
+        maxWeightKg: 0,
+        totalVolKg: 0,
+        bestSetText: '',
+        bestSet: null,
+        hasUnilateral: false,
+        leftMaxWeightKg: 0,
+        leftBestReps: 0,
+        leftVolKg: 0,
+        rightMaxWeightKg: 0,
+        rightBestReps: 0,
+        rightVolKg: 0
+      };
+      byDate.set(ses.date, dayAgg);
+    }
+
+    for (const en of matches) {
+      for (const st of en.sets) {
+        const peak = computeSavedSetPeak(st);
+        const w = peak.weight;
+        const r = peak.reps;
+        const score = computeSavedSetVolumeKg(st);
+        dayAgg.totalVolKg += score;
+
+        if (st.unilateral) {
+          const wL = Number(st.weightLeft) || 0;
+          const rL = Number(st.repsLeft) || 0;
+          const wR = Number(st.weightRight) || 0;
+          const rR = Number(st.repsRight) || 0;
+          dayAgg.hasUnilateral = true;
+          dayAgg.leftVolKg += wL * rL;
+          dayAgg.rightVolKg += wR * rR;
+          if (wL > dayAgg.leftMaxWeightKg || (wL === dayAgg.leftMaxWeightKg && rL > dayAgg.leftBestReps)) {
+            dayAgg.leftMaxWeightKg = wL;
+            dayAgg.leftBestReps = rL;
+          }
+          if (wR > dayAgg.rightMaxWeightKg || (wR === dayAgg.rightMaxWeightKg && rR > dayAgg.rightBestReps)) {
+            dayAgg.rightMaxWeightKg = wR;
+            dayAgg.rightBestReps = rR;
+          }
+        }
+
+        if (w > dayAgg.maxWeightKg || (w === dayAgg.maxWeightKg && !dayAgg.bestSetText)) {
+          dayAgg.maxWeightKg = w;
+          dayAgg.bestSetText = `${formatWeight(w)} × ${fmtNum(r, 0)}`;
+          dayAgg.bestSet = st.unilateral
+            ? {
+                unilateral: true,
+                weightLeft: Number(st.weightLeft) || 0,
+                repsLeft: Number(st.repsLeft) || 0,
+                weightRight: Number(st.weightRight) || 0,
+                repsRight: Number(st.repsRight) || 0
+              }
+            : { unilateral: false, weight: w, reps: r };
+        }
+        if (w > prMaxWeightKg || (w === prMaxWeightKg && !prMaxWeightDate)) {
+          prMaxWeightKg = w;
+          prMaxWeightDate = ses.date;
+        }
+        if (score > prBestSetScore) {
+          prBestSetScore = score;
+          prBestSet = st.unilateral
+            ? {
+                weight: w,
+                reps: r,
+                date: ses.date,
+                unilateral: true,
+                weightLeft: Number(st.weightLeft) || 0,
+                repsLeft: Number(st.repsLeft) || 0,
+                weightRight: Number(st.weightRight) || 0,
+                repsRight: Number(st.repsRight) || 0
+              }
+            : { weight: w, reps: r, date: ses.date, unilateral: false };
+        }
+        if (r > 0 && w > 0) {
+          const epley = w * (1 + r / 30);
+          if (epley > prBest1RMKg) prBest1RMKg = epley;
+        }
+      }
+    }
+  }
+
+  const points = [];
+  for (const dayAgg of byDate.values()) {
+    if (dayAgg.totalVolKg > prBestVolKg || (dayAgg.totalVolKg === prBestVolKg && !prBestVolDate)) {
+      prBestVolKg = dayAgg.totalVolKg;
+      prBestVolDate = dayAgg.date;
+    }
+    points.push({
+      date: dayAgg.date,
+      label: formatDateShort(dayAgg.date),
+      maxWeightKg: dayAgg.maxWeightKg,
+      volumeKg: dayAgg.totalVolKg,
+      bestSetText: dayAgg.bestSetText,
+      bestSet: dayAgg.bestSet,
+      hasUnilateral: dayAgg.hasUnilateral,
+      leftMaxWeightKg: dayAgg.leftMaxWeightKg,
+      leftBestReps: dayAgg.leftBestReps,
+      leftVolKg: dayAgg.leftVolKg,
+      rightMaxWeightKg: dayAgg.rightMaxWeightKg,
+      rightBestReps: dayAgg.rightBestReps,
+      rightVolKg: dayAgg.rightVolKg
+    });
+  }
+
+  const prs = points.length
+    ? { prMaxWeightKg, prMaxWeightDate, prBestSet, prBestVolKg, prBestVolDate, prBest1RMKg }
+    : null;
+  const hasAnyUnilateral = points.some((p) => p.hasUnilateral);
+
+  return { points, prs, hasAnyUnilateral };
+}
+
+
+export function renderPrCard(prs) {
+  const prEl = document.getElementById('pr-card');
+  if (!prs) {
+    prEl.innerHTML = `
+      <h3 class="card-title">Récords personales (PR)</h3>
+      <p class="muted-text" style="margin-top:6px;">Registra al menos una sesión con este ejercicio para calcular tus récords y 1RM estimado.</p>
+    `;
+    return;
+  }
+
+  const bestSetStr = prs.prBestSet
+    ? `${formatWeight(prs.prBestSet.weight)} × ${fmtNum(prs.prBestSet.reps, 0)}`
+    : '—';
+  const bestSetUniDetail = (prs.prBestSet && prs.prBestSet.unilateral)
+    ? `<span class="pr-uni-detail">${escapeHtml(formatUnilateralBreakdown(prs.prBestSet))}</span>`
+    : '';
+
+  prEl.innerHTML = `
+    <h3 class="card-title">Récords personales (PR)</h3>
+    <div class="pr-grid">
+      <div class="pr-box">
+        <span class="pr-box-label">Peso máximo</span>
+        <strong class="pr-box-value">${formatWeight(prs.prMaxWeightKg)}</strong>
+        <span class="pr-box-sub">${escapeHtml(formatDateShort(prs.prMaxWeightDate))}</span>
+      </div>
+      <div class="pr-box">
+        <span class="pr-box-label">Mejor serie</span>
+        <strong class="pr-box-value">${escapeHtml(bestSetStr)}</strong>
+        ${bestSetUniDetail}
+        <span class="pr-box-sub">${prs.prBestSet ? escapeHtml(formatDateShort(prs.prBestSet.date)) : ''}</span>
+      </div>
+      <div class="pr-box">
+        <span class="pr-box-label">Mejor volumen</span>
+        <strong class="pr-box-value">${formatVolume(prs.prBestVolKg)}</strong>
+        <span class="pr-box-sub">${escapeHtml(formatDateShort(prs.prBestVolDate))}</span>
+      </div>
+      <div class="pr-box">
+        <span class="pr-box-label">
+          1RM estimado
+          <button type="button" class="help-dot" id="btn-1rm-help" aria-label="Explicación de 1RM">?</button>
+        </span>
+        <strong class="pr-box-value">${prs.prBest1RMKg > 0 ? formatWeight(prs.prBest1RMKg) : '—'}</strong>
+        <span class="pr-box-sub">Máximo estimado a 1 rep.</span>
+      </div>
+    </div>
+  `;
+}
+
+
+export function resolveEntryMuscleKey(en) {
+  const exObj = en.exerciseId ? state.exercises.find((e) => e.id === en.exerciseId) : null;
+  if (exObj) {
+    const cat = getExerciseCatalogEntry(exObj);
+    if (cat && cat.muscleKey && cat.muscleKey !== 'fullbody') return cat.muscleKey;
+  }
+  const catByName = CATALOG_BY_NAME.get(normalizeText(en.exerciseName));
+  if (catByName && catByName.muscleKey && catByName.muscleKey !== 'fullbody') return catByName.muscleKey;
+  const grp = en.groupId ? getGroupById(en.groupId) : null;
+  return resolveCanonicalMuscleKey(grp?.muscle || en.groupName, grp?.name || en.groupName);
+}
+
+export function getSessionTimestampMs(ses) {
+  if (Number.isFinite(ses.createdAt) && ses.createdAt > 0) {
+    if (toLocalISODate(new Date(ses.createdAt)) === ses.date) return ses.createdAt;
+  }
+  const d = parseISODate(ses.date);
+  d.setHours(18, 0, 0, 0);
+  return Math.min(d.getTime(), Date.now());
+}
+
+export function renderMuscleRecoveryCard() {
+  const listEl = document.getElementById('recovery-list');
+  const pillEl = document.getElementById('recovery-ready-pill');
+  const toggleBtn = document.getElementById('btn-recovery-toggle');
+  if (!listEl) return;
+
+  const nowMs = Date.now();
+  const lastTsByMuscle = new Map();
+  for (const ses of state.sessions) {
+    const ts = getSessionTimestampMs(ses);
+    for (const en of ses.entries) {
+      if (!en.sets || !en.sets.length) continue;
+      const mKey = resolveEntryMuscleKey(en);
+      if (!RECOVERY_MUSCLE_KEYS.includes(mKey)) continue;
+      const prev = lastTsByMuscle.get(mKey) || 0;
+      if (ts > prev) lastTsByMuscle.set(mKey, ts);
+    }
+  }
+
+  const items = RECOVERY_MUSCLE_KEYS.map((key) => {
+    const windowHours = LARGE_MUSCLES.has(key) ? 72 : 48;
+    const lastTs = lastTsByMuscle.get(key) || 0;
+    if (!lastTs) {
+      return { key, label: MUSCLE_LABELS[key] || key, pct: 100, sub: 'Listo', windowHours };
+    }
+    const hoursElapsed = Math.max(0, (nowMs - lastTs) / 3600000);
+    const pct = clamp(Math.round((hoursElapsed / windowHours) * 100), 0, 100);
+    const remainingHours = Math.max(0, windowHours - hoursElapsed);
+    let sub = 'Listo';
+    if (pct < 100) {
+      if (remainingHours < 1) sub = 'Falta < 1 h';
+      else sub = `Faltan ${Math.ceil(remainingHours)} h`;
+    }
+    return { key, label: MUSCLE_LABELS[key] || key, pct, sub, windowHours };
+  });
+
+  items.sort((a, b) => {
+    const aRec = a.pct < 100 ? 0 : 1;
+    const bRec = b.pct < 100 ? 0 : 1;
+    if (aRec !== bRec) return aRec - bRec;
+    if (a.pct !== b.pct) return a.pct - b.pct;
+    return a.label.localeCompare(b.label, 'es');
+  });
+
+  const readyCount = items.filter((it) => it.pct >= 90).length;
+  if (pillEl) pillEl.textContent = `${readyCount}/${items.length} listos`;
+
+  const recoveringCount = items.filter((it) => it.pct < 100).length;
+  const defaultCount = Math.max(6, recoveringCount);
+  const visibleItems = recoveryShowAll ? items : items.slice(0, defaultCount);
+
+  if (toggleBtn) {
+    if (items.length <= defaultCount) {
+      toggleBtn.hidden = true;
+    } else {
+      toggleBtn.hidden = false;
+      toggleBtn.textContent = recoveryShowAll ? 'Mostrar menos' : `Ver los ${items.length} músculos`;
+    }
+  }
+
+  listEl.innerHTML = visibleItems.map((it) => {
+    const stateCls = it.pct < 50 ? 'is-low' : (it.pct < 90 ? 'is-mid' : 'is-ready');
+    return `
+      <div class="recovery-row">
+        <img class="recovery-thumb" src="${getMuscleImage(it.key)}" alt="${escapeHtml(it.label)}" loading="lazy">
+        <div class="recovery-main">
+          <div class="recovery-top">
+            <span class="recovery-name">${escapeHtml(it.label)}</span>
+            <span class="recovery-sub">${escapeHtml(it.sub)}</span>
+          </div>
+          <div class="recovery-bar-row">
+            <div class="recovery-track">
+              <div class="recovery-fill ${stateCls}" style="width:${it.pct}%"></div>
+            </div>
+            <span class="recovery-pct ${stateCls}">${it.pct}%</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+
+export async function loadProgressPhotos() {
+  try {
+    setProgressPhotosCache(await getAllProgressPhotos());
+  } catch (_err) {
+    setProgressPhotosCache([]);
+  }
+  if (document.getElementById('photos-grid')) renderPhotosSection();
+}
+
+export function renderPhotosSection() {
+  const gridEl = document.getElementById('photos-grid');
+  const countEl = document.getElementById('photos-count-label');
+  const cmpBtn = document.getElementById('btn-compare-photos');
+  if (!gridEl) return;
+
+  const total = progressPhotosCache.length;
+  if (countEl) countEl.textContent = `${total} ${total === 1 ? 'foto guardada' : 'fotos guardadas'}`;
+  if (cmpBtn) cmpBtn.hidden = total < 2;
+
+  if (!total) {
+    gridEl.innerHTML = `<div class="empty-state"><strong>Sin fotos de progreso</strong>Guarda tus avances de forma local y privada con "+ Subir foto".</div>`;
+    return;
+  }
+
+  gridEl.innerHTML = progressPhotosCache.map((p) => {
+    const wText = Number.isFinite(p.weightKg) && p.weightKg > 0 ? formatWeight(p.weightKg) : '';
+    return `
+      <button type="button" class="photo-thumb-card" data-view-photo="${escapeHtml(p.id)}" aria-label="Ver foto del ${escapeHtml(formatDateMedium(p.date))}">
+        <img class="photo-thumb-img" src="${escapeHtml(p.dataUrl)}" alt="Foto de progreso ${escapeHtml(p.date)}" loading="lazy">
+        <span class="photo-thumb-overlay">
+          <span class="photo-thumb-date">${escapeHtml(formatDateShort(p.date))}</span>
+          ${wText ? `<span class="photo-thumb-weight">${escapeHtml(wText)}</span>` : ''}
+        </span>
+      </button>
+    `;
+  }).join('');
+}
+
+export function openPhotoUploadModal() {
+  setPendingPhotoDataUrl('');
+  const form = document.getElementById('form-photo-upload');
+  if (form) form.reset();
+  document.getElementById('photo-file-input').value = '';
+  document.getElementById('photo-dropzone-empty').hidden = false;
+  const prev = document.getElementById('photo-upload-preview');
+  prev.hidden = true;
+  prev.src = '';
+  document.getElementById('photo-upload-date').value = toLocalISODate();
+  document.getElementById('photo-upload-weight-label').textContent = `Peso opcional (${unitLabel()})`;
+  document.getElementById('photo-upload-weight').value = state.profile.weightKg
+    ? formatWeight(state.profile.weightKg, false)
+    : '';
+  document.getElementById('photo-upload-note').value = '';
+  openDialog('modal-photo-upload');
+}
+
+export function openPhotoViewerModal(photoId) {
+  const photo = progressPhotosCache.find((p) => p.id === photoId);
+  if (!photo) return;
+  setActiveViewerPhotoId(photo.id);
+  document.getElementById('modal-photo-viewer-title').textContent = formatDateLong(photo.date);
+  document.getElementById('photo-viewer-img').src = photo.dataUrl;
+  const hasW = Number.isFinite(photo.weightKg) && photo.weightKg > 0;
+  const pills = [];
+  pills.push(`<span class="mini-pill">${escapeHtml(formatDateMedium(photo.date))}</span>`);
+  if (hasW) pills.push(`<span class="mini-pill">${escapeHtml(formatWeight(photo.weightKg))}</span>`);
+  document.getElementById('photo-viewer-meta').innerHTML = `
+    <div class="photo-viewer-pills">${pills.join('')}</div>
+    ${photo.note ? `<p class="photo-viewer-note">${escapeHtml(photo.note)}</p>` : ''}
+  `;
+  openDialog('modal-photo-viewer');
+}
+
+export function populateCompareSelects(resetDefaults = true) {
+  const s1 = document.getElementById('compare-photo-1');
+  const s2 = document.getElementById('compare-photo-2');
+  if (!s1 || !s2) return;
+  const prev1 = s1.value;
+  const prev2 = s2.value;
+  const chronological = [...progressPhotosCache].sort((a, b) => {
+    if (a.date !== b.date) return a.date.localeCompare(b.date);
+    return (a.createdAt || 0) - (b.createdAt || 0);
+  });
+  const optsHtml = chronological.map((p) => {
+    const wPart = Number.isFinite(p.weightKg) && p.weightKg > 0 ? ` · ${formatWeight(p.weightKg)}` : '';
+    return `<option value="${escapeHtml(p.id)}">${escapeHtml(formatDateMedium(p.date))}${escapeHtml(wPart)}</option>`;
+  }).join('');
+  s1.innerHTML = optsHtml;
+  s2.innerHTML = optsHtml;
+
+  if (resetDefaults || !chronological.some((p) => p.id === prev1)) {
+    s1.value = chronological[0]?.id || '';
+  } else {
+    s1.value = prev1;
+  }
+  if (resetDefaults || !chronological.some((p) => p.id === prev2)) {
+    s2.value = chronological[chronological.length - 1]?.id || '';
+  } else {
+    s2.value = prev2;
+  }
+  syncCustomSelect(s1);
+  syncCustomSelect(s2);
+}
+
+export function renderPhotoCompareContent() {
+  const s1 = document.getElementById('compare-photo-1');
+  const s2 = document.getElementById('compare-photo-2');
+  const sumEl = document.getElementById('compare-summary');
+  const gridEl = document.getElementById('compare-grid');
+  if (!s1 || !s2 || !sumEl || !gridEl) return;
+  const p1 = progressPhotosCache.find((p) => p.id === s1.value);
+  const p2 = progressPhotosCache.find((p) => p.id === s2.value);
+  if (!p1 || !p2) {
+    sumEl.innerHTML = '';
+    gridEl.innerHTML = '';
+    return;
+  }
+  const d1 = parseISODate(p1.date);
+  const d2 = parseISODate(p2.date);
+  const diffDays = Math.abs(Math.round((d2 - d1) / 86400000));
+  const daysText = diffDays === 0 ? 'Mismo día' : `${diffDays} ${diffDays === 1 ? 'día' : 'días'} de diferencia`;
+
+  let weightDiffHtml = '';
+  if (Number.isFinite(p1.weightKg) && p1.weightKg > 0 && Number.isFinite(p2.weightKg) && p2.weightKg > 0) {
+    const diffKg = p2.weightKg - p1.weightKg;
+    const diffDisplay = Math.abs(toDisplayWeight(diffKg));
+    const sign = diffKg > 0.01 ? '+' : (diffKg < -0.01 ? '-' : '');
+    weightDiffHtml = `<span>·</span><span class="compare-summary-accent">${sign}${fmtNum(diffDisplay, 1)} ${unitLabel()}</span>`;
+  }
+  sumEl.innerHTML = `<span>${escapeHtml(daysText)}</span>${weightDiffHtml}`;
+
+  const renderPane = (photo, badgeLabel, isAfter) => `
+    <div class="compare-pane">
+      <div class="compare-img-wrap">
+        <img class="compare-img" src="${escapeHtml(photo.dataUrl)}" alt="${escapeHtml(badgeLabel)}">
+        <span class="compare-badge ${isAfter ? 'is-after' : ''}">${escapeHtml(badgeLabel)}</span>
+      </div>
+      <div class="compare-meta">
+        <strong>${escapeHtml(formatDateMedium(photo.date))}</strong>
+        <span>${Number.isFinite(photo.weightKg) && photo.weightKg > 0 ? escapeHtml(formatWeight(photo.weightKg)) : 'Sin peso'}</span>
+        ${photo.note ? `<span class="muted-text" style="font-size:0.7rem;">${escapeHtml(photo.note)}</span>` : ''}
+      </div>
+    </div>
+  `;
+  gridEl.innerHTML = `${renderPane(p1, 'Antes', false)}${renderPane(p2, 'Después', true)}`;
+}
+
+export function openPhotoCompareModal() {
+  if (progressPhotosCache.length < 2) return;
+  populateCompareSelects(true);
+  renderPhotoCompareContent();
+  openDialog('modal-photo-compare');
+}
+
+export function setProgressSubTab(tabName) {
+  const valid = ['fuerza', 'cuerpo', 'energia'];
+  setActiveProgressTab(valid.includes(tabName) ? tabName : 'fuerza');
+  document.querySelectorAll('[data-prog-tab]').forEach((btn) => {
+    const isAct = btn.dataset.progTab === activeProgressTab;
+    btn.classList.toggle('is-active', isAct);
+    btn.setAttribute('aria-selected', String(isAct));
+  });
+  const pFuerza = document.getElementById('prog-panel-fuerza');
+  const pCuerpo = document.getElementById('prog-panel-cuerpo');
+  const pEnergia = document.getElementById('prog-panel-energia');
+  if (pFuerza) pFuerza.hidden = activeProgressTab !== 'fuerza';
+  if (pCuerpo) pCuerpo.hidden = activeProgressTab !== 'cuerpo';
+  if (pEnergia) pEnergia.hidden = activeProgressTab !== 'energia';
+  const unitSwitch = document.getElementById('progress-unit-switch');
+  if (unitSwitch) unitSwitch.hidden = activeProgressTab !== 'fuerza';
+  saveNavState();
+}
+
+export function renderProgressView() {
+  setProgressSubTab(activeProgressTab);
+  document.getElementById('metric-weight').classList.toggle('is-active', progressMetric === 'weight');
+  document.getElementById('metric-weight').setAttribute('aria-pressed', String(progressMetric === 'weight'));
+  document.getElementById('metric-volume').classList.toggle('is-active', progressMetric === 'volume');
+  document.getElementById('metric-volume').setAttribute('aria-pressed', String(progressMetric === 'volume'));
+  document.getElementById('volume-note').hidden = progressMetric !== 'volume';
+
+  getExerciseSelectOptions(progressSearchTerm);
+  const { points, prs, hasAnyUnilateral } = getExerciseHistoryData(selectedProgressExerciseId);
+  renderProgressChart(points, hasAnyUnilateral);
+  renderPrCard(prs);
+  renderWeeklyEnergyCard();
+  renderMuscleRecoveryCard();
+  renderPhotosSection();
+  renderHistoryList();
+}
+
+export function renderHistoryList() {
+  const listEl = document.getElementById('history-list');
+  const countEl = document.getElementById('history-count');
+  const moreBtn = document.getElementById('btn-history-more');
+
+  const sorted = [...state.sessions].sort((a, b) => {
+    if (a.date !== b.date) return a.date.localeCompare(b.date);
+    return (a.createdAt || 0) - (b.createdAt || 0);
+  });
+
+  // Agrupar todas las sesiones de la misma fecha en UNA sola tarjeta por día
+  const dayMap = new Map();
+  for (const ses of sorted) {
+    let dayObj = dayMap.get(ses.date);
+    if (!dayObj) {
+      dayObj = { date: ses.date, sessions: [], entries: [] };
+      dayMap.set(ses.date, dayObj);
+    }
+    dayObj.sessions.push(ses);
+    for (const en of ses.entries) dayObj.entries.push(en);
+  }
+
+  const groupedDays = Array.from(dayMap.values()).sort((a, b) => b.date.localeCompare(a.date));
+
+  countEl.textContent = String(groupedDays.length);
+  if (!groupedDays.length) {
+    moreBtn.hidden = true;
+    listEl.innerHTML = '<div class="empty-state"><strong>Sin sesiones guardadas</strong>Cuando guardes un entrenamiento aparecerá aquí.</div>';
+    return;
+  }
+
+  const slice = groupedDays.slice(0, historyLimit);
+  moreBtn.hidden = groupedDays.length <= historyLimit;
+
+  let lastMonth = '';
+  let html = '';
+
+  for (const dayObj of slice) {
+    const mKey = dayObj.date.slice(0, 7);
+    if (mKey !== lastMonth) {
+      lastMonth = mKey;
+      html += `<h4 class="history-month-title">${escapeHtml(formatMonthYear(dayObj.date))}</h4>`;
+    }
+
+    const d = parseISODate(dayObj.date);
+    // Agrupar entradas por grupo muscular y combinar series de un mismo ejercicio
+    const groupBuckets = new Map();
+    let totalSets = 0;
+    let totalVolKg = 0;
+    let totalUniqueExercises = 0;
+
+    for (const en of dayObj.entries) {
+      const gName = en.groupName || 'General';
+      let gBucket = groupBuckets.get(gName);
+      if (!gBucket) {
+        gBucket = { groupName: gName, exMap: new Map(), setsCount: 0 };
+        groupBuckets.set(gName, gBucket);
+      }
+      const exKey = en.exerciseId || normalizeText(en.exerciseName);
+      let exAgg = gBucket.exMap.get(exKey);
+      if (!exAgg) {
+        exAgg = { exerciseName: en.exerciseName, sets: [] };
+        gBucket.exMap.set(exKey, exAgg);
+        totalUniqueExercises += 1;
+      }
+      for (const st of en.sets) {
+        exAgg.sets.push(st);
+        gBucket.setsCount += 1;
+        totalSets += 1;
+        totalVolKg += computeSavedSetVolumeKg(st);
+      }
+    }
+
+    const groupNames = Array.from(groupBuckets.keys());
+    const groupsDetailHtml = Array.from(groupBuckets.values()).map((gb) => {
+      const exRows = Array.from(gb.exMap.values()).map((exAgg) => {
+        const summary = exAgg.sets.map((st) => formatSavedSetText(st)).join(', ');
+        return `<li><div class="history-entry-main"><strong>${escapeHtml(exAgg.exerciseName)}</strong><span>${escapeHtml(summary)}</span></div>${renderSetNotesHtml(exAgg.sets)}</li>`;
+      }).join('');
+      return `
+        <div class="history-group-block">
+          <div class="history-group-head">
+            <strong>${escapeHtml(gb.groupName)}</strong>
+            <span>${gb.setsCount} ${gb.setsCount === 1 ? 'serie' : 'series'}</span>
+          </div>
+          <ul class="history-entries">${exRows}</ul>
+        </div>
+      `;
+    }).join('');
+
+    html += `
+      <article class="history-card" data-history-date="${escapeHtml(dayObj.date)}">
+        <div class="history-head">
+          <div class="history-date-badge">
+            <span class="history-date-day">${d.getDate()}</span>
+            <span class="history-date-wd">${WEEKDAYS_SHORT_ES[d.getDay()]}</span>
+          </div>
+          <div class="history-info">
+            <div class="history-tags">${groupNames.map((g) => `<span class="tag">${escapeHtml(g)}</span>`).join('')}</div>
+            <p class="history-summary-line">${totalUniqueExercises} ejer · ${totalSets} series · ${formatVolume(totalVolKg)}</p>
+          </div>
+          <div class="card-corner-actions">
+            <button type="button" class="icon-btn-tiny" data-action="edit-day" data-day-date="${escapeHtml(dayObj.date)}" aria-label="Editar día" title="Editar">${icon('edit', 16)}</button>
+            <button type="button" class="icon-btn-tiny danger" data-action="delete-day" data-day-date="${escapeHtml(dayObj.date)}" aria-label="Borrar día" title="Borrar">${icon('trash', 16)}</button>
+          </div>
+        </div>
+        <details class="history-details">
+          <summary>Ver detalle</summary>
+          <div class="history-groups-stack">${groupsDetailHtml}</div>
+        </details>
+      </article>
+    `;
+  }
+
+  listEl.innerHTML = html;
+}
+
+export function mapSetToEditable(st) {
+  if (st.unilateral) {
+    return {
+      unilateral: true,
+      weightLeftDisplay: formatWeight(st.weightLeft || 0, false),
+      repsLeft: st.repsLeft !== '' && st.repsLeft !== null && st.repsLeft !== undefined ? String(st.repsLeft) : '',
+      rirLeft: st.rirLeft !== '' && st.rirLeft !== null && st.rirLeft !== undefined ? String(st.rirLeft) : '',
+      weightRightDisplay: formatWeight(st.weightRight || 0, false),
+      repsRight: st.repsRight !== '' && st.repsRight !== null && st.repsRight !== undefined ? String(st.repsRight) : '',
+      rirRight: st.rirRight !== '' && st.rirRight !== null && st.rirRight !== undefined ? String(st.rirRight) : '',
+      note: String(st.note || '').trim(),
+      done: true
+    };
+  }
+  return {
+    weightDisplay: formatWeight(st.weight, false),
+    reps: st.reps !== '' && st.reps !== null && st.reps !== undefined ? String(st.reps) : '',
+    rir: st.rir !== '' && st.rir !== null && st.rir !== undefined ? String(st.rir) : '',
+    note: String(st.note || '').trim(),
+    done: true
+  };
+}
+
+export function openEditDayModal(dateStr) {
+  const daySessions = state.sessions
+    .filter((s) => s.date === dateStr)
+    .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  if (!daySessions.length) return;
+  const mergedEntries = [];
+  for (const s of daySessions) {
+    for (const en of s.entries) {
+      mergedEntries.push({
+        ...en,
+        sets: en.sets.map(mapSetToEditable)
+      });
+    }
+  }
+  setEditingSessionCopy({
+    mode: 'day',
+    id: daySessions[0].id,
+    sessionIds: daySessions.map((s) => s.id),
+    originalDate: dateStr,
+    date: dateStr,
+    createdAt: daySessions[0].createdAt,
+    completed: daySessions.some((s) => s.completed === true) || Boolean(state.completedWorkoutDates?.[dateStr]),
+    entries: mergedEntries
+  });
+  document.getElementById('modal-session-title').textContent = 'Editar día';
+  document.getElementById('edit-session-id').value = daySessions[0].id;
+  document.getElementById('edit-session-date').value = dateStr;
+  renderEditSessionEntries();
+  openDialog('modal-session');
+}
+
+export function openEditSessionModal(sessionId) {
+  const ses = state.sessions.find((s) => s.id === sessionId);
+  if (!ses) return;
+  setEditingSessionCopy({
+    mode: 'session',
+    id: ses.id,
+    originalDate: ses.date,
+    date: ses.date,
+    createdAt: ses.createdAt,
+    completed: ses.completed,
+    entries: ses.entries.map((en) => ({
+      ...en,
+      sets: en.sets.map(mapSetToEditable)
+    }))
+  });
+  document.getElementById('modal-session-title').textContent = 'Editar sesión';
+  document.getElementById('edit-session-id').value = ses.id;
+  document.getElementById('edit-session-date').value = ses.date;
+  renderEditSessionEntries();
+  openDialog('modal-session');
+}
+
+export function renderEditSessionEntries() {
+  const container = document.getElementById('edit-session-entries');
+  if (!editingSessionCopy || !editingSessionCopy.entries.length) {
+    container.innerHTML = '<div class="empty-state">Sin ejercicios restantes en esta sesión.</div>';
+    return;
+  }
+  const u = unitLabel().toUpperCase();
+  container.innerHTML = editingSessionCopy.entries.map((en, eIdx) => {
+    const hasUni = en.sets.some((st) => st.unilateral);
+    return `
+    <div class="edit-entry-box">
+      <div class="edit-entry-head">
+        <strong>${escapeHtml(en.exerciseName)}${hasUni ? ' <span class="unilateral-tag">Unilateral</span>' : ''}</strong>
+        <button type="button" class="text-action-btn" style="color:var(--danger);" data-action="edit-remove-entry" data-eidx="${eIdx}">Quitar</button>
+      </div>
+      ${!hasUni ? `<div class="edit-set-grid" style="font-size:0.66rem;color:var(--text-muted);text-align:center;">
+        <span>#</span><span>${u}</span><span>REPS</span><span>RIR</span><span></span>
+      </div>` : ''}
+      ${en.sets.map((st, sIdx) => {
+        if (st.unilateral) {
+          return `
+            <div class="edit-uni-wrap">
+              <div class="edit-uni-head">
+                <span>Serie ${sIdx + 1}</span>
+                <button type="button" class="icon-btn-tiny danger" data-action="edit-remove-set" data-eidx="${eIdx}" data-sidx="${sIdx}" aria-label="Quitar serie">${icon('close', 15)}</button>
+              </div>
+              <div class="edit-uni-grid" style="font-size:0.62rem;color:var(--text-muted);text-align:center;">
+                <span></span><span>${u}</span><span>REPS</span><span>RIR</span>
+              </div>
+              <div class="edit-uni-grid">
+                <span class="uni-side-pill">Izq</span>
+                <input type="number" inputmode="decimal" step="0.5" min="0" class="input input-num" data-edit-field="weightLeftDisplay" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.weightLeftDisplay)}" placeholder="0">
+                <input type="number" inputmode="numeric" step="1" min="0" data-int class="input input-num" data-edit-field="repsLeft" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.repsLeft)}" placeholder="0">
+                <input type="number" inputmode="numeric" step="1" min="0" data-int class="input input-num" data-edit-field="rirLeft" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.rirLeft)}" placeholder="0">
+              </div>
+              <div class="edit-uni-grid">
+                <span class="uni-side-pill">Der</span>
+                <input type="number" inputmode="decimal" step="0.5" min="0" class="input input-num" data-edit-field="weightRightDisplay" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.weightRightDisplay)}" placeholder="0">
+                <input type="number" inputmode="numeric" step="1" min="0" data-int class="input input-num" data-edit-field="repsRight" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.repsRight)}" placeholder="0">
+                <input type="number" inputmode="numeric" step="1" min="0" data-int class="input input-num" data-edit-field="rirRight" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.rirRight)}" placeholder="0">
+              </div>
+              <input type="text" class="set-note-input edit-set-note-input" data-edit-field="note" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.note || '')}" placeholder="Nota serie ${sIdx + 1} (opcional)..." maxlength="120" aria-label="Nota serie ${sIdx + 1}">
+            </div>
+          `;
+        }
+        return `
+          <div class="edit-set-grid">
+            <span class="set-index">${sIdx + 1}</span>
+            <input type="number" inputmode="decimal" step="0.5" min="0" class="input input-num" data-edit-field="weightDisplay" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.weightDisplay)}" placeholder="0">
+            <input type="number" inputmode="numeric" step="1" min="0" data-int class="input input-num" data-edit-field="reps" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.reps)}" placeholder="0">
+            <input type="number" inputmode="numeric" step="1" min="0" data-int class="input input-num" data-edit-field="rir" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.rir)}" placeholder="0">
+            <button type="button" class="icon-btn-tiny danger" data-action="edit-remove-set" data-eidx="${eIdx}" data-sidx="${sIdx}" aria-label="Quitar serie">${icon('close', 15)}</button>
+          </div>
+          <div class="edit-set-note-row">
+            <input type="text" class="set-note-input edit-set-note-input" data-edit-field="note" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.note || '')}" placeholder="Nota serie ${sIdx + 1} (opcional)..." maxlength="120" aria-label="Nota serie ${sIdx + 1}">
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+  }).join('');
+}
+
+
+export function bindProgressEvents() {
+  // --- Progreso ---
+  document.querySelectorAll('[data-prog-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => setProgressSubTab(btn.dataset.progTab));
+  });
+  document.getElementById('progress-search').addEventListener('input', (e) => {
+    setProgressSearchTerm(e.target.value);
+    renderProgressView();
+  });
+  document.getElementById('progress-exercise-select').addEventListener('change', (e) => {
+    setSelectedProgressExerciseId(e.target.value);
+    setProgressSideFilter('both');
+    renderProgressView();
+  });
+  const chartSideSwitch = document.getElementById('chart-side-switch');
+  if (chartSideSwitch) {
+    chartSideSwitch.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-chart-side]');
+      if (!btn) return;
+      const nextSide = btn.dataset.chartSide;
+      if (['both', 'left', 'right'].includes(nextSide) && nextSide !== progressSideFilter) {
+        setProgressSideFilter(nextSide);
+        renderProgressView();
+      }
+    });
+  }
+  document.getElementById('metric-weight').addEventListener('click', () => { setProgressMetric('weight'); renderProgressView(); });
+  document.getElementById('metric-volume').addEventListener('click', () => { setProgressMetric('volume'); renderProgressView(); });
+  document.getElementById('pr-card').addEventListener('click', (e) => {
+    if (e.target.closest('#btn-1rm-help')) showToast('1RM: máximo estimado a 1 repetición (Epley)');
+  });
+
+  // Energía semanal (selector de semana y tooltip al tocar barras)
+  document.querySelectorAll('[data-energy-week]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setEnergyWeekOffset(Number(btn.dataset.energyWeek) || 0);
+      setSelectedEnergyDayIdx(null);
+      renderWeeklyEnergyCard();
+    });
+  });
+  document.getElementById('energy-chart').addEventListener('click', (e) => {
+    const hit = e.target.closest('[data-energy-day]');
+    if (!hit) return;
+    const idx = Number(hit.dataset.energyDay);
+    setSelectedEnergyDayIdx(selectedEnergyDayIdx === idx ? null : idx);
+    renderWeeklyEnergyCard();
+  });
+
+  // Recuperación muscular (expandir / contraer y ayuda ?)
+  document.getElementById('btn-recovery-toggle').addEventListener('click', () => {
+    setRecoveryShowAll(!recoveryShowAll);
+    renderMuscleRecoveryCard();
+  });
+  const recHelpBtn = document.getElementById('btn-recovery-help');
+  if (recHelpBtn) recHelpBtn.addEventListener('click', () => openDialog('modal-recovery-guide'));
+
+  // Fotos de progreso (IndexedDB)
+  document.getElementById('btn-add-photo').addEventListener('click', openPhotoUploadModal);
+  document.getElementById('btn-compare-photos').addEventListener('click', openPhotoCompareModal);
+  document.getElementById('btn-pick-photo-file').addEventListener('click', () => {
+    document.getElementById('photo-file-input').click();
+  });
+  document.getElementById('photo-file-input').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setPendingPhotoDataUrl(await compressProgressPhotoFile(file));
+      document.getElementById('photo-dropzone-empty').hidden = true;
+      const prev = document.getElementById('photo-upload-preview');
+      prev.src = pendingPhotoDataUrl;
+      prev.hidden = false;
+    } catch (_err) {
+      setPendingPhotoDataUrl('');
+      showToast('No se pudo procesar la imagen', true);
+    }
+  });
+  document.getElementById('form-photo-upload').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!pendingPhotoDataUrl) {
+      showToast('Selecciona una foto primero', true);
+      return;
+    }
+    const dateVal = document.getElementById('photo-upload-date').value || toLocalISODate();
+    const rawW = document.getElementById('photo-upload-weight').value.trim();
+    const weightKg = rawW === '' ? null : fromDisplayWeight(rawW);
+    const note = document.getElementById('photo-upload-note').value.trim().slice(0, 120);
+    const photo = {
+      id: uid('photo'),
+      date: /^\d{4}-\d{2}-\d{2}$/.test(dateVal) ? dateVal : toLocalISODate(),
+      weightKg: Number.isFinite(weightKg) && weightKg > 0 ? Number(weightKg.toFixed(2)) : null,
+      note,
+      dataUrl: pendingPhotoDataUrl,
+      createdAt: Date.now()
+    };
+    try {
+      await saveProgressPhoto(photo);
+      setProgressPhotosCache(await getAllProgressPhotos());
+      setPendingPhotoDataUrl('');
+      closeDialog(document.getElementById('modal-photo-upload'));
+      renderPhotosSection();
+      showToast('Foto guardada');
+    } catch (_err) {
+      showToast('No se pudo guardar la foto en el dispositivo', true);
+    }
+  });
+  document.getElementById('photos-grid').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-view-photo]');
+    if (btn) openPhotoViewerModal(btn.dataset.viewPhoto);
+  });
+  document.getElementById('btn-delete-photo').addEventListener('click', () => {
+    if (!activeViewerPhotoId) return;
+    const targetId = activeViewerPhotoId;
+    askConfirm('Eliminar foto', 'Esta foto se eliminará permanentemente de tu dispositivo.', async () => {
+      try {
+        await deleteProgressPhoto(targetId);
+        setProgressPhotosCache(progressPhotosCache.filter((p) => p.id !== targetId));
+        setActiveViewerPhotoId(null);
+        closeDialog(document.getElementById('modal-photo-viewer'));
+        renderPhotosSection();
+        showToast('Foto eliminada');
+      } catch (_err) {
+        showToast('Error al eliminar la foto', true);
+      }
+    }, 'Eliminar');
+  });
+  document.getElementById('compare-photo-1').addEventListener('change', renderPhotoCompareContent);
+  document.getElementById('compare-photo-2').addEventListener('change', renderPhotoCompareContent);
+  document.getElementById('btn-history-more').addEventListener('click', () => {
+    setHistoryLimit(historyLimit + HISTORY_PAGE_SIZE);
+    renderHistoryList();
+  });
+  document.getElementById('history-list').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-action]');
+    if (!btn) return;
+    const action = btn.dataset.action;
+    if (action === 'edit-day') {
+      openEditDayModal(btn.dataset.dayDate);
+    } else if (action === 'delete-day') {
+      const dayDate = btn.dataset.dayDate;
+      askConfirm('Borrar día', `Se eliminarán todos los registros de entrenamiento del ${formatDateMedium(dayDate)}.`, () => {
+        state.sessions = state.sessions.filter((s) => s.date !== dayDate);
+        if (state.completedWorkoutDates) delete state.completedWorkoutDates[dayDate];
+        saveState();
+        hooks.refreshAll();
+        showToast('Entrenamiento del día eliminado');
+      }, 'Borrar');
+    } else if (action === 'edit-session') {
+      openEditSessionModal(btn.dataset.sesId);
+    } else if (action === 'delete-session') {
+      const sesId = btn.dataset.sesId;
+      askConfirm('Borrar sesión', 'Esta sesión se eliminará del historial y calendario.', () => {
+        const target = state.sessions.find((s) => s.id === sesId);
+        state.sessions = state.sessions.filter((s) => s.id !== sesId);
+        if (target && !state.sessions.some((s) => s.date === target.date)) {
+          if (state.completedWorkoutDates) delete state.completedWorkoutDates[target.date];
+        }
+        saveState();
+        hooks.refreshAll();
+        showToast('Sesión eliminada');
+      }, 'Borrar');
+    }
+  });
+
+  const editEntriesEl = document.getElementById('edit-session-entries');
+  editEntriesEl.addEventListener('input', (e) => {
+    const t = e.target;
+    const field = t.dataset.editField;
+    if (!field || !editingSessionCopy) return;
+    const st = editingSessionCopy.entries[Number(t.dataset.eidx)]?.sets[Number(t.dataset.sidx)];
+    if (st) st[field] = t.value;
+  });
+  editEntriesEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-action]');
+    if (!btn || !editingSessionCopy) return;
+    const eIdx = Number(btn.dataset.eidx);
+    if (btn.dataset.action === 'edit-remove-set') {
+      editingSessionCopy.entries[eIdx].sets.splice(Number(btn.dataset.sidx), 1);
+      if (!editingSessionCopy.entries[eIdx].sets.length) editingSessionCopy.entries.splice(eIdx, 1);
+      renderEditSessionEntries();
+    } else if (btn.dataset.action === 'edit-remove-entry') {
+      editingSessionCopy.entries.splice(eIdx, 1);
+      renderEditSessionEntries();
+    }
+  });
+  document.getElementById('form-session').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!editingSessionCopy) return;
+    const newDate = document.getElementById('edit-session-date').value || editingSessionCopy.date;
+    const mappedEntries = editingSessionCopy.entries.map((en) => ({
+      exerciseId: en.exerciseId,
+      exerciseName: en.exerciseName,
+      groupId: en.groupId,
+      groupName: en.groupName,
+      sets: en.sets.map((st) => {
+        if (st.unilateral) {
+          const wL = fromDisplayWeight(st.weightLeftDisplay);
+          const rL = parseDecimal(st.repsLeft);
+          const rirL = parseDecimal(st.rirLeft);
+          const wR = fromDisplayWeight(st.weightRightDisplay);
+          const rR = parseDecimal(st.repsRight);
+          const rirR = parseDecimal(st.rirRight);
+          const safeWL = wL !== null ? wL : 0;
+          const safeWR = wR !== null ? wR : 0;
+          const safeRL = Number.isFinite(rL) && rL >= 0 ? Math.round(rL) : 0;
+          const safeRR = Number.isFinite(rR) && rR >= 0 ? Math.round(rR) : 0;
+          return {
+            unilateral: true,
+            weightLeft: safeWL,
+            repsLeft: safeRL,
+            rirLeft: Number.isFinite(rirL) && rirL >= 0 ? Math.round(rirL) : '',
+            weightRight: safeWR,
+            repsRight: safeRR,
+            rirRight: Number.isFinite(rirR) && rirR >= 0 ? Math.round(rirR) : '',
+            weight: Math.max(safeWL, safeWR),
+            reps: safeWR > safeWL ? safeRR : safeRL,
+            rir: safeWR > safeWL
+              ? (Number.isFinite(rirR) && rirR >= 0 ? Math.round(rirR) : '')
+              : (Number.isFinite(rirL) && rirL >= 0 ? Math.round(rirL) : ''),
+            note: String(st.note || '').trim(),
+            done: true
+          };
+        }
+        const wKg = fromDisplayWeight(st.weightDisplay);
+        const r = parseDecimal(st.reps);
+        const rir = parseDecimal(st.rir);
+        return {
+          weight: wKg !== null ? wKg : 0,
+          reps: Number.isFinite(r) && r >= 0 ? Math.round(r) : 0,
+          rir: Number.isFinite(rir) && rir >= 0 ? Math.round(rir) : '',
+          note: String(st.note || '').trim(),
+          done: true
+        };
+      })
+    }));
+
+    if (editingSessionCopy.mode === 'day') {
+      const idsToRemove = new Set(editingSessionCopy.sessionIds || [editingSessionCopy.id]);
+      state.sessions = state.sessions.filter((s) => !idsToRemove.has(s.id));
+      if (!mappedEntries.length) {
+        if (state.completedWorkoutDates && !state.sessions.some((s) => s.date === editingSessionCopy.originalDate)) {
+          delete state.completedWorkoutDates[editingSessionCopy.originalDate];
+        }
+        showToast('Día vacío eliminado');
+      } else {
+        state.sessions.push({
+          id: editingSessionCopy.id,
+          createdAt: editingSessionCopy.createdAt,
+          date: newDate,
+          ...(editingSessionCopy.completed ? { completed: true } : {}),
+          entries: mappedEntries
+        });
+        if (editingSessionCopy.completed) {
+          if (!state.completedWorkoutDates) state.completedWorkoutDates = {};
+          state.completedWorkoutDates[newDate] = true;
+        }
+        if (newDate !== editingSessionCopy.originalDate && state.completedWorkoutDates && !state.sessions.some((s) => s.date === editingSessionCopy.originalDate)) {
+          delete state.completedWorkoutDates[editingSessionCopy.originalDate];
+        }
+        showToast('Día actualizado');
+      }
+    } else {
+      const idx = state.sessions.findIndex((s) => s.id === editingSessionCopy.id);
+      if (idx === -1) return;
+      if (!mappedEntries.length) {
+        const oldDate = state.sessions[idx].date;
+        state.sessions.splice(idx, 1);
+        if (state.completedWorkoutDates && !state.sessions.some((s) => s.date === oldDate)) {
+          delete state.completedWorkoutDates[oldDate];
+        }
+        showToast('Sesión vacía eliminada');
+      } else {
+        state.sessions[idx] = {
+          id: editingSessionCopy.id,
+          createdAt: editingSessionCopy.createdAt,
+          date: newDate,
+          ...(typeof editingSessionCopy.completed === 'boolean' ? { completed: editingSessionCopy.completed } : {}),
+          entries: mappedEntries
+        };
+        showToast('Sesión actualizada');
+      }
+    }
+
+    setEditingSessionCopy(null);
+    saveState();
+    closeDialog(document.getElementById('modal-session'));
+    hooks.refreshAll();
+  });
+
+
+}

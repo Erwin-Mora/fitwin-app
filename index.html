@@ -18,7 +18,11 @@
   <link rel="icon" type="image/png" sizes="512x512" href="icon-fw-512.png">
   <link rel="apple-touch-icon" sizes="192x192" href="icon-fw-192.png">
   <link rel="apple-touch-icon" sizes="512x512" href="icon-fw-512.png">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/onboarding.css">
+  <link rel="stylesheet" href="css/views.css">
 </head>
 <body>
   <!-- ==================== SPLASH IN-APP (v3.8.7 SVG animado) ==================== -->
@@ -59,7 +63,6 @@
             class="brand-logo-img"
             width="36"
             height="36"
-            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
           >
           <span class="brand-logo-fallback">
             <svg viewBox="0 0 36 36" width="22" height="22" fill="none" aria-hidden="true">
@@ -814,7 +817,7 @@
         <!-- Paso 1 -->
         <div class="ob-step" data-ob-step="1">
           <div class="ob-logo-wrap">
-            <img src="assets/logo.jpeg" alt="FITWIN" class="ob-logo-img" onerror="this.style.display='none';">
+            <img src="assets/logo.jpeg" alt="FITWIN" class="ob-logo-img">
           </div>
           <h2 class="ob-title">Bienvenido a FITWIN</h2>
           <p class="ob-desc">Configura tu perfil en segundos para personalizar tus metas de entrenamiento y nutrición.</p>
@@ -1090,7 +1093,7 @@
           </div>
           <p class="settings-hint">FITWIN · Almacenamiento local offline. Los pesos se guardan internamente en kg y se convierten automáticamente entre kg y lb.</p>
           <div class="app-version-footer" aria-label="Versión de la aplicación">
-            <span class="app-version-badge">v3.8.7</span>
+            <span class="app-version-badge">v3.9.0</span>
           </div>
         </div>
       </div>
@@ -2001,6 +2004,6 @@
     </div>
   </dialog>
 
-  <script src="app.js" defer></script>
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>

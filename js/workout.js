@@ -1,0 +1,1765 @@
+/* FITWIN v3.9.0 - js/workout.js (Capa 5: pestaña Entreno — fuerza, unilateral, temporizador, cardio, grupos y técnica) */
+import {
+  ROUTINES, EXERCISE_CATALOG, MUSCLE_LABELS, GROUP_PRESETS,
+  CARDIO_ACTIVITIES, CARDIO_INTENSITY_LABELS, icon, normalizeRoutineId
+} from './constants.js';
+import {
+  uid, normalizeText, toLocalISODate, formatDateMedium, formatDateShort,
+  formatWeekdayDayMonth, formatMMSS, parseDecimal, fmtNum, escapeHtml, clamp,
+  detectVideoPlatform, resolveCanonicalMuscleKey, getMuscleImage, muscleThumbHtml,
+  CATALOG_LIST, CATALOG_BY_ID, CATALOG_BY_NAME, findGroupPresetByName,
+  getExerciseCatalogEntry, getExerciseAnimImages, getEffectiveTechnique,
+  showToast, openDialog, closeDialog, askConfirm, syncCustomSelect,
+  unitLabel, toDisplayWeight, fromDisplayWeight, formatWeight, formatVolume
+} from './utils.js';
+import {
+  state, activeTab, activeTrainMode, activeCardioIntensity, editCardioIntensity,
+  activeTechniqueExerciseId, trainGroupFilter, lastExerciseMismatchKey, restTimer,
+  setActiveTrainMode, setActiveCardioIntensity, setEditCardioIntensity,
+  setActiveTechniqueExerciseId, setTrainGroupFilter, setSelectedCalendarDate,
+  setLastExerciseMismatchKey, saveState, saveNavState, getGroupById,
+  computeDraftSetVolumeKg, getWorkoutProgressForDate, getTodayRoutineSessionInfo,
+  buildRoutineTemplate, replaceTemplateWithRoutine, requestRoutineSwitch, hooks
+} from './state.js';
+let thumbPhase = 0;
+let thumbIntervalId = null;
+
+// Animación dedicada para el modal Ver técnica
+export const techAnim = {
+  images: null,
+  phase: 0,
+  playing: true,
+  intervalId: null
+};
+
+export function startGlobalThumbAnimator() {
+  if (thumbIntervalId) return;
+  thumbIntervalId = setInterval(() => {
+    if (activeTab !== 'entrenar') return;
+    thumbPhase = thumbPhase === 0 ? 1 : 0;
+    document.querySelectorAll('.exercise-thumb-img[data-img0][data-img1]').forEach((img) => {
+      if (img.dataset.failed === '1') return;
+      const nextSrc = thumbPhase === 0 ? img.dataset.img0 : img.dataset.img1;
+      if (img.src !== nextSrc) img.src = nextSrc;
+    });
+  }, 1250);
+}
+
+export function stopTechAnimInterval() {
+  if (techAnim.intervalId) {
+    clearInterval(techAnim.intervalId);
+    techAnim.intervalId = null;
+  }
+}
+
+export function updateTechAnimFrame() {
+  const img = document.getElementById('tech-anim-img');
+  const pill = document.getElementById('tech-phase-pill');
+  const btn = document.getElementById('btn-tech-play-toggle');
+  if (!techAnim.images) {
+    pill.textContent = 'Vista anatómica';
+    btn.hidden = true;
+    return;
+  }
+  btn.hidden = false;
+  btn.textContent = techAnim.playing ? 'Pausar' : 'Reproducir';
+  pill.textContent = `Posición ${techAnim.phase + 1} / 2`;
+  img.src = techAnim.images[techAnim.phase];
+}
+
+export function startTechAnim() {
+  stopTechAnimInterval();
+  if (!techAnim.images || !techAnim.playing) return;
+  techAnim.intervalId = setInterval(() => {
+    techAnim.phase = techAnim.phase === 0 ? 1 : 0;
+    updateTechAnimFrame();
+  }, 1100);
+}
+
+
+// ==========================================================
+// CRONÓMETRO DE DESCANSO (compacto sticky con -15s / +15s)
+// ==========================================================
+
+export function playBeep() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    [0, 0.22].forEach((delay, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = i === 0 ? 784 : 988;
+      gain.gain.setValueAtTime(0.001, ctx.currentTime + delay);
+      gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + delay + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.18);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + delay);
+      osc.stop(ctx.currentTime + delay + 0.2);
+    });
+  } catch (_err) { /* ignorar */ }
+}
+
+export function updateTimerUI() {
+  const card = document.getElementById('rest-card');
+  const timeEl = document.getElementById('rest-time');
+  const barEl = document.getElementById('rest-bar');
+  const toggleBtn = document.getElementById('btn-timer-toggle');
+  const autoCheck = document.getElementById('auto-rest');
+
+  if (timeEl) timeEl.textContent = formatMMSS(restTimer.remaining);
+  if (card) card.classList.toggle('is-running', restTimer.running);
+  if (toggleBtn) toggleBtn.textContent = restTimer.running ? 'Pausar' : 'Iniciar';
+  if (autoCheck) autoCheck.checked = Boolean(state.settings.autoRestTimer);
+  if (barEl) {
+    const ratio = restTimer.total > 0 ? clamp(restTimer.remaining / restTimer.total, 0, 1) : 0;
+    barEl.style.width = `${ratio * 100}%`;
+  }
+  document.querySelectorAll('.preset-btn').forEach((btn) => {
+    btn.classList.toggle('is-active', Number(btn.dataset.preset) === restTimer.preset);
+  });
+}
+
+export function stopTimerInterval() {
+  if (restTimer.intervalId) {
+    clearInterval(restTimer.intervalId);
+    restTimer.intervalId = null;
+  }
+}
+
+export function pauseRestTimer() {
+  if (restTimer.running && restTimer.endAt) {
+    restTimer.remaining = Math.max(0, (restTimer.endAt - Date.now()) / 1000);
+  }
+  restTimer.running = false;
+  restTimer.endAt = null;
+  stopTimerInterval();
+  updateTimerUI();
+}
+
+export function startRestTimer(forceSeconds = null) {
+  const card = document.getElementById('rest-card');
+  if (card) card.classList.remove('is-finished');
+
+  if (forceSeconds !== null) {
+    restTimer.preset = forceSeconds;
+    restTimer.total = forceSeconds;
+    restTimer.remaining = forceSeconds;
+  } else if (restTimer.remaining <= 0) {
+    restTimer.remaining = restTimer.preset;
+    restTimer.total = restTimer.preset;
+  }
+
+  restTimer.running = true;
+  restTimer.endAt = Date.now() + restTimer.remaining * 1000;
+  stopTimerInterval();
+
+  restTimer.intervalId = setInterval(() => {
+    const left = (restTimer.endAt - Date.now()) / 1000;
+    if (left <= 0) {
+      restTimer.remaining = 0;
+      restTimer.running = false;
+      restTimer.endAt = null;
+      stopTimerInterval();
+      updateTimerUI();
+      onRestTimerComplete();
+    } else {
+      restTimer.remaining = left;
+      updateTimerUI();
+    }
+  }, 200);
+
+  updateTimerUI();
+}
+
+export function onRestTimerComplete() {
+  const card = document.getElementById('rest-card');
+  if (card) {
+    card.classList.remove('is-finished');
+    void card.offsetWidth;
+    card.classList.add('is-finished');
+  }
+  if (navigator.vibrate) {
+    try { navigator.vibrate([120, 80, 120]); } catch (_err) { /* ignorar */ }
+  }
+  playBeep();
+  showToast('Descanso terminado');
+}
+
+export function setTimerPreset(seconds) {
+  pauseRestTimer();
+  document.getElementById('rest-card')?.classList.remove('is-finished');
+  restTimer.preset = seconds;
+  restTimer.total = seconds;
+  restTimer.remaining = seconds;
+  state.settings.restPreset = seconds;
+  saveState();
+  updateTimerUI();
+}
+
+export function adjustTimerSeconds(delta) {
+  document.getElementById('rest-card')?.classList.remove('is-finished');
+  const next = Math.max(5, restTimer.remaining + delta);
+  restTimer.remaining = next;
+  restTimer.total = Math.max(restTimer.total, next);
+  if (restTimer.running && restTimer.endAt) {
+    restTimer.endAt = Date.now() + next * 1000;
+  }
+  updateTimerUI();
+}
+
+// ==========================================================
+// PESTAÑA 2: ENTRENO
+// ==========================================================
+export function ensureDraftSets(exercise) {
+  if (!Array.isArray(state.draft.setsByExercise[exercise.id])) {
+    state.draft.setsByExercise[exercise.id] = Array.from({ length: exercise.targetSets }, () => ({
+      weightKg: null,
+      reps: null,
+      rir: null,
+      note: '',
+      done: false
+    }));
+  }
+  return state.draft.setsByExercise[exercise.id];
+}
+
+export function getLastLoggedSetsForExercise(exerciseId) {
+  const sorted = [...state.sessions].sort((a, b) => {
+    if (a.date !== b.date) return b.date.localeCompare(a.date);
+    return (b.createdAt || 0) - (a.createdAt || 0);
+  });
+  for (const session of sorted) {
+    const entry = session.entries.find((en) => en.exerciseId === exerciseId && en.sets.length > 0);
+    if (entry) return entry.sets;
+  }
+  return null;
+}
+
+
+export function computeDraftStats() {
+  let completedSets = 0;
+  let totalVolKg = 0;
+  for (const [exId, sets] of Object.entries(state.draft.setsByExercise)) {
+    if (!Array.isArray(sets)) continue;
+    const ex = state.exercises.find((e) => e.id === exId);
+    const isUni = Boolean(ex && ex.unilateral);
+    for (const s of sets) {
+      if (!s.done) continue;
+      completedSets += 1;
+      totalVolKg += computeDraftSetVolumeKg(s, isUni);
+    }
+  }
+  return { completedSets, totalVolKg };
+}
+
+export function computeExerciseDraftStats(exerciseId) {
+  const sets = state.draft.setsByExercise[exerciseId] || [];
+  const ex = state.exercises.find((e) => e.id === exerciseId);
+  const isUni = Boolean(ex && ex.unilateral);
+  let doneCount = 0;
+  let volKg = 0;
+  for (const s of sets) {
+    if (!s.done) continue;
+    doneCount += 1;
+    volKg += computeDraftSetVolumeKg(s, isUni);
+  }
+  return { doneCount, volKg };
+}
+
+export function updateTrainSummaryBars() {
+  const { completedSets, totalVolKg } = computeDraftStats();
+  const todayISO = toLocalISODate();
+  const dateStr = state.draft.date || todayISO;
+  const isToday = dateStr === todayISO;
+  const dayPretty = formatWeekdayDayMonth(dateStr);
+
+  const dayLabelEl = document.getElementById('train-day-label');
+  if (dayLabelEl) dayLabelEl.textContent = isToday ? `${dayPretty} · Hoy` : dayPretty;
+
+  const alertEl = document.getElementById('train-date-alert');
+  const alertTxt = document.getElementById('train-date-alert-text');
+  if (alertEl) alertEl.hidden = isToday;
+  if (alertTxt && !isToday) alertTxt.textContent = `Editando: ${dayPretty}`;
+
+  const word = completedSets === 1 ? 'serie' : 'series';
+  const prog = getWorkoutProgressForDate(dateStr);
+  const stateTxt = prog.status === 'completed'
+    ? ' · Completado'
+    : (prog.status === 'in_progress' ? ` · ${prog.totalSets}/${prog.plannedSets} plan` : '');
+  document.getElementById('train-summary-text').textContent = `${completedSets} ${word} en borrador · ${formatVolume(totalVolKg)}${stateTxt}`;
+  document.getElementById('save-bar-sets').textContent = `${completedSets} ${word} marcadas`;
+  document.getElementById('save-bar-vol').textContent = `${formatVolume(totalVolKg)} volumen`;
+
+  const finishBtn = document.getElementById('btn-finish-workout');
+  if (finishBtn) {
+    const isDone = prog.status === 'completed';
+    finishBtn.classList.toggle('is-completed', isDone);
+    const labelSpan = finishBtn.querySelector('span');
+    if (labelSpan) labelSpan.textContent = isDone ? 'Entreno finalizado' : 'Finalizar entreno';
+  }
+}
+
+export function renderRoutineSelector() {
+  const sel = document.getElementById('routine-select');
+  if (!sel) return;
+  sel.innerHTML = Object.values(ROUTINES).map((r) => (
+    `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)}</option>`
+  )).join('');
+  sel.value = normalizeRoutineId(state.settings.activeRoutine);
+  syncCustomSelect(sel);
+}
+
+export function openRoutineGuideModal() {
+  const r = ROUTINES[normalizeRoutineId(state.settings.activeRoutine)] || ROUTINES.ppl_ul;
+  document.getElementById('modal-routine-guide-title').textContent = `Guía: ${r.name}`;
+
+  const weekHtml = r.week.map((d) => `
+    <div class="rw-day ${d.isRest ? '' : 'is-work'}">
+      <strong>${escapeHtml(d.day)}</strong>
+      <span>${escapeHtml(d.label)}</span>
+    </div>
+  `).join('');
+
+  const daysHtml = r.days.length
+    ? r.days.map((day) => `
+        <div class="routine-day-block">
+          <h4>
+            <span>${escapeHtml(day.title)}</span>
+            <span class="routine-day-count">${day.items.length} ejercicios</span>
+          </h4>
+          ${day.items.map((it) => `
+            <div class="routine-day-item">
+              <span class="routine-item-info">
+                <span>${escapeHtml(it.name)}</span>
+                <span class="routine-item-type">${escapeHtml(MUSCLE_LABELS[it.muscle] || '')}${it.type ? ` · ${escapeHtml(it.type)}` : ''}</span>
+              </span>
+              <strong>${it.sets} × ${escapeHtml(it.reps)}</strong>
+            </div>
+          `).join('')}
+        </div>
+      `).join('')
+    : '<p class="muted-text">En modo personalizado puedes crear tus propios grupos, series y repeticiones objetivo.</p>';
+
+  const freqText = r.daysPerWeek > 0 ? `${r.daysPerWeek} días/sem · ${r.frequency}` : 'Flexible';
+
+  document.getElementById('routine-guide-body').innerHTML = `
+    <p class="modal-text">${escapeHtml(r.summary)}</p>
+    <div class="guide-meta-list">
+      <div class="guide-meta-item"><span>Frecuencia</span><strong>${escapeHtml(freqText)}</strong></div>
+      <div class="guide-meta-item"><span>Series efectivas</span><strong>${escapeHtml(r.setsDetail || `${r.sets} series`)}</strong></div>
+      <div class="guide-meta-item"><span>Repeticiones</span><strong>${escapeHtml(r.repsDetail || r.reps)}</strong></div>
+      <div class="guide-meta-item"><span>RIR / Descanso</span><strong>RIR ${escapeHtml(r.rir)} · ${escapeHtml(r.restDetail || `${r.rest} s`)}</strong></div>
+    </div>
+    ${r.highlightNote ? `<div class="guide-highlight-note">${escapeHtml(r.highlightNote)}</div>` : ''}
+    <div>
+      <h3 class="settings-section-title" style="margin-bottom:7px;">Calendario semanal ilustrativo</h3>
+      <div class="routine-week-grid">${weekHtml}</div>
+    </div>
+    <div class="stack-sm">
+      <h3 class="settings-section-title">Sesiones y ejercicios recomendados</h3>
+      ${daysHtml}
+    </div>
+  `;
+
+  document.getElementById('routine-load-exercises').checked = false;
+  openDialog('modal-routine-guide');
+}
+
+export function applyActiveRoutineObjectives(replaceExercises = false) {
+  const r = ROUTINES[normalizeRoutineId(state.settings.activeRoutine)] || ROUTINES.ppl_ul;
+  if (replaceExercises && r.days.length > 0) {
+    closeDialog(document.getElementById('modal-routine-guide'));
+    askConfirm(
+      'Reemplazar plantilla',
+      `Cambiar a la rutina ${r.name} reemplazará los ejercicios activos de tu plantilla actual. Tu historial y récords se conservarán. ¿Continuar?`,
+      () => {
+        replaceTemplateWithRoutine(r.id);
+        setTimerPreset(r.rest);
+        saveState();
+        hooks.refreshAll();
+        showToast(`Plantilla de ${r.shortName} cargada`);
+      },
+      'Reemplazar'
+    );
+    return;
+  }
+
+  state.settings.restPreset = r.rest;
+  restTimer.preset = r.rest;
+  restTimer.total = r.rest;
+  restTimer.remaining = r.rest;
+
+  // Actualizar objetivos de ejercicios existentes sin reemplazar plantilla
+  state.exercises.forEach((ex) => {
+    ex.targetSets = r.sets;
+    ex.targetReps = r.reps === '6-10 / 8-15' ? '8-12' : r.reps;
+    ex.targetRir = r.rir;
+  });
+
+  saveState();
+  closeDialog(document.getElementById('modal-routine-guide'));
+  hooks.refreshAll();
+  showToast(`Objetivos de ${r.shortName} aplicados`);
+}
+
+export function setTrainMode(mode) {
+  setActiveTrainMode(mode === 'cardio' ? 'cardio' : 'fuerza');
+  document.querySelectorAll('[data-train-mode]').forEach((btn) => {
+    const isAct = btn.dataset.trainMode === activeTrainMode;
+    btn.classList.toggle('is-active', isAct);
+    btn.setAttribute('aria-selected', String(isAct));
+  });
+  const pFuerza = document.getElementById('train-panel-fuerza');
+  const pCardio = document.getElementById('train-panel-cardio');
+  if (pFuerza) pFuerza.hidden = activeTrainMode !== 'fuerza';
+  if (pCardio) pCardio.hidden = activeTrainMode !== 'cardio';
+  if (activeTrainMode === 'cardio') renderCardioPanel();
+  saveNavState();
+}
+
+export function updateCardioEstimate() {
+  const actSel = document.getElementById('cardio-activity');
+  const minsEl = document.getElementById('cardio-minutes');
+  const previewEl = document.getElementById('cardio-kcal-preview');
+  const metaEl = document.getElementById('cardio-estimate-meta');
+  const noteEl = document.getElementById('cardio-weight-note');
+  if (!actSel || !previewEl || !metaEl) return;
+
+  const act = CARDIO_ACTIVITIES[actSel.value] || CARDIO_ACTIVITIES.caminadora;
+  const met = act.mets[activeCardioIntensity] || act.mets.media;
+  const hasProfileWeight = Boolean(state.profile.weightKg && state.profile.weightKg > 0);
+  const weightKg = hasProfileWeight ? state.profile.weightKg : 70;
+  const mins = minsEl ? (parseDecimal(minsEl.value) || 0) : 0;
+  const kcal = mins > 0 ? Math.round(met * weightKg * (mins / 60)) : 0;
+
+  previewEl.textContent = `${fmtNum(kcal, 0)} kcal`;
+  metaEl.textContent = `MET ${met.toFixed(1)} · ${fmtNum(weightKg, 1)} kg`;
+  if (noteEl) noteEl.hidden = hasProfileWeight;
+}
+
+export function renderCardioPanel() {
+  const actSel = document.getElementById('cardio-activity');
+  if (actSel) syncCustomSelect(actSel);
+  document.querySelectorAll('[data-cardio-intensity]').forEach((btn) => {
+    const act = btn.dataset.cardioIntensity === activeCardioIntensity;
+    btn.classList.toggle('is-active', act);
+    btn.setAttribute('aria-pressed', String(act));
+  });
+  updateCardioEstimate();
+
+  const dateStr = state.draft.date || toLocalISODate();
+  const list = (state.cardioSessions || [])
+    .filter((c) => c.date === dateStr)
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+  const totalMin = list.reduce((a, c) => a + (c.minutes || 0), 0);
+  const totalKcal = list.reduce((a, c) => a + (c.kcal || 0), 0);
+  const summaryEl = document.getElementById('cardio-day-summary');
+  if (summaryEl) summaryEl.textContent = `${totalMin} min · ${fmtNum(totalKcal, 0)} kcal`;
+
+  const listEl = document.getElementById('cardio-day-list');
+  if (!listEl) return;
+  if (!list.length) {
+    listEl.innerHTML = '<div class="empty-state"><strong>Sin cardio en esta fecha</strong>Completa el formulario y pulsa "Guardar cardio".</div>';
+    return;
+  }
+
+  listEl.innerHTML = list.map((c) => {
+    const distText = c.distanceKm ? ` · ${fmtNum(c.distanceKm, 1)} km` : '';
+    return `
+      <div class="cardio-item-card">
+        <div class="cardio-item-top">
+          <div class="cardio-item-title-row">
+            <span class="cardio-item-title">${escapeHtml(c.activityLabel || CARDIO_ACTIVITIES[c.activity]?.label || 'Cardio')}</span>
+            <span class="mini-pill">${escapeHtml(CARDIO_INTENSITY_LABELS[c.intensity] || 'Media')}</span>
+          </div>
+          <div class="inline-actions">
+            <button type="button" class="icon-btn-tiny" data-edit-cardio="${escapeHtml(c.id)}" aria-label="Editar cardio" title="Editar">${icon('edit', 15)}</button>
+            <button type="button" class="icon-btn-tiny danger" data-delete-cardio="${escapeHtml(c.id)}" aria-label="Eliminar cardio" title="Eliminar">${icon('trash', 15)}</button>
+          </div>
+        </div>
+        <div class="cardio-item-meta">
+          <span>${c.minutes} min${distText}</span>
+          <span>·</span>
+          <span class="cardio-item-kcal">~${fmtNum(c.kcal, 0)} kcal</span>
+          <span>· MET ${fmtNum(c.met, 1)}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+export function updateEditCardioEstimate() {
+  const actSel = document.getElementById('edit-cardio-activity');
+  const minsEl = document.getElementById('edit-cardio-minutes');
+  const previewEl = document.getElementById('edit-cardio-kcal-preview');
+  const metaEl = document.getElementById('edit-cardio-estimate-meta');
+  if (!actSel || !previewEl || !metaEl) return;
+  const act = CARDIO_ACTIVITIES[actSel.value] || CARDIO_ACTIVITIES.caminadora;
+  const met = act.mets[editCardioIntensity] || act.mets.media;
+  const mins = Math.max(0, parseDecimal(minsEl?.value) || 0);
+  const weightKg = state.profile.weightKg && state.profile.weightKg > 0 ? state.profile.weightKg : 70;
+  const kcal = mins > 0 ? Math.round(met * weightKg * (mins / 60)) : 0;
+  previewEl.textContent = `${fmtNum(kcal, 0)} kcal`;
+  metaEl.textContent = `MET ${met.toFixed(1)} · ${fmtNum(weightKg, 1)} kg`;
+}
+
+export function openEditCardioModal(cardioId) {
+  const item = (state.cardioSessions || []).find((c) => c.id === cardioId);
+  if (!item) return;
+  document.getElementById('edit-cardio-id').value = item.id;
+  const actSel = document.getElementById('edit-cardio-activity');
+  actSel.value = CARDIO_ACTIVITIES[item.activity] ? item.activity : 'caminadora';
+  syncCustomSelect(actSel);
+  setEditCardioIntensity(['baja', 'media', 'alta'].includes(item.intensity) ? item.intensity : 'media');
+  document.querySelectorAll('[data-edit-cardio-intensity]').forEach((btn) => {
+    const act = btn.dataset.editCardioIntensity === editCardioIntensity;
+    btn.classList.toggle('is-active', act);
+    btn.setAttribute('aria-pressed', String(act));
+  });
+  document.getElementById('edit-cardio-minutes').value = String(item.minutes || '');
+  document.getElementById('edit-cardio-distance').value = item.distanceKm ? String(item.distanceKm) : '';
+  document.getElementById('edit-cardio-date').value = item.date || toLocalISODate();
+  updateEditCardioEstimate();
+  openDialog('modal-cardio-edit');
+}
+
+export function renderTrainView() {
+  renderRoutineSelector();
+  updateTimerUI();
+
+  const todayInfo = getTodayRoutineSessionInfo(new Date());
+  const canFilterToday = !todayInfo.isRest && !todayInfo.isCustom && todayInfo.matchedGroupIds.length > 0;
+  const effectiveFilter = trainGroupFilter === 'hoy' && canFilterToday ? 'hoy' : 'todos';
+
+  document.querySelectorAll('[data-group-filter]').forEach((btn) => {
+    const isAct = btn.dataset.groupFilter === trainGroupFilter;
+    btn.classList.toggle('is-active', isAct);
+    btn.setAttribute('aria-selected', String(isAct));
+  });
+
+  const visibleGroups = effectiveFilter === 'hoy'
+    ? todayInfo.matchedGroupIds
+        .map((gid) => state.groups.find((g) => g.id === gid))
+        .filter(Boolean)
+    : state.groups;
+
+  if (!visibleGroups.some((g) => g.id === state.draft.activeGroupId)) {
+    state.draft.activeGroupId = visibleGroups[0]?.id || state.groups[0]?.id || '';
+  }
+  document.getElementById('train-date').value = state.draft.date || toLocalISODate();
+  if (activeTrainMode === 'cardio') {
+    renderCardioPanel();
+  }
+
+  // Carrusel de grupos musculares con imágenes anatómicas reales
+  const groupsEl = document.getElementById('groups-list');
+  groupsEl.innerHTML = visibleGroups.map((grp) => {
+    const exs = state.exercises.filter((e) => e.groupId === grp.id);
+    let doneSets = 0;
+    let totalSets = 0;
+    for (const ex of exs) {
+      const draft = state.draft.setsByExercise[ex.id];
+      if (Array.isArray(draft)) {
+        totalSets += draft.length;
+        doneSets += draft.filter((s) => s.done).length;
+      } else {
+        totalSets += ex.targetSets;
+      }
+    }
+    const isActive = grp.id === state.draft.activeGroupId;
+    return `
+      <button
+        type="button"
+        class="group-card ${isActive ? 'is-active' : ''}"
+        role="tab"
+        aria-selected="${isActive}"
+        data-group-id="${escapeHtml(grp.id)}"
+      >
+        <div class="group-card-img-wrap">
+          ${muscleThumbHtml(grp.muscle, 'group-card-img', grp.name)}
+        </div>
+        <span class="group-card-name">${escapeHtml(grp.name)}</span>
+        <span class="group-card-meta">${exs.length} ej · ${doneSets}/${totalSets} s</span>
+      </button>
+    `;
+  }).join('');
+
+  const activeGroup = getGroupById(state.draft.activeGroupId);
+  document.getElementById('active-group-title').textContent = activeGroup
+    ? `Ejercicios · ${activeGroup.name}`
+    : 'Ejercicios';
+
+  const listEl = document.getElementById('exercise-list');
+  if (!activeGroup) {
+    listEl.innerHTML = `
+      <div class="empty-state">
+        <strong>No hay grupos musculares</strong>
+        Pulsa "+ Grupo" para crear tu primer grupo muscular.
+      </div>
+    `;
+    updateTrainSummaryBars();
+    return;
+  }
+
+  const exercises = state.exercises.filter((e) => e.groupId === activeGroup.id);
+  if (exercises.length === 0) {
+    listEl.innerHTML = `
+      <div class="empty-state">
+        <strong>Sin ejercicios en ${escapeHtml(activeGroup.name)}</strong>
+        Pulsa "+ Ejercicio" para elegir de la biblioteca o crear uno propio.
+      </div>
+    `;
+    updateTrainSummaryBars();
+    return;
+  }
+
+  const unitUpper = unitLabel().toUpperCase();
+
+  listEl.innerHTML = exercises.map((ex) => {
+    const sets = ensureDraftSets(ex);
+    const prevSets = getLastLoggedSetsForExercise(ex.id);
+    const { doneCount, volKg } = computeExerciseDraftStats(ex.id);
+    const fallbackImg = getMuscleImage(activeGroup.muscle, activeGroup.name);
+    const animImgs = getExerciseAnimImages(ex);
+    const thumbHtml = animImgs
+      ? `<img class="exercise-thumb-img" src="${escapeHtml(animImgs[thumbPhase])}" data-img0="${escapeHtml(animImgs[0])}" data-img1="${escapeHtml(animImgs[1])}" alt="${escapeHtml(ex.name)}" loading="lazy" onerror="this.dataset.failed='1';this.src='${fallbackImg}';">`
+      : `<img class="exercise-thumb-img" src="${fallbackImg}" alt="${escapeHtml(ex.name)}" loading="lazy">`;
+
+    const isUni = Boolean(ex.unilateral);
+    const rowsHtml = sets.map((s, idx) => {
+      const prev = prevSets ? (prevSets[idx] || prevSets[prevSets.length - 1]) : null;
+      if (isUni) {
+        const hasPrevUni = Boolean(prev && prev.unilateral && ((prev.weightLeft > 0 || prev.repsLeft > 0) || (prev.weightRight > 0 || prev.repsRight > 0)));
+        const hasPrevBi = Boolean(prev && !prev.unilateral && (prev.weight > 0 || prev.reps > 0));
+        const hasPrev = hasPrevUni || hasPrevBi;
+        const prevLabel = hasPrevUni
+          ? `I ${formatWeight(prev.weightLeft, false)}×${fmtNum(prev.repsLeft, 0)} · D ${formatWeight(prev.weightRight, false)}×${fmtNum(prev.repsRight, 0)}`
+          : (hasPrevBi ? `${formatWeight(prev.weight, false)}×${fmtNum(prev.reps, 0)}` : '1ª vez');
+        const dWL = s.weightLeftKg !== null && s.weightLeftKg !== undefined ? formatWeight(s.weightLeftKg, false) : '';
+        const dRL = s.repsLeft !== null && s.repsLeft !== undefined ? String(s.repsLeft) : '';
+        const dRirL = s.rirLeft !== null && s.rirLeft !== undefined ? String(s.rirLeft) : '';
+        const dWR = s.weightRightKg !== null && s.weightRightKg !== undefined ? formatWeight(s.weightRightKg, false) : '';
+        const dRR = s.repsRight !== null && s.repsRight !== undefined ? String(s.repsRight) : '';
+        const dRirR = s.rirRight !== null && s.rirRight !== undefined ? String(s.rirRight) : '';
+
+        const prevAttrs = hasPrevUni
+          ? `data-prev-uni="1" data-prev-wl="${escapeHtml(String(prev.weightLeft || 0))}" data-prev-rl="${escapeHtml(String(prev.repsLeft || 0))}" data-prev-wr="${escapeHtml(String(prev.weightRight || 0))}" data-prev-rr="${escapeHtml(String(prev.repsRight || 0))}"`
+          : `data-prev-weight-kg="${hasPrevBi ? escapeHtml(String(prev.weight)) : ''}" data-prev-reps="${hasPrevBi ? escapeHtml(fmtNum(prev.reps, 0)) : ''}"`;
+
+        return `
+          <div class="set-row is-unilateral ${s.done ? 'is-done' : ''}" data-ex-id="${escapeHtml(ex.id)}" data-set-idx="${idx}">
+            <div class="uni-set-top">
+              <span class="uni-set-label">Serie ${idx + 1}</span>
+              <button type="button" class="prev-btn" data-action="copy-prev" ${prevAttrs} ${hasPrev ? 'title="Toca para copiar el registro previo"' : 'disabled'}>${escapeHtml(prevLabel)}</button>
+            </div>
+            <div class="uni-side-grid">
+              <span class="uni-side-pill">Izq</span>
+              <input type="number" inputmode="decimal" step="0.5" min="0" class="set-input" data-field="weightLeft" value="${escapeHtml(dWL)}" placeholder="0" aria-label="Peso izquierdo en ${unitLabel()}, serie ${idx + 1}">
+              <input type="number" inputmode="numeric" step="1" min="0" data-int class="set-input" data-field="repsLeft" value="${escapeHtml(dRL)}" placeholder="0" aria-label="Reps izquierda, serie ${idx + 1}">
+              <input type="number" inputmode="numeric" step="1" min="0" data-int class="set-input" data-field="rirLeft" value="${escapeHtml(dRirL)}" placeholder="0" aria-label="RIR izquierdo, serie ${idx + 1}">
+              <button type="button" class="uni-copy-btn" data-action="copy-l-to-r" title="Copiar lado izquierdo al derecho" aria-label="Copiar Izq a Der">=</button>
+            </div>
+            <div class="uni-side-grid">
+              <span class="uni-side-pill">Der</span>
+              <input type="number" inputmode="decimal" step="0.5" min="0" class="set-input" data-field="weightRight" value="${escapeHtml(dWR)}" placeholder="0" aria-label="Peso derecho en ${unitLabel()}, serie ${idx + 1}">
+              <input type="number" inputmode="numeric" step="1" min="0" data-int class="set-input" data-field="repsRight" value="${escapeHtml(dRR)}" placeholder="0" aria-label="Reps derecha, serie ${idx + 1}">
+              <input type="number" inputmode="numeric" step="1" min="0" data-int class="set-input" data-field="rirRight" value="${escapeHtml(dRirR)}" placeholder="0" aria-label="RIR derecho, serie ${idx + 1}">
+              <label class="set-check-label" aria-label="Completar serie ${idx + 1}">
+                <input type="checkbox" class="set-check-input" data-field="done" ${s.done ? 'checked' : ''}>
+                <span class="set-check-box" aria-hidden="true">${icon('check', 16)}</span>
+              </label>
+            </div>
+            <div class="set-note-row">
+              <input type="text" class="set-note-input" data-field="note" value="${escapeHtml(s.note)}" placeholder="Nota opcional..." maxlength="120" aria-label="Nota serie ${idx + 1}">
+            </div>
+          </div>
+        `;
+      }
+
+      const hasPrev = Boolean(prev && (prev.weight > 0 || prev.reps > 0));
+      const prevLabel = hasPrev ? `${formatWeight(prev.weight, false)}×${fmtNum(prev.reps, 0)}` : '1ª vez';
+      const displayW = s.weightKg !== null && s.weightKg !== undefined ? formatWeight(s.weightKg, false) : '';
+      const displayR = s.reps !== null && s.reps !== undefined ? String(s.reps) : '';
+      const displayRir = s.rir !== null && s.rir !== undefined ? String(s.rir) : '';
+
+      return `
+        <div class="set-row ${s.done ? 'is-done' : ''}" data-ex-id="${escapeHtml(ex.id)}" data-set-idx="${idx}">
+          <div class="set-row-main">
+            <span class="set-index">${idx + 1}</span>
+            <button
+              type="button"
+              class="prev-btn"
+              data-action="copy-prev"
+              data-prev-weight-kg="${hasPrev ? escapeHtml(String(prev.weight)) : ''}"
+              data-prev-reps="${hasPrev ? escapeHtml(fmtNum(prev.reps, 0)) : ''}"
+              ${hasPrev ? 'title="Toca para copiar el registro previo"' : 'disabled'}
+            >${escapeHtml(prevLabel)}</button>
+            <input type="number" inputmode="decimal" step="0.5" min="0" class="set-input" data-field="weight" value="${escapeHtml(displayW)}" placeholder="0" aria-label="Peso en ${unitLabel()}, serie ${idx + 1}">
+            <input type="number" inputmode="numeric" step="1" min="0" data-int class="set-input" data-field="reps" value="${escapeHtml(displayR)}" placeholder="0" aria-label="Repeticiones, serie ${idx + 1}">
+            <input type="number" inputmode="numeric" step="1" min="0" data-int class="set-input" data-field="rir" value="${escapeHtml(displayRir)}" placeholder="0" aria-label="RIR, serie ${idx + 1}">
+            <label class="set-check-label" aria-label="Completar serie ${idx + 1}">
+              <input type="checkbox" class="set-check-input" data-field="done" ${s.done ? 'checked' : ''}>
+              <span class="set-check-box" aria-hidden="true">${icon('check', 16)}</span>
+            </label>
+          </div>
+          <div class="set-note-row">
+            <input type="text" class="set-note-input" data-field="note" value="${escapeHtml(s.note)}" placeholder="Nota opcional..." maxlength="120" aria-label="Nota serie ${idx + 1}">
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const rirText = ex.targetRir ? ` · RIR ${escapeHtml(ex.targetRir)}` : '';
+    const headHtml = isUni
+      ? `
+        <div class="sets-head-uni">
+          <span>LADO</span>
+          <span>${unitUpper}</span>
+          <span>REPS</span>
+          <span class="sets-head-rir">RIR<button type="button" class="rir-help-btn" data-action="open-rir-guide" aria-label="Qué es RIR" title="¿Qué es RIR?">?</button></span>
+          <span>OK</span>
+        </div>
+      `
+      : `
+        <div class="sets-head">
+          <span>SERIES</span>
+          <span>PREVIA</span>
+          <span>${unitUpper}</span>
+          <span>REPS</span>
+          <span class="sets-head-rir">RIR<button type="button" class="rir-help-btn" data-action="open-rir-guide" aria-label="Qué es RIR" title="¿Qué es RIR?">?</button></span>
+          <span>OK</span>
+        </div>
+      `;
+
+    return `
+      <article class="exercise-card" data-exercise-card="${escapeHtml(ex.id)}">
+        <div class="exercise-card-header">
+          <button type="button" class="exercise-thumb-btn" data-action="view-technique" data-ex-id="${escapeHtml(ex.id)}" aria-label="Ver técnica de ${escapeHtml(ex.name)}">
+            ${thumbHtml}
+          </button>
+          <div class="exercise-head-main">
+            <div class="exercise-title-row">
+              <h4 class="exercise-title">${escapeHtml(ex.name)}</h4>
+              <div class="exercise-edit-btns">
+                <button type="button" class="icon-btn-tiny" data-action="edit-exercise" data-ex-id="${escapeHtml(ex.id)}" aria-label="Editar ${escapeHtml(ex.name)}">${icon('edit', 16)}</button>
+                <button type="button" class="icon-btn-tiny danger" data-action="delete-exercise" data-ex-id="${escapeHtml(ex.id)}" aria-label="Eliminar ${escapeHtml(ex.name)}">${icon('trash', 16)}</button>
+              </div>
+            </div>
+            <div class="exercise-meta-row">
+              <button type="button" class="target-badge-btn" data-action="edit-exercise" data-ex-id="${escapeHtml(ex.id)}" title="Toca para editar objetivo">${ex.targetSets} × ${escapeHtml(ex.targetReps)}${rirText}</button>
+              ${isUni ? '<span class="unilateral-tag">Unilateral</span>' : ''}
+              ${ex.dayLabel ? `<span class="exercise-day-tag">${escapeHtml(ex.dayLabel)}</span>` : ''}
+              <button type="button" class="tech-link-btn" data-action="view-technique" data-ex-id="${escapeHtml(ex.id)}">${icon('play', 12)}<span>Ver técnica</span></button>
+            </div>
+          </div>
+        </div>
+
+        ${headHtml}
+
+        <div class="sets-container">${rowsHtml}</div>
+
+        <div class="exercise-footer">
+          <div class="set-mgmt-btns">
+            <button type="button" class="text-action-btn" data-action="add-set" data-ex-id="${escapeHtml(ex.id)}">+ Añadir serie</button>
+            <button type="button" class="text-action-btn" style="color:var(--text-muted);" data-action="remove-set" data-ex-id="${escapeHtml(ex.id)}" ${sets.length <= 1 ? 'disabled' : ''}>Quitar</button>
+          </div>
+          <span class="exercise-vol-text" data-vol-label="${escapeHtml(ex.id)}">${doneCount}/${sets.length} · ${formatVolume(volKg)}</span>
+        </div>
+      </article>
+    `;
+  }).join('');
+
+  updateTrainSummaryBars();
+}
+
+export function saveCurrentSession(finalize = false) {
+  const entries = [];
+  const savedExIds = [];
+
+  for (const [exerciseId, sets] of Object.entries(state.draft.setsByExercise)) {
+    if (!Array.isArray(sets)) continue;
+    const doneSets = sets.filter((s) => s.done);
+    if (!doneSets.length) continue;
+
+    const ex = state.exercises.find((e) => e.id === exerciseId);
+    const grp = ex ? getGroupById(ex.groupId) : null;
+
+    entries.push({
+      exerciseId,
+      exerciseName: ex ? ex.name : 'Ejercicio',
+      groupId: ex ? ex.groupId : '',
+      groupName: grp ? grp.name : 'General',
+      sets: doneSets.map((s) => {
+        if (ex && ex.unilateral) {
+          const wL = s.weightLeftKg !== null && Number.isFinite(Number(s.weightLeftKg)) ? Number(s.weightLeftKg) : 0;
+          const rL = s.repsLeft !== null && Number.isFinite(Number(s.repsLeft)) ? Math.round(Number(s.repsLeft)) : 0;
+          const rirL = s.rirLeft !== null && Number.isFinite(Number(s.rirLeft)) ? Math.round(Number(s.rirLeft)) : '';
+          const wR = s.weightRightKg !== null && Number.isFinite(Number(s.weightRightKg)) ? Number(s.weightRightKg) : 0;
+          const rR = s.repsRight !== null && Number.isFinite(Number(s.repsRight)) ? Math.round(Number(s.repsRight)) : 0;
+          const rirR = s.rirRight !== null && Number.isFinite(Number(s.rirRight)) ? Math.round(Number(s.rirRight)) : '';
+          return {
+            unilateral: true,
+            weightLeft: wL,
+            repsLeft: rL,
+            rirLeft: rirL,
+            weightRight: wR,
+            repsRight: rR,
+            rirRight: rirR,
+            weight: Math.max(wL, wR),
+            reps: wR > wL ? rR : rL,
+            rir: wR > wL ? rirR : rirL,
+            note: String(s.note || '').trim(),
+            done: true
+          };
+        }
+        return {
+          weight: s.weightKg !== null && Number.isFinite(Number(s.weightKg)) ? Number(s.weightKg) : 0,
+          reps: s.reps !== null && Number.isFinite(Number(s.reps)) ? Math.round(Number(s.reps)) : 0,
+          rir: s.rir !== null && Number.isFinite(Number(s.rir)) ? Math.round(Number(s.rir)) : '',
+          note: String(s.note || '').trim(),
+          done: true
+        };
+      })
+    });
+    savedExIds.push(exerciseId);
+  }
+
+  const sessionDate = state.draft.date || toLocalISODate();
+  const existingOnDate = state.sessions.filter((s) => s.date === sessionDate);
+
+  if (!entries.length && !finalize) {
+    showToast('Marca al menos una serie completada para guardar', true);
+    return;
+  }
+
+  if (!entries.length && finalize && !existingOnDate.length) {
+    showToast('Completa al menos una serie antes de finalizar el entreno', true);
+    return;
+  }
+
+  if (entries.length) {
+    state.sessions.push({
+      id: uid('ses'),
+      date: sessionDate,
+      createdAt: Date.now(),
+      completed: finalize,
+      entries
+    });
+    savedExIds.forEach((id) => delete state.draft.setsByExercise[id]);
+  }
+
+  if (!state.completedWorkoutDates) state.completedWorkoutDates = {};
+  const progAfter = getWorkoutProgressForDate(sessionDate);
+  if (finalize || progAfter.status === 'completed') {
+    state.completedWorkoutDates[sessionDate] = true;
+    state.sessions.forEach((s) => {
+      if (s.date === sessionDate) s.completed = true;
+    });
+  }
+
+  saveState();
+  setSelectedCalendarDate(sessionDate);
+  const totalSets = entries.reduce((acc, en) => acc + en.sets.length, 0);
+  hooks.refreshAll();
+
+  if (finalize) {
+    showToast('Entreno finalizado y guardado');
+  } else if (progAfter.status === 'completed') {
+    showToast(`Registro guardado · Entreno completado (${totalSets} series)`);
+  } else {
+    showToast(`Registro guardado · En progreso (${progAfter.totalSets}/${progAfter.plannedSets} series)`);
+  }
+}
+
+// -------------------- Pickers y modales de grupos / ejercicios --------------------
+export function renderGroupPickerList(query = '') {
+  const q = normalizeText(query);
+  const listEl = document.getElementById('group-picker-list');
+  const existing = new Set(state.groups.map((g) => normalizeText(g.name)));
+
+  const filtered = GROUP_PRESETS.filter((p) => (
+    !q || normalizeText(p.name).includes(q) || normalizeText(MUSCLE_LABELS[p.muscle]).includes(q)
+  ));
+
+  if (!filtered.length) {
+    listEl.innerHTML = '<div class="empty-state"><strong>Sin coincidencias</strong>Usa "Crear grupo personalizado".</div>';
+    return;
+  }
+
+  listEl.innerHTML = filtered.map((p) => {
+    const added = existing.has(normalizeText(p.name));
+    return `
+      <button type="button" class="picker-item" data-preset-group="${escapeHtml(p.name)}" ${added ? 'disabled' : ''}>
+        ${muscleThumbHtml(p.muscle, 'picker-item-img', p.name)}
+        <span class="picker-item-text">
+          <span class="picker-item-title">${escapeHtml(p.name)}</span>
+          <span class="picker-item-sub">${added ? 'Ya añadido' : escapeHtml(MUSCLE_LABELS[p.muscle] || p.name)}</span>
+        </span>
+        <span>${added ? icon('check', 16) : icon('plus', 16)}</span>
+      </button>
+    `;
+  }).join('');
+}
+
+export function openGroupPicker() {
+  const search = document.getElementById('group-picker-search');
+  search.value = '';
+  renderGroupPickerList('');
+  openDialog('modal-group-picker');
+}
+
+export function openGroupEditModal(groupToEdit = null, prefillName = '') {
+  const title = document.getElementById('modal-group-title');
+  const idInput = document.getElementById('group-id');
+  const nameInput = document.getElementById('group-name');
+  const muscleSelect = document.getElementById('group-muscle');
+  const delBtn = document.getElementById('btn-delete-group');
+
+  muscleSelect.innerHTML = Object.entries(MUSCLE_LABELS).map(([k, lbl]) => (
+    `<option value="${escapeHtml(k)}">${escapeHtml(lbl)}</option>`
+  )).join('');
+
+  if (groupToEdit) {
+    title.textContent = 'Editar grupo muscular';
+    idInput.value = groupToEdit.id;
+    nameInput.value = groupToEdit.name;
+    muscleSelect.value = groupToEdit.muscle || 'fullbody';
+    delBtn.hidden = false;
+  } else {
+    title.textContent = 'Grupo personalizado';
+    idInput.value = '';
+    nameInput.value = prefillName;
+    muscleSelect.value = 'fullbody';
+    delBtn.hidden = true;
+  }
+
+  document.getElementById('group-svg-preview').innerHTML = muscleThumbHtml(muscleSelect.value, '', 'Vista previa');
+  syncCustomSelect(muscleSelect);
+  openDialog('modal-group');
+}
+
+// Filtrado estricto de ejercicios según el grupo muscular principal
+export function getAllowedCatalogKeysForGroup(grp) {
+  if (!grp) return Object.keys(EXERCISE_CATALOG);
+  const key = resolveCanonicalMuscleKey(grp.muscle, grp.name);
+  if (key === 'fullbody') return Object.keys(EXERCISE_CATALOG);
+  // En "Hombros" se incluyen también ejercicios de deltoide posterior
+  if (key === 'hombros') return ['hombros', 'hombro-posterior'];
+  if (EXERCISE_CATALOG[key]) return [key];
+  return [key];
+}
+
+export function renderExercisePickerList(query = '') {
+  const q = normalizeText(query);
+  const listEl = document.getElementById('exercise-picker-list');
+  const bannerEl = document.getElementById('picker-scope-banner');
+  const activeGroup = getGroupById(state.draft.activeGroupId);
+  const allowedKeys = getAllowedCatalogKeysForGroup(activeGroup);
+  const allowed = new Set(allowedKeys);
+
+  if (bannerEl && activeGroup) {
+    const canonical = resolveCanonicalMuscleKey(activeGroup.muscle, activeGroup.name);
+    bannerEl.innerHTML = canonical === 'hombros'
+      ? `Mostrando solo ejercicios de <strong>Hombros</strong> y <strong>Hombro posterior</strong>.`
+      : `Mostrando solo ejercicios principales de <strong>${escapeHtml(activeGroup.name)}</strong>.`;
+  }
+
+  const existing = new Set(
+    state.exercises
+      .filter((e) => e.groupId === state.draft.activeGroupId)
+      .map((e) => normalizeText(e.name))
+  );
+
+  const filtered = CATALOG_LIST.filter((item) => {
+    if (!allowed.has(item.muscleKey)) return false;
+    if (!q) return true;
+    return normalizeText(item.name).includes(q) || normalizeText(MUSCLE_LABELS[item.muscleKey]).includes(q);
+  });
+
+  if (!filtered.length) {
+    listEl.innerHTML = '<div class="empty-state"><strong>Sin resultados</strong>Prueba otra búsqueda o crea un ejercicio personalizado para este grupo.</div>';
+    return;
+  }
+
+  listEl.innerHTML = filtered.map((item) => {
+    const added = existing.has(normalizeText(item.name));
+    return `
+      <button type="button" class="picker-item" data-catalog-id="${escapeHtml(item.id)}" ${added ? 'disabled' : ''}>
+        ${muscleThumbHtml(item.muscleKey, 'picker-item-img', item.name)}
+        <span class="picker-item-text">
+          <span class="picker-item-title">${escapeHtml(item.name)}</span>
+          <span class="picker-item-sub">${added ? 'Ya añadido en este grupo' : escapeHtml(MUSCLE_LABELS[item.muscleKey] || '')}</span>
+        </span>
+        <span>${added ? icon('check', 16) : icon('plus', 16)}</span>
+      </button>
+    `;
+  }).join('');
+}
+
+export function openExercisePicker() {
+  if (!state.groups.length) {
+    showToast('Crea primero un grupo muscular', true);
+    return;
+  }
+  const activeGroup = getGroupById(state.draft.activeGroupId);
+  const titleEl = document.getElementById('modal-exercise-picker-title');
+  if (titleEl) {
+    titleEl.textContent = activeGroup ? `Añadir ejercicio · ${activeGroup.name}` : 'Añadir ejercicio';
+  }
+  const search = document.getElementById('exercise-picker-search');
+  search.value = '';
+  renderExercisePickerList('');
+  openDialog('modal-exercise-picker');
+}
+
+export function openExerciseEditModal(exToEdit = null, prefillName = '') {
+  const title = document.getElementById('modal-exercise-title');
+  const idInput = document.getElementById('exercise-id');
+  const nameInput = document.getElementById('exercise-name');
+  const groupSelect = document.getElementById('exercise-group');
+  const setsInput = document.getElementById('exercise-sets');
+  const repsInput = document.getElementById('exercise-reps');
+  const rirInput = document.getElementById('exercise-rir');
+
+  groupSelect.innerHTML = state.groups.map((g) => (
+    `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`
+  )).join('');
+
+  const activeRoutine = ROUTINES[normalizeRoutineId(state.settings.activeRoutine)] || ROUTINES.ppl_ul;
+
+  if (exToEdit) {
+    title.textContent = 'Editar ejercicio';
+    idInput.value = exToEdit.id;
+    nameInput.value = exToEdit.name;
+    groupSelect.value = exToEdit.groupId;
+    setsInput.value = String(exToEdit.targetSets);
+    repsInput.value = exToEdit.targetReps;
+    rirInput.value = exToEdit.targetRir || '';
+  } else {
+    title.textContent = 'Ejercicio personalizado';
+    idInput.value = '';
+    nameInput.value = prefillName;
+    groupSelect.value = state.draft.activeGroupId || (state.groups[0]?.id || '');
+    setsInput.value = '';
+    repsInput.value = activeRoutine.reps;
+    rirInput.value = activeRoutine.rir;
+  }
+
+  const uniInput = document.getElementById('exercise-unilateral');
+  if (uniInput) uniInput.checked = Boolean(exToEdit && exToEdit.unilateral);
+
+  syncCustomSelect(groupSelect);
+  openDialog('modal-exercise');
+}
+
+// -------------------- Modal Ver técnica (GIF animado + enlaces) --------------------
+export function renderSavedVideoCard(videoUrl) {
+  const card = document.getElementById('saved-video-card');
+  const info = detectVideoPlatform(videoUrl);
+  if (!info) {
+    card.hidden = true;
+    return;
+  }
+  card.hidden = false;
+  document.getElementById('saved-video-platform').textContent = info.platform;
+  document.getElementById('saved-video-host').textContent = info.host;
+  document.getElementById('link-tech-custom').href = info.url;
+}
+
+export function openTechniqueModal(exerciseId) {
+  const ex = state.exercises.find((e) => e.id === exerciseId);
+  if (!ex) return;
+  setActiveTechniqueExerciseId(exerciseId);
+  const grp = getGroupById(ex.groupId);
+  const tech = getEffectiveTechnique(ex);
+  const cat = getExerciseCatalogEntry(ex);
+  const muscleKey = cat ? cat.muscleKey : (grp ? resolveCanonicalMuscleKey(grp.muscle, grp.name) : 'fullbody');
+  const fallbackImg = getMuscleImage(muscleKey, grp ? grp.name : '');
+
+  document.getElementById('modal-technique-title').textContent = ex.name;
+
+  // Configurar animación 0.jpg <-> 1.jpg
+  stopTechAnimInterval();
+  const animImgEl = document.getElementById('tech-anim-img');
+  techAnim.images = cat && cat.images ? cat.images : null;
+  techAnim.phase = 0;
+  techAnim.playing = true;
+  animImgEl.onerror = () => {
+    stopTechAnimInterval();
+    techAnim.images = null;
+    animImgEl.src = fallbackImg;
+    updateTechAnimFrame();
+  };
+  if (techAnim.images) {
+    updateTechAnimFrame();
+    startTechAnim();
+  } else {
+    animImgEl.src = fallbackImg;
+    updateTechAnimFrame();
+  }
+
+  document.getElementById('tech-badge').innerHTML = `
+    ${muscleThumbHtml(muscleKey, '', muscleKey)}
+    <div>
+      <strong>${grp ? escapeHtml(grp.name) : 'Ejercicio'}</strong>
+      <p class="muted-text">${escapeHtml(MUSCLE_LABELS[muscleKey] || '')}</p>
+    </div>
+  `;
+
+  document.getElementById('tech-points').innerHTML = `
+    <div class="tech-point"><div class="tech-point-head">${icon('target', 15)}<span>Posición inicial</span></div>${escapeHtml(tech.setup)}</div>
+    <div class="tech-point"><div class="tech-point-head">${icon('activity', 15)}<span>Ejecución</span></div>${escapeHtml(tech.execution)}</div>
+    <div class="tech-point"><div class="tech-point-head">${icon('shield', 15)}<span>Error común / tip de seguridad</span></div>${escapeHtml(tech.tip)}</div>
+  `;
+
+  document.getElementById('tech-setup').value = tech.setup;
+  document.getElementById('tech-execution').value = tech.execution;
+  document.getElementById('tech-tip').value = tech.tip;
+  document.getElementById('form-tech-edit').hidden = true;
+  document.getElementById('tech-points').hidden = false;
+
+  const ytQuery = encodeURIComponent(`como hacer ${ex.name} tecnica short`).replace(/%20/g, '+');
+  document.getElementById('link-tech-youtube').href = `https://www.youtube.com/results?search_query=${ytQuery}`;
+  document.getElementById('link-tech-tiktok').href = `https://www.google.com/search?q=site%3Atiktok.com+como+hacer+${encodeURIComponent(ex.name)}+tecnica+gym`;
+
+  document.getElementById('tech-video-url').value = ex.videoUrl || '';
+  renderSavedVideoCard(ex.videoUrl || '');
+
+  openDialog('modal-technique');
+}
+
+
+export function bindWorkoutEvents() {
+  // --- Entreno: modo Fuerza | Cardio, filtro Hoy | Todos, rutina y cronómetro ---
+  document.querySelectorAll('[data-train-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => setTrainMode(btn.dataset.trainMode));
+  });
+  document.querySelectorAll('[data-group-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setTrainGroupFilter(btn.dataset.groupFilter === 'hoy' ? 'hoy' : 'todos');
+      renderTrainView();
+      requestAnimationFrame(() => {
+        const activeCard = document.querySelector('#groups-list .group-card.is-active');
+        if (activeCard && typeof activeCard.scrollIntoView === 'function') {
+          activeCard.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }
+      });
+    });
+  });
+  document.getElementById('cardio-activity').addEventListener('change', updateCardioEstimate);
+  document.getElementById('cardio-minutes').addEventListener('input', updateCardioEstimate);
+  document.querySelectorAll('[data-cardio-intensity]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setActiveCardioIntensity(btn.dataset.cardioIntensity);
+      document.querySelectorAll('[data-cardio-intensity]').forEach((b) => {
+        const act = b.dataset.cardioIntensity === activeCardioIntensity;
+        b.classList.toggle('is-active', act);
+        b.setAttribute('aria-pressed', String(act));
+      });
+      updateCardioEstimate();
+    });
+  });
+  document.getElementById('form-cardio').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const actKey = CARDIO_ACTIVITIES[document.getElementById('cardio-activity').value]
+      ? document.getElementById('cardio-activity').value
+      : 'caminadora';
+    const minutes = parseDecimal(document.getElementById('cardio-minutes').value);
+    if (!Number.isFinite(minutes) || minutes <= 0) {
+      showToast('Ingresa una duración mayor a 0 minutos', true);
+      return;
+    }
+    const distRaw = document.getElementById('cardio-distance').value.trim();
+    const distNum = distRaw === '' ? null : parseDecimal(distRaw);
+    const distanceKm = Number.isFinite(distNum) && distNum > 0 ? Number(distNum.toFixed(2)) : null;
+    const act = CARDIO_ACTIVITIES[actKey];
+    const met = act.mets[activeCardioIntensity] || act.mets.media;
+    const weightUsedKg = state.profile.weightKg && state.profile.weightKg > 0 ? state.profile.weightKg : 70;
+    const roundedMins = clamp(Math.round(minutes), 1, 600);
+    const kcal = Math.round(met * weightUsedKg * (roundedMins / 60));
+    const dateStr = state.draft.date || toLocalISODate();
+
+    if (!Array.isArray(state.cardioSessions)) state.cardioSessions = [];
+    state.cardioSessions.push({
+      id: uid('cardio'),
+      date: dateStr,
+      activity: actKey,
+      activityLabel: act.label,
+      minutes: roundedMins,
+      intensity: activeCardioIntensity,
+      distanceKm,
+      met,
+      weightUsedKg,
+      kcal,
+      createdAt: Date.now()
+    });
+    saveState();
+    setSelectedCalendarDate(dateStr);
+    document.getElementById('cardio-minutes').value = '';
+    document.getElementById('cardio-distance').value = '';
+    renderCardioPanel();
+    showToast(`Cardio guardado (~${fmtNum(kcal, 0)} kcal)`);
+  });
+  document.getElementById('cardio-day-list').addEventListener('click', (e) => {
+    const editBtn = e.target.closest('[data-edit-cardio]');
+    if (editBtn) {
+      openEditCardioModal(editBtn.dataset.editCardio);
+      return;
+    }
+    const delBtn = e.target.closest('[data-delete-cardio]');
+    if (!delBtn) return;
+    const cid = delBtn.dataset.deleteCardio;
+    askConfirm('Eliminar cardio', 'Se eliminará este registro de cardio.', () => {
+      state.cardioSessions = (state.cardioSessions || []).filter((c) => c.id !== cid);
+      saveState();
+      renderCardioPanel();
+      showToast('Cardio eliminado');
+    }, 'Eliminar');
+  });
+
+  // Modal Editar registro de Cardio
+  document.getElementById('edit-cardio-activity').addEventListener('change', updateEditCardioEstimate);
+  document.getElementById('edit-cardio-minutes').addEventListener('input', updateEditCardioEstimate);
+  document.querySelectorAll('[data-edit-cardio-intensity]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setEditCardioIntensity(btn.dataset.editCardioIntensity);
+      document.querySelectorAll('[data-edit-cardio-intensity]').forEach((b) => {
+        const act = b.dataset.editCardioIntensity === editCardioIntensity;
+        b.classList.toggle('is-active', act);
+        b.setAttribute('aria-pressed', String(act));
+      });
+      updateEditCardioEstimate();
+    });
+  });
+  document.getElementById('form-cardio-edit').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const cid = document.getElementById('edit-cardio-id').value;
+    const idx = (state.cardioSessions || []).findIndex((c) => c.id === cid);
+    if (idx < 0) return;
+    const minutes = parseDecimal(document.getElementById('edit-cardio-minutes').value);
+    if (!Number.isFinite(minutes) || minutes <= 0) {
+      showToast('Ingresa una duración mayor a 0 minutos', true);
+      return;
+    }
+    const dateVal = document.getElementById('edit-cardio-date').value;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateVal)) {
+      showToast('Selecciona una fecha válida', true);
+      return;
+    }
+    const actKey = CARDIO_ACTIVITIES[document.getElementById('edit-cardio-activity').value]
+      ? document.getElementById('edit-cardio-activity').value
+      : 'caminadora';
+    const act = CARDIO_ACTIVITIES[actKey];
+    const met = act.mets[editCardioIntensity] || act.mets.media;
+    const weightUsedKg = state.profile.weightKg && state.profile.weightKg > 0 ? state.profile.weightKg : 70;
+    const roundedMins = clamp(Math.round(minutes), 1, 600);
+    const distRaw = document.getElementById('edit-cardio-distance').value.trim();
+    const distNum = distRaw === '' ? null : parseDecimal(distRaw);
+    const distanceKm = Number.isFinite(distNum) && distNum > 0 ? Number(distNum.toFixed(2)) : null;
+    const kcal = Math.round(met * weightUsedKg * (roundedMins / 60));
+
+    state.cardioSessions[idx] = {
+      ...state.cardioSessions[idx],
+      date: dateVal,
+      activity: actKey,
+      activityLabel: act.label,
+      minutes: roundedMins,
+      intensity: editCardioIntensity,
+      distanceKm,
+      met,
+      weightUsedKg,
+      kcal
+    };
+    saveState();
+    closeDialog(document.getElementById('modal-cardio-edit'));
+    hooks.refreshAll();
+    if (activeTab === 'entrenar' && activeTrainMode === 'cardio') renderCardioPanel();
+    showToast('Cardio actualizado');
+  });
+
+  // Guía rápida de RIR (?) desde tabla de series y modal de editar ejercicio
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-action="open-rir-guide"]')) {
+      openDialog('modal-rir-guide');
+    }
+  });
+
+  document.getElementById('routine-select').addEventListener('change', (e) => {
+    requestRoutineSwitch(e.target.value, e.target);
+  });
+
+  document.getElementById('btn-routine-guide').addEventListener('click', openRoutineGuideModal);
+  document.getElementById('btn-apply-routine').addEventListener('click', () => {
+    applyActiveRoutineObjectives(document.getElementById('routine-load-exercises').checked);
+  });
+
+  document.getElementById('btn-timer-toggle').addEventListener('click', () => {
+    if (restTimer.running) pauseRestTimer();
+    else startRestTimer();
+  });
+  document.getElementById('btn-timer-minus15').addEventListener('click', () => adjustTimerSeconds(-15));
+  document.getElementById('btn-timer-plus15').addEventListener('click', () => adjustTimerSeconds(15));
+  document.getElementById('btn-timer-reset').addEventListener('click', () => setTimerPreset(restTimer.preset));
+  document.querySelectorAll('.preset-btn').forEach((btn) => {
+    btn.addEventListener('click', () => setTimerPreset(Number(btn.dataset.preset)));
+  });
+  document.getElementById('auto-rest').addEventListener('change', (e) => {
+    state.settings.autoRestTimer = e.target.checked;
+    saveState();
+  });
+
+  document.getElementById('train-date').addEventListener('change', (e) => {
+    state.draft.date = e.target.value || toLocalISODate();
+    saveState();
+    updateTrainSummaryBars();
+  });
+
+  document.getElementById('btn-train-back-today').addEventListener('click', () => {
+    const todayISO = toLocalISODate();
+    state.draft.date = todayISO;
+    document.getElementById('train-date').value = todayISO;
+    saveState();
+    renderTrainView();
+    showToast('Volviste a hoy');
+  });
+
+  document.getElementById('groups-list').addEventListener('click', (e) => {
+    const card = e.target.closest('[data-group-id]');
+    if (!card) return;
+    state.draft.activeGroupId = card.dataset.groupId;
+    saveState();
+    renderTrainView();
+  });
+
+  document.getElementById('btn-add-group').addEventListener('click', openGroupPicker);
+  document.getElementById('btn-manage-groups').addEventListener('click', () => {
+    const grp = getGroupById(state.draft.activeGroupId);
+    if (grp) openGroupEditModal(grp);
+    else openGroupPicker();
+  });
+
+  document.getElementById('group-picker-search').addEventListener('input', (e) => renderGroupPickerList(e.target.value));
+  document.getElementById('group-picker-list').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-preset-group]');
+    if (!btn || btn.disabled) return;
+    const preset = GROUP_PRESETS.find((p) => p.name === btn.dataset.presetGroup);
+    if (!preset) return;
+    const newGrp = { id: uid('grp'), name: preset.name, muscle: preset.muscle };
+    state.groups.push(newGrp);
+    state.draft.activeGroupId = newGrp.id;
+    saveState();
+    closeDialog(document.getElementById('modal-group-picker'));
+    renderTrainView();
+    showToast(`Grupo "${preset.name}" añadido`);
+  });
+
+  document.getElementById('btn-new-custom-group').addEventListener('click', () => {
+    const q = document.getElementById('group-picker-search').value.trim();
+    closeDialog(document.getElementById('modal-group-picker'));
+    openGroupEditModal(null, q);
+  });
+
+  document.getElementById('group-muscle').addEventListener('change', (e) => {
+    document.getElementById('group-svg-preview').innerHTML = muscleThumbHtml(e.target.value, '', 'Vista previa');
+  });
+
+  document.getElementById('form-group').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const id = document.getElementById('group-id').value;
+    const name = document.getElementById('group-name').value.trim();
+    const muscle = document.getElementById('group-muscle').value || 'fullbody';
+    if (!name) {
+      showToast('Escribe un nombre para el grupo', true);
+      return;
+    }
+    if (id) {
+      const grp = getGroupById(id);
+      if (grp) { grp.name = name; grp.muscle = muscle; }
+      showToast('Grupo actualizado');
+    } else {
+      const ng = { id: uid('grp'), name, muscle };
+      state.groups.push(ng);
+      state.draft.activeGroupId = ng.id;
+      showToast(`Grupo "${name}" creado`);
+    }
+    saveState();
+    closeDialog(document.getElementById('modal-group'));
+    hooks.refreshAll();
+  });
+
+  document.getElementById('btn-delete-group').addEventListener('click', () => {
+    const id = document.getElementById('group-id').value;
+    const grp = getGroupById(id);
+    if (!grp) return;
+    const count = state.exercises.filter((x) => x.groupId === id).length;
+    askConfirm(
+      'Eliminar grupo',
+      count > 0 ? `Se eliminará "${grp.name}" y sus ${count} ejercicio(s). El historial guardado se conserva.` : `¿Eliminar el grupo "${grp.name}"?`,
+      () => {
+        const removedIds = state.exercises.filter((x) => x.groupId === id).map((x) => x.id);
+        state.groups = state.groups.filter((g) => g.id !== id);
+        state.exercises = state.exercises.filter((x) => x.groupId !== id);
+        removedIds.forEach((exId) => delete state.draft.setsByExercise[exId]);
+        state.draft.activeGroupId = state.groups[0]?.id || '';
+        saveState();
+        closeDialog(document.getElementById('modal-group'));
+        hooks.refreshAll();
+        showToast('Grupo eliminado');
+      },
+      'Eliminar'
+    );
+  });
+
+  document.getElementById('btn-add-exercise').addEventListener('click', openExercisePicker);
+  document.getElementById('exercise-picker-search').addEventListener('input', (e) => renderExercisePickerList(e.target.value));
+
+  document.getElementById('exercise-picker-list').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-catalog-id]');
+    if (!btn || btn.disabled) return;
+    const cat = CATALOG_BY_ID.get(btn.dataset.catalogId);
+    if (!cat) return;
+    const r = ROUTINES[normalizeRoutineId(state.settings.activeRoutine)] || ROUTINES.ppl_ul;
+    const defaultReps = (cat.muscleKey === 'abdomen' || cat.muscleKey === 'pantorrillas') ? '12-15' : '8-12';
+    state.exercises.push({
+      id: uid('ex'),
+      groupId: state.draft.activeGroupId,
+      name: cat.name,
+      targetSets: r.sets,
+      targetReps: r.reps === '6-10 / 8-15' ? defaultReps : r.reps,
+      targetRir: r.rir,
+      dayLabel: '',
+      catalogId: cat.id,
+      technique: null,
+      videoUrl: ''
+    });
+    saveState();
+    closeDialog(document.getElementById('modal-exercise-picker'));
+    hooks.refreshAll();
+    showToast(`"${cat.name}" añadido`);
+  });
+
+  document.getElementById('btn-new-custom-exercise').addEventListener('click', () => {
+    const q = document.getElementById('exercise-picker-search').value.trim();
+    closeDialog(document.getElementById('modal-exercise-picker'));
+    openExerciseEditModal(null, q);
+  });
+
+  document.getElementById('form-exercise').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const id = document.getElementById('exercise-id').value;
+    const name = document.getElementById('exercise-name').value.trim();
+    const groupId = document.getElementById('exercise-group').value;
+    const targetSets = clamp(parseInt(document.getElementById('exercise-sets').value, 10) || 3, 1, 15);
+    const targetReps = document.getElementById('exercise-reps').value.trim() || '8-12';
+    const targetRir = document.getElementById('exercise-rir').value.trim() || '1-2';
+    if (!name || !groupId) {
+      showToast('Completa nombre y grupo', true);
+      return;
+    }
+
+    const isUnilateral = Boolean(document.getElementById('exercise-unilateral')?.checked);
+    const cat = CATALOG_BY_NAME.get(normalizeText(name)) || null;
+    const commitExerciseSave = (finalGroupId) => {
+      setLastExerciseMismatchKey('');
+      if (id) {
+        const ex = state.exercises.find((x) => x.id === id);
+        if (ex) {
+          const turnedOnUni = isUnilateral && !ex.unilateral;
+          ex.name = name;
+          ex.groupId = finalGroupId;
+          ex.targetSets = targetSets;
+          ex.targetReps = targetReps;
+          ex.targetRir = targetRir;
+          ex.unilateral = isUnilateral;
+          // Actualiza catalogId según coincidencia real; null si es nombre personalizado
+          ex.catalogId = cat ? cat.id : null;
+          const ds = ensureDraftSets(ex);
+          if (turnedOnUni) {
+            ds.forEach((s) => {
+              if (s.weightLeftKg === undefined && s.weightKg !== null) s.weightLeftKg = s.weightKg;
+              if (s.repsLeft === undefined && s.reps !== null) s.repsLeft = s.reps;
+              if (s.rirLeft === undefined && s.rir !== null) s.rirLeft = s.rir;
+            });
+          }
+          while (ds.length < targetSets) ds.push({ weightKg: null, reps: null, rir: null, note: '', done: false });
+        }
+        state.draft.activeGroupId = finalGroupId;
+        showToast('Ejercicio actualizado');
+      } else {
+        state.exercises.push({
+          id: uid('ex'),
+          groupId: finalGroupId,
+          name,
+          targetSets,
+          targetReps,
+          targetRir,
+          catalogId: cat ? cat.id : null,
+          unilateral: isUnilateral,
+          technique: null,
+          videoUrl: ''
+        });
+        state.draft.activeGroupId = finalGroupId;
+        showToast('Ejercicio creado');
+      }
+      saveState();
+      closeDialog(document.getElementById('modal-exercise'));
+      hooks.refreshAll();
+    };
+
+    const targetGroup = getGroupById(groupId);
+    const allowedKeys = getAllowedCatalogKeysForGroup(targetGroup);
+    const mismatchKey = `${id || 'new'}|${normalizeText(name)}|${groupId}`;
+
+    if (cat && targetGroup && !allowedKeys.includes(cat.muscleKey) && lastExerciseMismatchKey !== mismatchKey) {
+      const expectedLabel = MUSCLE_LABELS[cat.muscleKey] || cat.muscleKey;
+      const existingDest = state.groups.find((g) => resolveCanonicalMuscleKey(g.muscle, g.name) === cat.muscleKey)
+        || (cat.muscleKey === 'hombro-posterior'
+          ? state.groups.find((g) => resolveCanonicalMuscleKey(g.muscle, g.name) === 'hombros')
+          : null);
+      const destName = existingDest ? existingDest.name : expectedLabel;
+      setLastExerciseMismatchKey(mismatchKey);
+
+      askConfirm(
+        'Grupo muscular distinto',
+        `"${cat.name}" pertenece a ${expectedLabel}. ¿Moverlo a ${destName} automáticamente?`,
+        () => {
+          let finalGroup = existingDest;
+          if (!finalGroup) {
+            finalGroup = { id: uid('grp'), name: expectedLabel, muscle: cat.muscleKey };
+            state.groups.push(finalGroup);
+          }
+          commitExerciseSave(finalGroup.id);
+        },
+        'Mover y guardar'
+      );
+      return;
+    }
+
+    commitExerciseSave(groupId);
+  });
+
+  // Delegación en ejercicios
+  const exerciseListEl = document.getElementById('exercise-list');
+  exerciseListEl.addEventListener('input', (e) => {
+    const target = e.target;
+    const row = target.closest('.set-row');
+    if (!row) return;
+    const field = target.dataset.field;
+    if (!field || field === 'done') return;
+    const exId = row.dataset.exId;
+    const idx = Number(row.dataset.setIdx);
+    const ex = state.exercises.find((x) => x.id === exId);
+    if (!ex) return;
+    const sets = ensureDraftSets(ex);
+    if (!sets[idx]) return;
+
+    if (field === 'weight') sets[idx].weightKg = target.value === '' ? null : fromDisplayWeight(target.value);
+    else if (field === 'weightLeft') sets[idx].weightLeftKg = target.value === '' ? null : fromDisplayWeight(target.value);
+    else if (field === 'weightRight') sets[idx].weightRightKg = target.value === '' ? null : fromDisplayWeight(target.value);
+    else if (field === 'reps') {
+      const r = parseDecimal(target.value);
+      sets[idx].reps = Number.isFinite(r) && r >= 0 ? Math.round(r) : null;
+    } else if (field === 'repsLeft') {
+      const r = parseDecimal(target.value);
+      sets[idx].repsLeft = Number.isFinite(r) && r >= 0 ? Math.round(r) : null;
+    } else if (field === 'repsRight') {
+      const r = parseDecimal(target.value);
+      sets[idx].repsRight = Number.isFinite(r) && r >= 0 ? Math.round(r) : null;
+    } else if (field === 'rir') {
+      const rir = parseDecimal(target.value);
+      sets[idx].rir = Number.isFinite(rir) && rir >= 0 ? Math.round(rir) : null;
+    } else if (field === 'rirLeft') {
+      const rir = parseDecimal(target.value);
+      sets[idx].rirLeft = Number.isFinite(rir) && rir >= 0 ? Math.round(rir) : null;
+    } else if (field === 'rirRight') {
+      const rir = parseDecimal(target.value);
+      sets[idx].rirRight = Number.isFinite(rir) && rir >= 0 ? Math.round(rir) : null;
+    } else if (field === 'note') {
+      sets[idx].note = target.value;
+    }
+
+    saveState();
+    updateTrainSummaryBars();
+    const volLbl = document.querySelector(`[data-vol-label="${CSS.escape(exId)}"]`);
+    if (volLbl) {
+      const st = computeExerciseDraftStats(exId);
+      volLbl.textContent = `${st.doneCount}/${sets.length} · ${formatVolume(st.volKg)}`;
+    }
+  });
+
+  exerciseListEl.addEventListener('change', (e) => {
+    const target = e.target;
+    if (target.dataset.field !== 'done') return;
+    const row = target.closest('.set-row');
+    if (!row) return;
+    const exId = row.dataset.exId;
+    const idx = Number(row.dataset.setIdx);
+    const ex = state.exercises.find((x) => x.id === exId);
+    if (!ex) return;
+    const sets = ensureDraftSets(ex);
+    if (!sets[idx]) return;
+    sets[idx].done = target.checked;
+    row.classList.toggle('is-done', target.checked);
+    saveState();
+    updateTrainSummaryBars();
+    const volLbl = document.querySelector(`[data-vol-label="${CSS.escape(exId)}"]`);
+    if (volLbl) {
+      const st = computeExerciseDraftStats(exId);
+      volLbl.textContent = `${st.doneCount}/${sets.length} · ${formatVolume(st.volKg)}`;
+    }
+    if (target.checked && state.settings.autoRestTimer) startRestTimer(state.settings.restPreset || 90);
+  });
+
+  exerciseListEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-action]');
+    if (!btn) return;
+    const action = btn.dataset.action;
+
+    if (action === 'copy-l-to-r') {
+      const row = btn.closest('.set-row');
+      if (!row) return;
+      const ex = state.exercises.find((x) => x.id === row.dataset.exId);
+      if (!ex) return;
+      const sets = ensureDraftSets(ex);
+      const idx = Number(row.dataset.setIdx);
+      const s = sets[idx];
+      if (!s) return;
+      s.weightRightKg = s.weightLeftKg !== undefined ? s.weightLeftKg : null;
+      s.repsRight = s.repsLeft !== undefined ? s.repsLeft : null;
+      s.rirRight = s.rirLeft !== undefined ? s.rirLeft : null;
+      saveState();
+      renderTrainView();
+      showToast('Lado izquierdo copiado al derecho');
+      return;
+    }
+
+    if (action === 'copy-prev') {
+      const row = btn.closest('.set-row');
+      if (!row) return;
+      const ex = state.exercises.find((x) => x.id === row.dataset.exId);
+      if (!ex) return;
+      const sets = ensureDraftSets(ex);
+      const idx = Number(row.dataset.setIdx);
+      if (ex.unilateral && btn.dataset.prevUni === '1') {
+        sets[idx].weightLeftKg = parseDecimal(btn.dataset.prevWl);
+        sets[idx].repsLeft = Math.round(parseDecimal(btn.dataset.prevRl) || 0);
+        sets[idx].weightRightKg = parseDecimal(btn.dataset.prevWr);
+        sets[idx].repsRight = Math.round(parseDecimal(btn.dataset.prevRr) || 0);
+      } else {
+        const wKg = parseDecimal(btn.dataset.prevWeightKg);
+        const r = parseDecimal(btn.dataset.prevReps);
+        if (ex.unilateral) {
+          sets[idx].weightLeftKg = Number.isFinite(wKg) ? wKg : null;
+          sets[idx].repsLeft = Number.isFinite(r) ? Math.round(r) : null;
+          sets[idx].weightRightKg = Number.isFinite(wKg) ? wKg : null;
+          sets[idx].repsRight = Number.isFinite(r) ? Math.round(r) : null;
+        } else {
+          sets[idx].weightKg = Number.isFinite(wKg) ? wKg : null;
+          sets[idx].reps = Number.isFinite(r) ? Math.round(r) : null;
+        }
+      }
+      saveState();
+      renderTrainView();
+      showToast('Registro previo copiado');
+      return;
+    }
+
+    const exId = btn.dataset.exId;
+    const ex = state.exercises.find((x) => x.id === exId);
+    if (!ex) return;
+
+    if (action === 'view-technique') openTechniqueModal(exId);
+    else if (action === 'edit-exercise') openExerciseEditModal(ex);
+    else if (action === 'delete-exercise') {
+      askConfirm('Eliminar ejercicio', `¿Eliminar "${ex.name}"? El historial previo se conserva.`, () => {
+        state.exercises = state.exercises.filter((x) => x.id !== exId);
+        delete state.draft.setsByExercise[exId];
+        saveState();
+        hooks.refreshAll();
+        showToast('Ejercicio eliminado');
+      }, 'Eliminar');
+    } else if (action === 'add-set') {
+      const sets = ensureDraftSets(ex);
+      const last = sets[sets.length - 1];
+      sets.push({ weightKg: last ? last.weightKg : null, reps: last ? last.reps : null, rir: null, note: '', done: false });
+      saveState();
+      renderTrainView();
+    } else if (action === 'remove-set') {
+      const sets = ensureDraftSets(ex);
+      if (sets.length > 1) { sets.pop(); saveState(); renderTrainView(); }
+    }
+  });
+
+  document.getElementById('btn-save-session').addEventListener('click', () => saveCurrentSession(false));
+  document.getElementById('btn-finish-workout').addEventListener('click', () => saveCurrentSession(true));
+
+  // --- Modal Técnica ---
+  document.getElementById('btn-tech-play-toggle').addEventListener('click', () => {
+    if (!techAnim.images) return;
+    techAnim.playing = !techAnim.playing;
+    if (techAnim.playing) startTechAnim();
+    else stopTechAnimInterval();
+    updateTechAnimFrame();
+  });
+
+  document.getElementById('btn-tech-edit-toggle').addEventListener('click', () => {
+    document.getElementById('tech-points').hidden = true;
+    document.getElementById('form-tech-edit').hidden = false;
+  });
+  document.getElementById('btn-tech-cancel').addEventListener('click', () => {
+    document.getElementById('form-tech-edit').hidden = true;
+    document.getElementById('tech-points').hidden = false;
+  });
+  document.getElementById('form-tech-edit').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const ex = state.exercises.find((x) => x.id === activeTechniqueExerciseId);
+    if (!ex) return;
+    ex.technique = {
+      setup: document.getElementById('tech-setup').value.trim(),
+      execution: document.getElementById('tech-execution').value.trim(),
+      tip: document.getElementById('tech-tip').value.trim()
+    };
+    saveState();
+    openTechniqueModal(ex.id);
+    showToast('Guía de técnica guardada');
+  });
+
+  document.getElementById('form-tech-url').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const ex = state.exercises.find((x) => x.id === activeTechniqueExerciseId);
+    if (!ex) return;
+    const rawUrl = document.getElementById('tech-video-url').value.trim();
+    if (!rawUrl) {
+      ex.videoUrl = '';
+      saveState();
+      renderSavedVideoCard('');
+      showToast('Enlace eliminado');
+      return;
+    }
+    const info = detectVideoPlatform(rawUrl);
+    if (!info) {
+      showToast('Usa un link https de YouTube, TikTok o Instagram', true);
+      return;
+    }
+    ex.videoUrl = info.url;
+    saveState();
+    renderSavedVideoCard(info.url);
+    showToast(`Video de ${info.platform} guardado`);
+  });
+
+  document.getElementById('btn-tech-delete-url').addEventListener('click', () => {
+    const ex = state.exercises.find((x) => x.id === activeTechniqueExerciseId);
+    if (!ex) return;
+    ex.videoUrl = '';
+    document.getElementById('tech-video-url').value = '';
+    saveState();
+    renderSavedVideoCard('');
+    showToast('Enlace eliminado');
+  });
+
+
+}
