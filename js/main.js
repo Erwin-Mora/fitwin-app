@@ -7,7 +7,7 @@ import {
 } from './utils.js';
 import {
   state, activeTab, activeNutritionTab, activeProgressTab, activeCalendarSubTab,
-  activeTrainMode, activeCustomSelectId, sessionQuoteIndex, splashTimeoutId, splashDismissed,
+  activeTrainMode, activeCustomSelectId, activeTechniqueExerciseId, sessionQuoteIndex, splashTimeoutId, splashDismissed,
   setActiveTab, setActiveNutritionTab, setActiveProgressTab, setActiveCalendarSubTab,
   setActiveTrainMode, setSessionQuoteIndex, setSplashTimeoutId, setSplashDismissed,
   setActiveCustomSelectId, saveState, applyTheme, renderHeaderAvatar, syncUnitButtonsUI,
@@ -17,14 +17,14 @@ import { renderHomeView, syncDraftDateToTodayIfClean, refreshTimeSensitiveUI, bi
 import {
   renderTrainView, setTrainMode, renderCardioPanel, updateTimerUI, setTimerPreset,
   updateTrainSummaryBars, startGlobalThumbAnimator, stopTechAnimInterval,
-  openRoutineGuideModal, openEditCardioModal, bindWorkoutEvents
+  openRoutineGuideModal, openEditCardioModal, openTechniqueModal, bindWorkoutEvents
 } from './workout.js';
 import {
   loadFoodDatabase, renderNutritionView, setNutritionSubTab, openMealModal,
   renderCalculatorResults, bindNutritionEvents
 } from './nutrition.js';
 import {
-  loadProgressPhotos, renderProgressView, setProgressSubTab, openEditSessionModal,
+  loadProgressPhotos, renderProgressView, renderMuscleRecoveryCard, setProgressSubTab, openEditSessionModal,
   openEditDayModal, populateCompareSelects, renderPhotoCompareContent, bindProgressEvents
 } from './progress.js';
 import { renderCalendarView, renderCalendarDayDetail, bindCalendarEvents } from './calendar.js';
@@ -74,6 +74,22 @@ function refreshAll() {
   if (activeTab === 'progreso') renderProgressView();
   if (activeTab === 'nutricion') renderNutritionView();
   if (activeTab === 'calendario') renderCalendarView();
+}
+
+function refreshMuscleViews() {
+  renderHomeView();
+  renderTrainView();
+  renderMuscleRecoveryCard();
+  const techDlg = document.getElementById('modal-technique');
+  if (techDlg && techDlg.open && activeTechniqueExerciseId) {
+    openTechniqueModal(activeTechniqueExerciseId);
+  }
+  const grpDlg = document.getElementById('modal-group');
+  const grpMuscle = document.getElementById('group-muscle');
+  const grpPrev = document.getElementById('group-svg-preview');
+  if (grpDlg && grpDlg.open && grpMuscle && grpPrev) {
+    grpMuscle.dispatchEvent(new Event('change'));
+  }
 }
 
 
@@ -162,6 +178,7 @@ utilsHooks.setActiveCustomSelectId = setActiveCustomSelectId;
 utilsHooks.stopTechAnimInterval = stopTechAnimInterval;
 
 hooks.refreshAll = refreshAll;
+hooks.refreshMuscleViews = refreshMuscleViews;
 hooks.switchTab = switchTab;
 hooks.setTrainMode = setTrainMode;
 hooks.setProgressSubTab = setProgressSubTab;

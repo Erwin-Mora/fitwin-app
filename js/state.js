@@ -45,7 +45,8 @@ export const hooks = {
   loadFoodDatabase: () => {},
   loadProgressPhotos: () => {},
   setTimerPreset: () => {},
-  updateTimerUI: () => {}
+  updateTimerUI: () => {},
+  refreshMuscleViews: () => {}
 };
 // -------------------- Construcción limpia de plantilla según rutina --------------------
 export function buildRoutineTemplate(routineId) {

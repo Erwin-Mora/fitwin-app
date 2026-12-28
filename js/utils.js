@@ -158,14 +158,31 @@ export function resolveCanonicalMuscleKey(muscle, groupName = '') {
   return 'fullbody';
 }
 
-export function getMuscleImage(muscle, groupName = '') {
+export function isFemaleProfile(profileObj = utilsHooks.getState()?.profile) {
+  const s = String(profileObj?.sex || '').trim().toLowerCase();
+  return s === 'm' || s === 'f' || s === 'mujer' || s === 'female';
+}
+
+export function getMuscleFallbackImage(muscle, groupName = '') {
   const key = resolveCanonicalMuscleKey(muscle, groupName);
   return MUSCLE_IMAGE_MAP[key] || MUSCLE_IMAGE_MAP.fullbody;
 }
 
+export function getMuscleImage(muscle, groupName = '') {
+  const malePath = getMuscleFallbackImage(muscle, groupName);
+  return isFemaleProfile()
+    ? malePath.replace('assets/muscles/', 'assets/muscles-f/')
+    : malePath;
+}
+
+export function muscleImgOnErrorAttr(muscle, groupName = '') {
+  const maleSrc = getMuscleFallbackImage(muscle, groupName);
+  return `if(this.dataset.fb!=='1'){this.dataset.fb='1';this.src='${maleSrc}';}else{this.onerror=null;this.src='assets/muscles/fullbody.jpeg';}`;
+}
+
 export function muscleThumbHtml(muscle, cls = 'group-card-img', alt = '') {
   const src = getMuscleImage(muscle, alt);
-  return `<img src="${src}" alt="${escapeHtml(alt)}" class="${cls}" loading="lazy" onerror="this.src='assets/muscles/fullbody.jpeg';">`;
+  return `<img src="${src}" alt="${escapeHtml(alt)}" class="${cls}" loading="lazy" onerror="${muscleImgOnErrorAttr(muscle, alt)}">`;
 }
 
 // -------------------- Índice plano del catálogo de ejercicios --------------------
@@ -561,7 +578,7 @@ export function renderCustomSelectOptions(query = '') {
     }
     const isSelected = opt.value === currentVal;
     const thumb = cfg.showMuscleThumb
-      ? `<img src="${getMuscleImage(opt.value)}" alt="" class="sheet-option-thumb" loading="lazy">`
+      ? `<img src="${getMuscleImage(opt.value)}" alt="" class="sheet-option-thumb" loading="lazy" onerror="${muscleImgOnErrorAttr(opt.value)}">`
       : '';
     matchCount += 1;
     return `

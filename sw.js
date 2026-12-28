@@ -5,8 +5,8 @@
    Al publicar cambios en GitHub Pages, incrementa CACHE_NAME.
    ========================================================== */
 
-const CACHE_NAME = 'fitwin-cache-v3.9.4';
-const ASSETS_CACHE = 'fitwin-assets-v1';
+const CACHE_NAME = 'fitwin-cache-v3.9.5';
+const ASSETS_CACHE = 'fitwin-assets-v2';
 const EX_IMG_CACHE = 'fitwin-ex-img-v1';
 
 const CORE_ASSETS = [
@@ -52,7 +52,22 @@ const MUSCLE_ASSETS = [
   './assets/muscles/isquiotibiales.jpeg',
   './assets/muscles/gluteos.jpeg',
   './assets/muscles/pantorrillas.jpeg',
-  './assets/muscles/fullbody.jpeg'
+  './assets/muscles/fullbody.jpeg',
+  './assets/muscles-f/pecho.jpeg',
+  './assets/muscles-f/espalda.jpeg',
+  './assets/muscles-f/hombros.jpeg',
+  './assets/muscles-f/hombro-posterior.jpeg',
+  './assets/muscles-f/trapecio.jpeg',
+  './assets/muscles-f/lumbar.jpeg',
+  './assets/muscles-f/biceps.jpeg',
+  './assets/muscles-f/triceps.jpeg',
+  './assets/muscles-f/antebrazos.jpeg',
+  './assets/muscles-f/abdomen.jpeg',
+  './assets/muscles-f/cuadriceps.jpeg',
+  './assets/muscles-f/isquiotibiales.jpeg',
+  './assets/muscles-f/gluteos.jpeg',
+  './assets/muscles-f/pantorrillas.jpeg',
+  './assets/muscles-f/fullbody.jpeg'
 ];
 
 self.addEventListener('install', (event) => {
@@ -121,8 +136,8 @@ self.addEventListener('fetch', (event) => {
 
   if (url.origin !== self.location.origin) return;
 
-  // Ilustraciones musculares locales: caché independiente ASSETS_CACHE (cache-first)
-  if (url.pathname.includes('/assets/muscles/')) {
+  // Ilustraciones musculares locales (M/F): caché independiente ASSETS_CACHE (cache-first)
+  if (url.pathname.includes('/assets/muscles/') || url.pathname.includes('/assets/muscles-f/')) {
     event.respondWith(
       caches.open(ASSETS_CACHE).then((cache) =>
         cache.match(request).then((cached) => {

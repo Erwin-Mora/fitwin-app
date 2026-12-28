@@ -197,6 +197,7 @@ export function finishOnboarding(skipped = false) {
   saveState();
   document.getElementById('onboarding-overlay').hidden = true;
   hooks.switchTab('inicio');
+  hooks.refreshMuscleViews();
 }
 
 // ==========================================================
@@ -390,6 +391,7 @@ export function bindOnboardingAndProfileEvents() {
     saveState();
     renderProfileImcBadge();
     hooks.refreshAll();
+    hooks.refreshMuscleViews();
     showToast('Perfil guardado');
   });
 

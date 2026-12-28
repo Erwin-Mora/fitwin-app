@@ -13,10 +13,10 @@
   - Modo claro funcional mediante variables CSS (`data-theme="light"`).
 - Regla estricta de **cero emojis**: no usar emojis del sistema en ninguna parte de la interfaz (navegación, títulos, botones, toasts, modales ni calendario). Usar únicamente íconos vectoriales SVG inline finos y monocromáticos (`stroke-width="1.75"`, `fill="none"`, `stroke="currentColor"`).
 - Protecciones obligatorias de UX móvil (`v3.8.4`): `<dialog tabindex="-1">` sin `.focus()` automático en inputs al abrir modales, y bloqueo centralizado con `syncModalScrollLock()`.
-- Al terminar cambios importantes, actualizar `README.md` y subir `CACHE_NAME` en `sw.js` (manteniendo `ASSETS_CACHE = 'fitwin-assets-v1'` intacto).
-- Código limpio, bien comentado y sin modificar archivos de recursos que no se pidan (`assets/muscles/*`, `data/foods.json`).
+- Al terminar cambios importantes, actualizar `README.md` y subir `CACHE_NAME` en `sw.js` (manteniendo `ASSETS_CACHE = 'fitwin-assets-v2'` intacto salvo que cambien imágenes musculares).
+- Código limpio, bien comentado y sin modificar archivos de recursos que no se pidan (`assets/muscles/*`, `assets/muscles-f/*`, `data/foods.json`).
 
-## Mapa de arquitectura modular (`v3.9.4`)
+## Mapa de arquitectura modular (`v3.9.5`)
 
 ```text
 index.html              Shell semántico, 5 pestañas, splash SVG animado y modales <dialog>
@@ -49,7 +49,8 @@ data/
 └── foods.json          Base offline de 371 alimentos (platos caseros/EC de todas las regiones, comida rápida y supermercados con gramsPerUnit)
 
 assets/
-└── muscles/*.jpeg      15 ilustraciones anatómicas 1 a 1 cacheadas en ASSETS_CACHE
+├── muscles/*.jpeg      15 ilustraciones anatómicas masculinas 1 a 1 cacheadas en ASSETS_CACHE (fitwin-assets-v2)
+└── muscles-f/*.jpeg    15 ilustraciones anatómicas femeninas 1 a 1 (400×400 JPEG) cacheadas en ASSETS_CACHE (fitwin-assets-v2)
 ```
 
 > Nota `v3.9.1`: El logo vectorial simétrico `FW` (SVG inline) está unificado en el splash, barra superior, Onboarding paso 1, avatar predeterminado `logo` e íconos PWA (`icon-fw-192.png` / `icon-fw-512.png`). Se eliminaron `icon.png.jpeg` y `assets/logo.jpeg`.

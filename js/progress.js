@@ -5,7 +5,7 @@ import {
 import {
   uid, normalizeText, toLocalISODate, parseISODate, formatDateLong, formatDateMedium, formatDateShort,
   formatMonthYear, parseDecimal, fmtNum, clamp, escapeHtml, resolveCanonicalMuscleKey,
-  getMuscleImage, getExerciseCatalogEntry, CATALOG_BY_NAME, renderExerciseSetsDetailHtml,
+  getMuscleImage, muscleImgOnErrorAttr, getExerciseCatalogEntry, CATALOG_BY_NAME, renderExerciseSetsDetailHtml,
   showToast, openDialog, closeDialog, askConfirm, syncCustomSelect, unitLabel,
   toDisplayWeight, fromDisplayWeight, formatWeight, formatVolume
 } from './utils.js';
@@ -386,7 +386,7 @@ export function renderMuscleRecoveryCard() {
     const stateCls = it.pct < 50 ? 'is-low' : (it.pct < 90 ? 'is-mid' : 'is-ready');
     return `
       <div class="recovery-row">
-        <img class="recovery-thumb" src="${getMuscleImage(it.key)}" alt="${escapeHtml(it.label)}" loading="lazy">
+        <img class="recovery-thumb" src="${getMuscleImage(it.key)}" alt="${escapeHtml(it.label)}" loading="lazy" onerror="${muscleImgOnErrorAttr(it.key)}">
         <div class="recovery-main">
           <div class="recovery-top">
             <span class="recovery-name">${escapeHtml(it.label)}</span>

@@ -6,7 +6,7 @@ import {
 import {
   uid, normalizeText, toLocalISODate, formatDateMedium, formatDateShort,
   formatWeekdayDayMonth, formatMMSS, parseDecimal, fmtNum, escapeHtml, clamp,
-  detectVideoPlatform, resolveCanonicalMuscleKey, getMuscleImage, muscleThumbHtml,
+  detectVideoPlatform, resolveCanonicalMuscleKey, getMuscleImage, getMuscleFallbackImage, muscleThumbHtml,
   CATALOG_LIST, CATALOG_BY_ID, CATALOG_BY_NAME, findGroupPresetByName,
   getExerciseCatalogEntry, getExerciseAnimImages, getEffectiveTechnique,
   showToast, openDialog, closeDialog, openDatePickerModal, askConfirm, syncCustomSelect,
@@ -1078,25 +1078,37 @@ export function openTechniqueModal(exerciseId) {
   const cat = getExerciseCatalogEntry(ex);
   const muscleKey = cat ? cat.muscleKey : (grp ? resolveCanonicalMuscleKey(grp.muscle, grp.name) : 'fullbody');
   const fallbackImg = getMuscleImage(muscleKey, grp ? grp.name : '');
+  const maleFallbackImg = getMuscleFallbackImage(muscleKey, grp ? grp.name : '');
 
   document.getElementById('modal-technique-title').textContent = ex.name;
 
-  // Configurar animación 0.jpg <-> 1.jpg
+  // Configurar animación 0.jpg <-> 1.jpg con fallback seguro (femenina -> masculina -> fullbody)
   stopTechAnimInterval();
   const animImgEl = document.getElementById('tech-anim-img');
   techAnim.images = cat && cat.images ? cat.images : null;
   techAnim.phase = 0;
   techAnim.playing = true;
+  animImgEl.dataset.fbStep = '0';
   animImgEl.onerror = () => {
     stopTechAnimInterval();
     techAnim.images = null;
-    animImgEl.src = fallbackImg;
-    updateTechAnimFrame();
+    if (animImgEl.dataset.fbStep === '0') {
+      animImgEl.dataset.fbStep = '1';
+      animImgEl.src = fallbackImg;
+      updateTechAnimFrame();
+    } else if (animImgEl.dataset.fbStep === '1' && maleFallbackImg !== fallbackImg) {
+      animImgEl.dataset.fbStep = '2';
+      animImgEl.src = maleFallbackImg;
+    } else {
+      animImgEl.onerror = null;
+      animImgEl.src = 'assets/muscles/fullbody.jpeg';
+    }
   };
   if (techAnim.images) {
     updateTechAnimFrame();
     startTechAnim();
   } else {
+    animImgEl.dataset.fbStep = '1';
     animImgEl.src = fallbackImg;
     updateTechAnimFrame();
   }
