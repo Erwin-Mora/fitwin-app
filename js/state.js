@@ -191,6 +191,7 @@ export function createDefaultState() {
     nutritionGoal: { kcal: 2400, protein: 160, carbs: 260, fat: 75 },
     mealsByDate: {},
     waterByDate: {},
+    waterLogByDate: {},
     favoriteMeals: [
       { id: 'fav_avena', name: 'Avena con proteína', kcal: 430, protein: 34, carbs: 52, fat: 9 },
       { id: 'fav_pollo', name: 'Pollo con arroz', kcal: 610, protein: 48, carbs: 68, fat: 14 },
@@ -626,6 +627,18 @@ export function sanitizeState(raw) {
     }
   }
 
+  const waterLogByDate = {};
+  if (raw.waterLogByDate && typeof raw.waterLogByDate === 'object') {
+    for (const [dKey, arr] of Object.entries(raw.waterLogByDate)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dKey) || !Array.isArray(arr)) continue;
+      const clean = arr
+        .map((v) => Math.round(Number(v)))
+        .filter((v) => Number.isFinite(v) && v >= 1 && v <= 5000)
+        .slice(-40);
+      if (clean.length) waterLogByDate[dKey] = clean;
+    }
+  }
+
   return {
     version: 3,
     theme,
@@ -640,6 +653,7 @@ export function sanitizeState(raw) {
     nutritionGoal,
     mealsByDate,
     waterByDate,
+    waterLogByDate,
     favoriteMeals,
     customFoods,
     customRecipes

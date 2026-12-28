@@ -917,3 +917,92 @@ export function renderExerciseSetsDetailHtml(sets) {
   }).join('');
   return { isUnilateral: true, html: `<div class="uni-sets-list">${rows}</div>` };
 }
+
+// -------------------- Selector de fecha propio FITWIN (v3.9.4) --------------------
+let dpBound = false;
+let dpYear = new Date().getFullYear();
+let dpMonth = new Date().getMonth();
+let dpSelectedIso = '';
+let dpOnSelect = null;
+
+function renderDatePickerGrid() {
+  const titleEl = document.getElementById('dp-month-title');
+  const gridEl = document.getElementById('dp-grid');
+  if (!titleEl || !gridEl) return;
+
+  const mName = MONTHS_ES[dpMonth] || '';
+  titleEl.textContent = `${mName.charAt(0).toUpperCase()}${mName.slice(1)} ${dpYear}`;
+
+  const firstDay = new Date(dpYear, dpMonth, 1);
+  const daysInMonth = new Date(dpYear, dpMonth + 1, 0).getDate();
+  const offset = (firstDay.getDay() + 6) % 7;
+  const todayIso = toLocalISODate();
+
+  let html = '';
+  for (let i = 0; i < offset; i++) {
+    html += '<span class="dp-empty" aria-hidden="true"></span>';
+  }
+  for (let day = 1; day <= daysInMonth; day++) {
+    const iso = `${dpYear}-${String(dpMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const cls = ['dp-day'];
+    if (iso === todayIso) cls.push('is-today');
+    if (iso === dpSelectedIso) cls.push('is-selected');
+    html += `<button type="button" class="${cls.join(' ')}" data-dp-iso="${iso}" aria-label="${escapeHtml(formatDateMedium(iso))}" aria-pressed="${iso === dpSelectedIso}">${day}</button>`;
+  }
+  gridEl.innerHTML = html;
+}
+
+function commitDatePickerSelection(iso) {
+  const dlg = document.getElementById('modal-date-picker');
+  const cb = dpOnSelect;
+  dpOnSelect = null;
+  if (dlg) closeDialog(dlg);
+  if (typeof cb === 'function' && /^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+    cb(iso);
+  }
+}
+
+export function openDatePickerModal(initialIso, onSelect, title = 'Seleccionar fecha') {
+  const safeIso = /^\d{4}-\d{2}-\d{2}$/.test(initialIso || '') ? initialIso : toLocalISODate();
+  const d = parseISODate(safeIso);
+  dpYear = d.getFullYear();
+  dpMonth = d.getMonth();
+  dpSelectedIso = safeIso;
+  dpOnSelect = typeof onSelect === 'function' ? onSelect : null;
+
+  const modalTitle = document.getElementById('dp-modal-title');
+  if (modalTitle) modalTitle.textContent = title;
+
+  if (!dpBound) {
+    dpBound = true;
+    document.getElementById('dp-btn-prev')?.addEventListener('click', () => {
+      dpMonth -= 1;
+      if (dpMonth < 0) { dpMonth = 11; dpYear -= 1; }
+      renderDatePickerGrid();
+    });
+    document.getElementById('dp-btn-next')?.addEventListener('click', () => {
+      dpMonth += 1;
+      if (dpMonth > 11) { dpMonth = 0; dpYear += 1; }
+      renderDatePickerGrid();
+    });
+    document.getElementById('dp-btn-today')?.addEventListener('click', () => {
+      commitDatePickerSelection(toLocalISODate());
+    });
+    document.getElementById('dp-btn-yesterday')?.addEventListener('click', () => {
+      const y = new Date();
+      y.setDate(y.getDate() - 1);
+      commitDatePickerSelection(toLocalISODate(y));
+    });
+    document.getElementById('dp-grid')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-dp-iso]');
+      if (!btn) return;
+      commitDatePickerSelection(btn.dataset.dpIso);
+    });
+    document.getElementById('modal-date-picker')?.addEventListener('close', () => {
+      dpOnSelect = null;
+    });
+  }
+
+  renderDatePickerGrid();
+  openDialog('modal-date-picker');
+}

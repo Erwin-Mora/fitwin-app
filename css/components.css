@@ -1114,3 +1114,99 @@ dialog:focus-visible {
   border-color: rgba(101, 163, 13, 0.35);
 }
 
+/* ---------- v3.9.4: Selector de fecha propio FITWIN ---------- */
+.date-picker-modal .modal-content {
+  background: var(--card);
+  border: 1px solid #262A2E;
+}
+
+[data-theme="light"] .date-picker-modal .modal-content {
+  border-color: var(--border-strong);
+}
+
+.dp-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dp-quick-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dp-nav-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.dp-month-title {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: -0.01em;
+}
+
+.dp-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  text-align: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.dp-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.dp-empty {
+  height: 40px;
+}
+
+.dp-day {
+  height: 40px;
+  min-width: 0;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.dp-day:hover {
+  background: var(--surface);
+}
+
+.dp-day.is-today {
+  border-color: var(--border-strong);
+  color: var(--accent-fg);
+}
+
+.dp-day.is-selected {
+  background: #C8F53B;
+  border-color: #C8F53B;
+  color: #0C0D0E;
+  font-weight: 800;
+}
+
+.dp-day:focus-visible {
+  outline: none;
+  border-color: var(--accent-fg);
+}
+

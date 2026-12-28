@@ -9,7 +9,7 @@ import {
   detectVideoPlatform, resolveCanonicalMuscleKey, getMuscleImage, muscleThumbHtml,
   CATALOG_LIST, CATALOG_BY_ID, CATALOG_BY_NAME, findGroupPresetByName,
   getExerciseCatalogEntry, getExerciseAnimImages, getEffectiveTechnique,
-  showToast, openDialog, closeDialog, askConfirm, syncCustomSelect,
+  showToast, openDialog, closeDialog, openDatePickerModal, askConfirm, syncCustomSelect,
   unitLabel, toDisplayWeight, fromDisplayWeight, formatWeight, formatVolume
 } from './utils.js';
 import {
@@ -550,7 +550,6 @@ export function renderTrainView() {
   if (!visibleGroups.some((g) => g.id === state.draft.activeGroupId)) {
     state.draft.activeGroupId = visibleGroups[0]?.id || state.groups[0]?.id || '';
   }
-  document.getElementById('train-date').value = state.draft.date || toLocalISODate();
   if (activeTrainMode === 'cardio') {
     renderCardioPanel();
   }
@@ -1124,7 +1123,7 @@ export function openTechniqueModal(exerciseId) {
 
   const ytQuery = encodeURIComponent(`como hacer ${ex.name} tecnica short`).replace(/%20/g, '+');
   document.getElementById('link-tech-youtube').href = `https://www.youtube.com/results?search_query=${ytQuery}`;
-  document.getElementById('link-tech-tiktok').href = `https://www.tiktok.com/search?q=${encodeURIComponent('como hacer ' + ex.name)}`;
+  document.getElementById('link-tech-tiktok').href = `https://www.google.com/search?tbm=vid&q=${encodeURIComponent('site:tiktok.com como hacer ' + ex.name)}`;
 
   document.getElementById('tech-video-url').value = ex.videoUrl || '';
   renderSavedVideoCard(ex.videoUrl || '');
@@ -1312,16 +1311,21 @@ export function bindWorkoutEvents() {
     saveState();
   });
 
-  document.getElementById('train-date').addEventListener('change', (e) => {
-    state.draft.date = e.target.value || toLocalISODate();
-    saveState();
-    updateTrainSummaryBars();
+  document.getElementById('btn-train-date')?.addEventListener('click', () => {
+    openDatePickerModal(
+      state.draft.date || toLocalISODate(),
+      (iso) => {
+        state.draft.date = iso;
+        saveState();
+        renderTrainView();
+      },
+      'Fecha de entrenamiento'
+    );
   });
 
   document.getElementById('btn-train-back-today').addEventListener('click', () => {
     const todayISO = toLocalISODate();
     state.draft.date = todayISO;
-    document.getElementById('train-date').value = todayISO;
     saveState();
     renderTrainView();
     showToast('Volviste a hoy');

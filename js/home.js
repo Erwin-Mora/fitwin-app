@@ -3,7 +3,7 @@ import { DAILY_QUOTES, ROUTINES, normalizeRoutineId } from './constants.js';
 import {
   normalizeText, toLocalISODate, parseISODate, getMondayWeekDates, formatDateLong, formatDateShort,
   formatLiters, getGreetingPrefix, formatWeekdayDayMonth, parseDecimal, fmtNum,
-  escapeHtml, clamp, showToast, muscleThumbHtml, formatWeight
+  escapeHtml, clamp, showToast, openDialog, closeDialog, muscleThumbHtml, formatWeight
 } from './utils.js';
 import {
   state, activeTab, sessionQuoteIndex, lastHomeSessionGroupId, lastHomePrExerciseId,
@@ -151,12 +151,40 @@ export function renderHomeWaterCard(todayISO = toLocalISODate()) {
   const valEl = document.getElementById('home-water-val');
   const barEl = document.getElementById('home-water-bar');
   const minusBtn = document.getElementById('btn-water-minus');
+  const log = Array.isArray(state.waterLogByDate?.[todayISO]) ? state.waterLogByDate[todayISO] : [];
+  const lastAmount = log.length > 0 ? Math.max(1, Number(log[log.length - 1]) || 250) : 250;
   if (valEl) valEl.textContent = `${formatLiters(ml)} / ${formatLiters(goalMl)} L`;
   if (barEl) {
     barEl.style.width = `${pct}%`;
     barEl.classList.toggle('is-complete', ml >= goalMl);
   }
-  if (minusBtn) minusBtn.disabled = ml <= 0;
+  if (minusBtn) {
+    minusBtn.disabled = ml <= 0;
+    const undoAmt = ml > 0 ? Math.min(ml, lastAmount) : 0;
+    minusBtn.textContent = ml > 0 ? `Deshacer (−${undoAmt} ml)` : 'Deshacer';
+    minusBtn.setAttribute('aria-label', ml > 0 ? `Deshacer último registro de ${undoAmt} ml` : 'Deshacer último registro de agua');
+  }
+}
+
+function addWaterEntry(amountMl) {
+  const amt = Math.round(Number(amountMl));
+  if (!Number.isFinite(amt) || amt <= 0) return;
+  const safeAmt = clamp(amt, 1, 5000);
+  const todayISO = toLocalISODate();
+  if (!state.waterByDate) state.waterByDate = {};
+  if (!state.waterLogByDate) state.waterLogByDate = {};
+  const prev = Math.max(0, Number(state.waterByDate[todayISO]) || 0);
+  const goal = state.settings.waterGoalMl || 2500;
+  const next = clamp(prev + safeAmt, 0, 15000);
+  state.waterByDate[todayISO] = next;
+  if (!Array.isArray(state.waterLogByDate[todayISO])) state.waterLogByDate[todayISO] = [];
+  state.waterLogByDate[todayISO].push(safeAmt);
+  if (state.waterLogByDate[todayISO].length > 40) {
+    state.waterLogByDate[todayISO] = state.waterLogByDate[todayISO].slice(-40);
+  }
+  saveState();
+  renderHomeView();
+  if (prev < goal && next >= goal) showToast('Meta de hidratación cumplida');
 }
 
 export function getMostRecentPR() {
@@ -276,25 +304,57 @@ export function bindHomeEvents() {
     hooks.switchTab('entrenar');
   });
 
-  document.getElementById('btn-water-plus').addEventListener('click', () => {
-    const todayISO = toLocalISODate();
-    if (!state.waterByDate) state.waterByDate = {};
-    const prev = Math.max(0, Number(state.waterByDate[todayISO]) || 0);
-    const goal = state.settings.waterGoalMl || 2500;
-    const next = clamp(prev + 250, 0, 15000);
-    state.waterByDate[todayISO] = next;
-    saveState();
-    renderHomeView();
-    if (prev < goal && next >= goal) showToast('Meta de hidratación cumplida');
+  document.getElementById('home-water-card').addEventListener('click', (e) => {
+    const addBtn = e.target.closest('[data-water-add]');
+    if (!addBtn) return;
+    addWaterEntry(Number(addBtn.dataset.waterAdd));
+  });
+
+  document.getElementById('btn-water-custom')?.addEventListener('click', () => {
+    const inp = document.getElementById('water-custom-input');
+    if (inp) inp.value = '';
+    openDialog('modal-water-custom');
+  });
+
+  document.getElementById('btn-hydration-help')?.addEventListener('click', () => {
+    openDialog('modal-hydration-guide');
+  });
+
+  document.getElementById('modal-water-custom')?.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-water-chip]');
+    if (!chip) return;
+    const inp = document.getElementById('water-custom-input');
+    if (inp) inp.value = chip.dataset.waterChip;
+  });
+
+  document.getElementById('form-water-custom')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const raw = parseDecimal(document.getElementById('water-custom-input').value);
+    if (!Number.isFinite(raw) || raw < 10 || raw > 5000) {
+      showToast('Ingresa una cantidad entre 10 y 5000 ml', true);
+      return;
+    }
+    const amt = Math.round(raw);
+    addWaterEntry(amt);
+    closeDialog(document.getElementById('modal-water-custom'));
+    showToast(`+${amt} ml añadidos`);
   });
 
   document.getElementById('btn-water-minus').addEventListener('click', () => {
     const todayISO = toLocalISODate();
     if (!state.waterByDate) state.waterByDate = {};
+    if (!state.waterLogByDate) state.waterLogByDate = {};
     const prev = Math.max(0, Number(state.waterByDate[todayISO]) || 0);
-    const next = Math.max(0, prev - 250);
+    if (prev <= 0) return;
+    const log = Array.isArray(state.waterLogByDate[todayISO]) ? state.waterLogByDate[todayISO] : [];
+    const undoAmt = log.length > 0 ? Math.max(1, Number(log.pop()) || 250) : 250;
+    const next = Math.max(0, prev - undoAmt);
     if (next > 0) state.waterByDate[todayISO] = next;
-    else delete state.waterByDate[todayISO];
+    else {
+      delete state.waterByDate[todayISO];
+      delete state.waterLogByDate[todayISO];
+    }
+    if (log.length === 0 && state.waterLogByDate[todayISO]) delete state.waterLogByDate[todayISO];
     saveState();
     renderHomeView();
   });

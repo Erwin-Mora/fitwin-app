@@ -3135,21 +3135,85 @@
   background: #C8F53B;
 }
 
-.water-controls {
+.water-presets-grid {
   display: grid;
-  grid-template-columns: 52px 1fr;
-  gap: 8px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
 }
 
-.water-btn-minus,
-.water-btn-plus {
-  min-height: 44px;
+.water-preset-btn {
+  appearance: none;
+  min-height: 62px;
+  min-width: 0;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  padding: 8px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.water-preset-btn:hover {
+  border-color: rgba(200, 245, 59, 0.5);
+  background: var(--surface-hover);
+}
+
+.water-preset-btn:active {
+  transform: scale(0.96);
+}
+
+.water-preset-btn svg {
+  color: #38BDF8;
+  flex-shrink: 0;
+}
+
+.water-preset-btn.is-other svg {
+  color: var(--text-secondary);
+}
+
+.water-preset-name {
+  font-size: 0.72rem;
   font-weight: 700;
+  line-height: 1.1;
+  color: var(--text);
 }
 
-.water-btn-minus {
-  font-size: 1.15rem;
-  padding: 0;
+.water-preset-ml {
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--accent-fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.water-preset-btn.is-other .water-preset-ml {
+  color: var(--text-muted);
+}
+
+.water-undo-btn {
+  width: 100%;
+  min-height: 38px;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.water-custom-chips {
+  margin: 2px 0 6px;
+}
+
+[data-theme="light"] .water-preset-btn svg {
+  color: #0284C7;
+}
+
+[data-theme="light"] .water-preset-btn.is-other svg {
+  color: var(--text-secondary);
 }
 
 .home-pr-card {

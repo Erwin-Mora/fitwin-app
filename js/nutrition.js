@@ -2,9 +2,9 @@
 import { FALLBACK_FOOD_DB, WEEKDAYS_MON_SHORT, ICONS, icon } from './constants.js';
 import {
   uid, normalizeText, toLocalISODate, parseISODate, getMondayWeekDates, formatDateMedium,
-  formatDateShort, getCurrentTimeHHMM, parseDecimal, parseHeightCm, fmtNum,
+  formatDateShort, formatWeekdayDayMonth, getCurrentTimeHHMM, parseDecimal, parseHeightCm, fmtNum,
   escapeHtml, clamp, calcNutritionPlan, pluralizeUnitLabel, getFoodGramsPerUnit,
-  renderMacroChipsHtml, showToast, openDialog, closeDialog,
+  renderMacroChipsHtml, showToast, openDialog, closeDialog, openDatePickerModal,
   askConfirm, syncCustomSelect, formatWeight, fromDisplayWeight
 } from './utils.js';
 import {
@@ -558,10 +558,11 @@ export function setNutritionSubTab(tabName) {
 }
 
 export function renderNutritionView() {
-  document.getElementById('nutrition-date').value = nutritionDate;
-  document.getElementById('nutrition-date-label').textContent = nutritionDate === toLocalISODate()
-    ? `Hoy · ${formatDateShort(nutritionDate)}`
-    : formatDateMedium(nutritionDate);
+  const todayISO = toLocalISODate();
+  const dayPretty = formatWeekdayDayMonth(nutritionDate);
+  document.getElementById('nutrition-date-label').textContent = nutritionDate === todayISO
+    ? `${dayPretty} · Hoy`
+    : dayPretty;
 
   renderNutritionWeekStrip();
 
@@ -1094,9 +1095,15 @@ export function bindNutritionEvents() {
   document.querySelectorAll('[data-nutr-tab]').forEach((btn) => {
     btn.addEventListener('click', () => setNutritionSubTab(btn.dataset.nutrTab));
   });
-  document.getElementById('nutrition-date').addEventListener('change', (e) => {
-    setNutritionDate(e.target.value || toLocalISODate());
-    renderNutritionView();
+  document.getElementById('btn-nutrition-date')?.addEventListener('click', () => {
+    openDatePickerModal(
+      nutritionDate || toLocalISODate(),
+      (iso) => {
+        setNutritionDate(iso);
+        renderNutritionView();
+      },
+      'Fecha de nutrición'
+    );
   });
   document.getElementById('nutrition-week-strip').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-nutr-day]');
