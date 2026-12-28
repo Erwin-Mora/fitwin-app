@@ -4,8 +4,8 @@ import {
   uid, normalizeText, toLocalISODate, parseISODate, getMondayWeekDates, formatDateMedium,
   formatDateShort, getCurrentTimeHHMM, parseDecimal, parseHeightCm, fmtNum,
   escapeHtml, clamp, calcNutritionPlan, pluralizeUnitLabel, getFoodGramsPerUnit,
-  getSmartPortionChips, matchesFoodQuery, renderMacroChipsHtml, showToast,
-  openDialog, closeDialog, askConfirm, syncCustomSelect, formatWeight, fromDisplayWeight
+  renderMacroChipsHtml, showToast, openDialog, closeDialog,
+  askConfirm, syncCustomSelect, formatWeight, fromDisplayWeight
 } from './utils.js';
 import {
   state, activeTab, activeNutritionTab, nutritionDate, selectedFoodId, selectedFoodMode,
@@ -213,18 +213,191 @@ export async function searchOpenFoodFacts(rawQuery) {
   }
 }
 
-export function renderFoodResults(query = '') {
-  const q = normalizeText(query);
-  const listEl = document.getElementById('food-results');
-  const matched = getAllFoods().filter((f) => matchesFoodQuery(f, query));
-  if (q) {
-    matched.sort((a, b) => {
-      const aStarts = normalizeText(a.name).startsWith(q) ? 0 : 1;
-      const bStarts = normalizeText(b.name).startsWith(q) ? 0 : 1;
-      return aStarts - bStarts;
-    });
+// -------------------- Helpers v3.9.3: búsqueda estricta por palabra y chips por tokens --------------------
+const SOLID_DISH_WORDS = new Set([
+  'pizza', 'pan', 'pastel', 'torta', 'galleta', 'galletas', 'helado', 'arroz',
+  'dulce', 'chocolate', 'queso', 'pollo', 'carne', 'res', 'cerdo', 'pescado',
+  'atun', 'pasta', 'fideo', 'sopa', 'caldo', 'filete', 'mantequilla', 'empanada',
+  'bolon', 'tamal', 'humita', 'taco', 'hamburguesa', 'sandwich', 'wrap',
+  'burrito', 'ensalada', 'pure'
+]);
+const LIQUID_WORDS = new Set([
+  'leche', 'jugo', 'zumo', 'agua', 'gaseosa', 'refresco', 'soda', 'cafe', 'te',
+  'infusion', 'batido', 'smoothie', 'cerveza', 'bebida', 'chicha', 'horchata',
+  'morocho', 'colada', 'limonada', 'naranjada', 'vino', 'isotonica', 'energetica'
+]);
+const OIL_SAUCE_WORDS = new Set([
+  'aceite', 'mantequilla', 'margarina', 'miel', 'mermelada', 'azucar',
+  'mayonesa', 'mostaza', 'ketchup', 'salsa', 'aderezo', 'vinagreta'
+]);
+const NUT_GRAIN_WORDS = new Set([
+  'avena', 'almendra', 'almendras', 'nuez', 'nueces', 'mani', 'cacahuate',
+  'pistacho', 'pistachos', 'anacardo', 'chia', 'linaza', 'ajonjoli', 'semilla',
+  'semillas', 'granola', 'cereal', 'cereales', 'canguil', 'palomitas'
+]);
+const CARB_VEG_WORDS = new Set([
+  'arroz', 'pasta', 'fideo', 'fideos', 'tallarin', 'espagueti', 'macarrones',
+  'quinua', 'quinoa', 'cuscus', 'lenteja', 'lentejas', 'frejol', 'frijol',
+  'garbanzo', 'garbanzos', 'arveja', 'arvejas', 'habas', 'papa', 'papas',
+  'camote', 'yuca', 'mote', 'choclo', 'brocoli', 'coliflor', 'ensalada',
+  'espinaca', 'lechuga', 'verdura', 'verduras'
+]);
+const PROTEIN_WORDS = new Set([
+  'pollo', 'res', 'carne', 'cerdo', 'pavo', 'pescado', 'atun', 'salmon',
+  'tilapia', 'corvina', 'lomo', 'pechuga', 'filete', 'chuleta', 'camaron',
+  'langosta', 'cuy'
+]);
+
+function tokenizeFoodWords(str) {
+  return normalizeText(str).split(/[^a-z0-9]+/).filter(Boolean);
+}
+
+function hasAnyWord(wordSet, targetSet) {
+  for (const w of wordSet) {
+    if (targetSet.has(w)) return true;
   }
-  const filtered = matched.slice(0, 12);
+  return false;
+}
+
+function hasAnyPhrase(joinedWords, phrases) {
+  const padded = ` ${joinedWords} `;
+  return phrases.some((p) => padded.includes(` ${p} `));
+}
+
+function stemEsToken(word) {
+  if (!word || word.length <= 3) return word;
+  if (word.endsWith('ces') && word.length > 4) return `${word.slice(0, -3)}z`;
+  if (word.endsWith('es') && word.length > 4 && /[lrndjz]$/.test(word.slice(0, -2))) {
+    return word.slice(0, -2);
+  }
+  if (word.endsWith('s') && word.length > 3) return word.slice(0, -1);
+  return word;
+}
+
+function getSmartPortionChips(food, mode = 'portion') {
+  if (!food) return [{ qty: 100, label: '100 g' }];
+  if (food.base === '100g') {
+    const words = tokenizeFoodWords(food.name);
+    const wordSet = new Set(words);
+    const joined = words.join(' ');
+    const u = String(food.unitLabel || 'g').toLowerCase();
+
+    const isTrueLiquid = u === 'ml' || (
+      !hasAnyWord(wordSet, SOLID_DISH_WORDS) && (
+        hasAnyWord(wordSet, LIQUID_WORDS) ||
+        hasAnyPhrase(joined, ['yogurt bebible', 'yogur bebible'])
+      )
+    );
+    if (isTrueLiquid && (u === 'ml' || hasAnyWord(wordSet, LIQUID_WORDS) || hasAnyPhrase(joined, ['yogurt bebible', 'yogur bebible']))) {
+      return [
+        { qty: 100, label: '100 ml' },
+        { qty: 200, label: '1 vaso (200 ml)' },
+        { qty: 250, label: '1 taza (250 ml)' },
+        { qty: 350, label: '350 ml' }
+      ];
+    }
+    if (hasAnyWord(wordSet, OIL_SAUCE_WORDS) || hasAnyPhrase(joined, ['mantequilla de mani', 'crema de mani', 'crema de avellanas'])) {
+      return [
+        { qty: 10, label: '1 cdta (10 g)' },
+        { qty: 15, label: '1 cda (15 g)' },
+        { qty: 30, label: '2 cdas (30 g)' },
+        { qty: 50, label: '50 g' }
+      ];
+    }
+    if (hasAnyWord(wordSet, NUT_GRAIN_WORDS)) {
+      return [
+        { qty: 30, label: '1 puñado (30 g)' },
+        { qty: 50, label: '½ taza (50 g)' },
+        { qty: 80, label: '80 g' },
+        { qty: 100, label: '100 g' }
+      ];
+    }
+    if (hasAnyWord(wordSet, CARB_VEG_WORDS)) {
+      return [
+        { qty: 100, label: '½ taza (100 g)' },
+        { qty: 150, label: '1 taza (150 g)' },
+        { qty: 200, label: '200 g' },
+        { qty: 250, label: '250 g' }
+      ];
+    }
+    if (hasAnyWord(wordSet, PROTEIN_WORDS)) {
+      return [
+        { qty: 50, label: '50 g' },
+        { qty: 100, label: '100 g' },
+        { qty: 150, label: '1 palma (150 g)' },
+        { qty: 200, label: '200 g' }
+      ];
+    }
+    return [
+      { qty: 50, label: '50 g' },
+      { qty: 100, label: '100 g' },
+      { qty: 150, label: '150 g' },
+      { qty: 200, label: '200 g' }
+    ];
+  }
+
+  if (mode === 'grams') {
+    const gpu = getFoodGramsPerUnit(food);
+    const raw = gpu > 0
+      ? [Math.round(gpu * 0.5), gpu, Math.round(gpu * 1.5), gpu * 2]
+      : [50, 100, 150, 200];
+    const unique = [...new Set(raw.filter((v) => v > 0))];
+    return unique.map((q) => ({ qty: q, label: `${q} g` }));
+  }
+
+  return [0.5, 1, 1.5, 2, 3].map((q) => ({
+    qty: q,
+    label: q === 0.5 ? `½ ${food.unitLabel}` : `${q} ${pluralizeUnitLabel(food.unitLabel, q)}`
+  }));
+}
+
+function getFoodMatchScore(food, rawQuery) {
+  const q = normalizeText(rawQuery);
+  const qTokens = q.split(/\s+/).filter(Boolean);
+  if (!qTokens.length) return 0;
+
+  const nameNorm = normalizeText(food.name);
+  const nameWords = tokenizeFoodWords(food.name);
+  const aliasList = (Array.isArray(food.aliases) ? food.aliases : [])
+    .map((a) => normalizeText(a))
+    .filter(Boolean);
+  const aliasWords = aliasList.flatMap((a) => tokenizeFoodWords(a));
+  const allWords = [...nameWords, ...aliasWords];
+
+  for (const tk of qTokens) {
+    if (tk.length <= 3) {
+      if (!allWords.some((w) => w.startsWith(tk))) return -1;
+    } else {
+      const st = stemEsToken(tk);
+      const wordOk = allWords.some((w) => w.startsWith(tk) || (st.length >= 3 && w.startsWith(st)));
+      const subOk = nameNorm.includes(tk) || aliasList.some((a) => a.includes(tk));
+      if (!wordOk && !subOk) return -1;
+    }
+  }
+
+  if (nameNorm === q || aliasList.includes(q) || (qTokens.length === 1 && nameWords.includes(q))) return 0;
+  if (nameNorm.startsWith(q)) return 1;
+  if (qTokens.every((tk) => nameWords.some((w) => w.startsWith(tk)))) return 2;
+  if (qTokens.every((tk) => {
+    const st = stemEsToken(tk);
+    return allWords.some((w) => w.startsWith(tk) || (tk.length >= 4 && st.length >= 3 && w.startsWith(st)));
+  })) return 3;
+  return 4;
+}
+
+function filterAndRankFoods(foods, rawQuery) {
+  const scored = [];
+  for (const food of foods) {
+    const score = getFoodMatchScore(food, rawQuery);
+    if (score >= 0) scored.push({ food, score, nameLen: food.name.length });
+  }
+  scored.sort((a, b) => (a.score - b.score) || (a.nameLen - b.nameLen) || a.food.name.localeCompare(b.food.name, 'es'));
+  return scored.map((it) => it.food);
+}
+
+export function renderFoodResults(query = '') {
+  const listEl = document.getElementById('food-results');
+  const filtered = filterAndRankFoods(getAllFoods(), query).slice(0, 12);
 
   if (!filtered.length) {
     listEl.innerHTML = '<p class="muted-text" style="padding:6px 2px;">Sin resultados locales. Usa "+ Alimento propio" o busca en internet.</p>';
@@ -555,13 +728,7 @@ export function renderRecipeIngResults(query = '') {
     el.innerHTML = '';
     return;
   }
-  const matched = getAllFoods().filter((f) => matchesFoodQuery(f, query));
-  matched.sort((a, b) => {
-    const aStarts = normalizeText(a.name).startsWith(q) ? 0 : 1;
-    const bStarts = normalizeText(b.name).startsWith(q) ? 0 : 1;
-    return aStarts - bStarts;
-  });
-  const list = matched.slice(0, 6);
+  const list = filterAndRankFoods(getAllFoods(), query).slice(0, 6);
   if (!list.length) {
     el.innerHTML = '<p class="muted-text" style="padding:4px 2px;">Sin coincidencias en tu base local.</p>';
     return;
@@ -1334,7 +1501,7 @@ export function bindNutritionEvents() {
     const q = normalizeText(e.target.value);
     const list = document.getElementById('meal-food-suggestions');
     if (!q) { list.hidden = true; list.innerHTML = ''; return; }
-    const matches = getAllFoods().filter((f) => matchesFoodQuery(f, e.target.value)).slice(0, 6);
+    const matches = filterAndRankFoods(getAllFoods(), e.target.value).slice(0, 6);
     if (!matches.length) {
       list.hidden = false;
       list.innerHTML = '<span class="muted-text" style="padding:6px;">Sin coincidencias. Escribe los datos manualmente.</span>';

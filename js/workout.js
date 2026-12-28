@@ -1124,7 +1124,7 @@ export function openTechniqueModal(exerciseId) {
 
   const ytQuery = encodeURIComponent(`como hacer ${ex.name} tecnica short`).replace(/%20/g, '+');
   document.getElementById('link-tech-youtube').href = `https://www.youtube.com/results?search_query=${ytQuery}`;
-  document.getElementById('link-tech-tiktok').href = `https://www.google.com/search?q=site%3Atiktok.com+como+hacer+${encodeURIComponent(ex.name)}+tecnica+gym`;
+  document.getElementById('link-tech-tiktok').href = `https://www.tiktok.com/search?q=${encodeURIComponent('como hacer ' + ex.name)}`;
 
   document.getElementById('tech-video-url').value = ex.videoUrl || '';
   renderSavedVideoCard(ex.videoUrl || '');
