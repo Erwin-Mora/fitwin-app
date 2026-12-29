@@ -1821,43 +1821,51 @@ dialog:focus-visible {
 
 .meal-slot-chips-compact {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 5px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .meal-slot-chips-compact .meal-slot-chip {
-  padding: 6px 4px;
-  font-size: 0.69rem;
-  min-height: 36px;
+  padding: 7px 10px;
+  font-size: 0.75rem;
+  min-height: 38px;
   text-align: center;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-@media (max-width: 360px) {
-  .meal-slot-chips-compact {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  overflow: visible;
+  text-overflow: clip;
 }
 
 .food-macro-strip {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
-  gap: 6px;
+  gap: 3px;
   padding: 10px 12px;
   border-radius: 12px;
   background: var(--surface);
   border: 1px solid var(--border);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  text-align: center;
   font-variant-numeric: tabular-nums;
+}
+
+.food-macro-strip .fms-main-sep {
+  display: none;
+}
+
+.fms-macros-group {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px;
 }
 
 .fms-kcal {
   color: var(--accent-fg);
-  font-size: 0.96rem;
+  font-size: 1rem;
   font-weight: 800;
 }
 
@@ -1868,11 +1876,122 @@ dialog:focus-visible {
 .fms-macro {
   color: var(--text-secondary);
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .fms-macro strong {
   color: var(--text);
   font-weight: 700;
+}
+
+/* ---------- v3.9.10: Stepper de cantidad y desplegable manual de macros ---------- */
+.qty-stepper-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.qty-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.qty-stepper-row .qty-stepper {
+  width: 162px;
+  flex-shrink: 0;
+}
+
+#meal-edit-qty-wrap .qty-stepper {
+  width: 100%;
+}
+
+.qty-stepper .input-num {
+  text-align: center;
+  min-height: 40px;
+  padding: 6px 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.qty-step-btn {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.qty-step-btn:hover {
+  border-color: var(--accent-fg);
+}
+
+.qty-step-btn:active {
+  background: var(--surface-hover);
+}
+
+.meal-manual-macros {
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.meal-manual-macros:has(> .meal-manual-macros-summary[hidden]) {
+  border: none;
+  background: transparent;
+  overflow: visible;
+}
+
+.meal-manual-macros-summary {
+  list-style: none;
+  min-height: 42px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.meal-manual-macros-summary::-webkit-details-marker {
+  display: none;
+}
+
+.meal-manual-chevron {
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: transform 0.16s ease, color 0.16s ease;
+}
+
+.meal-manual-macros[open] .meal-manual-chevron {
+  transform: rotate(180deg);
+  color: var(--accent-fg);
+}
+
+.meal-manual-macros > .macro-input-grid {
+  padding: 4px 12px 12px;
+}
+
+.meal-manual-macros:has(> .meal-manual-macros-summary[hidden]) > .macro-input-grid {
+  padding: 0;
 }
 
 .food-sheet-local-check {

@@ -1,7 +1,7 @@
-/* FITWIN v3.9.9 - js/calendar.js (Capa 5: pestaña Calendario y resumen por día) */
+/* FITWIN v3.9.10 - js/calendar.js (Capa 5: pestaña Calendario y resumen por día) */
 import { MONTHS_ES, CARDIO_ACTIVITIES, CARDIO_INTENSITY_LABELS, icon } from './constants.js';
 import {
-  toLocalISODate, formatDateLong, formatDateMedium, formatDateShort, fmtNum, escapeHtml, clamp,
+  toLocalISODate, normalizeText, formatDateLong, formatDateMedium, formatDateShort, fmtNum, escapeHtml, clamp,
   renderMacroChipsHtml, renderExerciseSetsDetailHtml, showToast, askConfirm, unitLabel, formatVolume
 } from './utils.js';
 import {
@@ -66,31 +66,46 @@ export function renderCalendarDayDetail(iso) {
   if (!daySessions.length && !dayCardio.length) {
     trainingHtml = '<p class="muted-text">No hubo entrenamiento guardado en esta fecha.</p>';
   } else {
-    trainingHtml = daySessions.map((ses) => {
-      const groups = [...new Set(ses.entries.map((e) => resolveGroupName(e.groupId, e.groupName)))];
-      const volKg = ses.entries.reduce((acc, en) => acc + en.sets.reduce((sA, st) => sA + computeSavedSetVolumeKg(st), 0), 0);
-      return `
-        <div class="day-session-card">
-          <div class="day-session-top">
-            <div class="history-tags">
-              ${groups.map((g) => `<span class="tag">${escapeHtml(g)}</span>`).join('')}
-              <span class="mini-pill">${formatVolume(volKg)}</span>
-            </div>
-            <div class="card-corner-actions">
-              <button type="button" class="icon-btn-tiny" data-cal-edit-ses="${escapeHtml(ses.id)}" aria-label="Editar sesión" title="Editar">${icon('edit', 15)}</button>
-              <button type="button" class="icon-btn-tiny danger" data-cal-del-ses="${escapeHtml(ses.id)}" aria-label="Borrar sesión" title="Borrar">${icon('trash', 15)}</button>
-            </div>
-          </div>
-          ${ses.entries.map((en) => {
-            const detail = renderExerciseSetsDetailHtml(en.sets);
-            if (detail.isUnilateral) {
-              return `<div class="day-entry-line is-unilateral"><strong>${escapeHtml(en.exerciseName)}</strong>${detail.html}${renderSetNotesHtml(en.sets)}</div>`;
-            }
-            return `<div class="day-entry-line"><strong>${escapeHtml(en.exerciseName)}</strong>${detail.html}${renderSetNotesHtml(en.sets)}</div>`;
-          }).join('')}
+    const groupBuckets = new Map();
+    for (const ses of daySessions) {
+      (ses.entries || []).forEach((en, entryIdx) => {
+        const gName = resolveGroupName(en.groupId, en.groupName);
+        const key = en.groupId ? `id:${en.groupId}` : `name:${normalizeText(gName)}`;
+        if (!groupBuckets.has(key)) {
+          groupBuckets.set(key, { groupName: gName, totalVolKg: 0, totalSets: 0, rows: [] });
+        }
+        const bucket = groupBuckets.get(key);
+        const sets = Array.isArray(en.sets) ? en.sets : [];
+        bucket.totalSets += sets.length;
+        bucket.totalVolKg += sets.reduce((sA, st) => sA + computeSavedSetVolumeKg(st), 0);
+        bucket.rows.push({ ses, en, entryIdx });
+      });
+    }
+
+    trainingHtml = Array.from(groupBuckets.values()).map((bucket) => `
+      <div class="day-session-card cal-group-card">
+        <div class="cal-group-head">
+          <span class="tag">${escapeHtml(bucket.groupName)}</span>
+          <span class="cal-group-meta">${formatVolume(bucket.totalVolKg)} · ${bucket.totalSets} ${bucket.totalSets === 1 ? 'serie' : 'series'}</span>
         </div>
-      `;
-    }).join('');
+        ${bucket.rows.map(({ ses, en, entryIdx }) => {
+          const detail = renderExerciseSetsDetailHtml(en.sets);
+          return `
+            <div class="cal-group-entry-row ${detail.isUnilateral ? 'is-unilateral' : ''}">
+              <div class="cal-group-entry-main">
+                <strong>${escapeHtml(en.exerciseName)}</strong>
+                ${detail.html}
+                ${renderSetNotesHtml(en.sets)}
+              </div>
+              <div class="card-corner-actions">
+                <button type="button" class="icon-btn-tiny" data-cal-edit-ses="${escapeHtml(ses.id)}" aria-label="Editar ${escapeHtml(en.exerciseName)}" title="Editar">${icon('edit', 15)}</button>
+                <button type="button" class="icon-btn-tiny danger" data-cal-del-entry="${escapeHtml(ses.id)}:${entryIdx}" aria-label="Eliminar ${escapeHtml(en.exerciseName)}" title="Eliminar">${icon('trash', 15)}</button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `).join('');
 
     if (dayCardio.length) {
       trainingHtml += dayCardio.map((c) => {
@@ -232,6 +247,25 @@ export function bindCalendarEvents() {
     }
     const editSes = e.target.closest('[data-cal-edit-ses]');
     if (editSes) { hooks.openEditSessionModal(editSes.dataset.calEditSes); return; }
+    const delEntry = e.target.closest('[data-cal-del-entry]');
+    if (delEntry) {
+      const [sesId, rawIdx] = String(delEntry.dataset.calDelEntry || '').split(':');
+      const eIdx = Number(rawIdx);
+      const ses = state.sessions.find((s) => s.id === sesId);
+      const entry = ses && Number.isInteger(eIdx) ? ses.entries[eIdx] : null;
+      if (!ses || !entry) return;
+      askConfirm('Borrar ejercicio', `¿Eliminar "${entry.exerciseName}" de este día?`, () => {
+        ses.entries.splice(eIdx, 1);
+        if (!ses.entries.length) {
+          state.sessions = state.sessions.filter((s) => s.id !== sesId);
+        }
+        reconcileWorkoutDateStatus(ses.date);
+        saveState();
+        hooks.syncWorkoutViews();
+        showToast('Ejercicio eliminado');
+      }, 'Borrar');
+      return;
+    }
     const delSes = e.target.closest('[data-cal-del-ses]');
     if (delSes) {
       const id = delSes.dataset.calDelSes;

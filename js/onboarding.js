@@ -1,4 +1,4 @@
-/* FITWIN v3.9.9 - js/onboarding.js (Capa 5: onboarding paso a paso, Perfil y Ajustes) */
+/* FITWIN v3.9.10 - js/onboarding.js (Capa 5: onboarding paso a paso, Perfil y Ajustes) */
 import {
   APP_VERSION, STORAGE_KEY, BACKUP_V1_KEY, BACKUP_V2_KEY, ROUTINES,
   EXPERIENCE_LEVELS, ROUTINE_RECOMMENDATIONS, normalizeRoutineId
@@ -20,15 +20,20 @@ import { clearProgressPhotos } from './storage-db.js';
 // ==========================================================
 // ONBOARDING PASO A PASO (solo primer ingreso)
 // ==========================================================
+const OB_TOTAL_STEPS = 5;
 let obShowAllRoutines = false;
 
 function renderOnboardingRoutines() {
   const level = ['novato', 'intermedio', 'avanzado'].includes(obTemp.experienceLevel) ? obTemp.experienceLevel : 'intermedio';
+  const levelLabel = EXPERIENCE_LEVELS.find((l) => l.id === level)?.label || 'Intermedio';
   document.querySelectorAll('[data-ob-level]').forEach((btn) => {
     const act = btn.dataset.obLevel === level;
     btn.classList.toggle('is-active', act);
     btn.setAttribute('aria-pressed', String(act));
   });
+  const hintEl = document.getElementById('ob-routine-level-hint');
+  if (hintEl) hintEl.textContent = `Recomendadas para nivel ${levelLabel}. Podrás cambiarla cuando quieras.`;
+
   const top3 = ROUTINE_RECOMMENDATIONS[level] || ROUTINE_RECOMMENDATIONS.intermedio;
   const topIds = new Set(top3.map((x) => x.id));
   const routineGrid = document.getElementById('ob-routine-grid');
@@ -37,13 +42,15 @@ function renderOnboardingRoutines() {
   const recHtml = top3.map((rec, idx) => {
     const r = ROUTINES[rec.id];
     if (!r) return '';
+    const daysText = r.daysPerWeek > 0 ? `${r.daysPerWeek} días/sem · ${r.frequency}` : 'Flexible';
     return `
-      <button type="button" class="choice-card is-recommended ${obTemp.routine === r.id ? 'is-active' : ''}" data-ob-routine="${escapeHtml(r.id)}">
-        <div class="choice-card-top">
+      <button type="button" class="ob-routine-card is-recommended ${obTemp.routine === r.id ? 'is-active' : ''}" data-ob-routine="${escapeHtml(r.id)}">
+        <div class="ob-routine-card-top">
           <strong>${escapeHtml(r.name)}</strong>
-          <span class="mini-pill is-done">Top ${idx + 1}</span>
+          <span class="mini-pill is-done ob-top-pill">Top ${idx + 1}</span>
         </div>
-        <span>${escapeHtml(rec.reason)}</span>
+        <span class="ob-routine-card-meta">${escapeHtml(daysText)}</span>
+        <span class="ob-routine-card-desc">${escapeHtml(rec.reason)}</span>
       </button>
     `;
   }).join('');
@@ -51,12 +58,21 @@ function renderOnboardingRoutines() {
   const othersHtml = obShowAllRoutines
     ? Object.values(ROUTINES)
         .filter((r) => !topIds.has(r.id))
-        .map((r) => `
-          <button type="button" class="choice-card ${obTemp.routine === r.id ? 'is-active' : ''}" data-ob-routine="${escapeHtml(r.id)}">
-            <strong>${escapeHtml(r.name)}</strong>
-            <span>${r.daysPerWeek > 0 ? `${r.daysPerWeek} días/sem · ${escapeHtml(r.frequency)}` : 'Flexible · sin plantilla fija'}</span>
-          </button>
-        `).join('')
+        .map((r) => {
+          const daysText = r.daysPerWeek > 0 ? `${r.daysPerWeek} días/sem · ${r.frequency}` : 'Flexible · sin plantilla fija';
+          const shortDesc = r.id === 'personalizado'
+            ? 'Arma tus propios grupos, ejercicios y descansos a tu ritmo.'
+            : (r.setsDetail || r.summary || '');
+          return `
+            <button type="button" class="ob-routine-card ${obTemp.routine === r.id ? 'is-active' : ''}" data-ob-routine="${escapeHtml(r.id)}">
+              <div class="ob-routine-card-top">
+                <strong>${escapeHtml(r.name)}</strong>
+              </div>
+              <span class="ob-routine-card-meta">${escapeHtml(daysText)}</span>
+              ${shortDesc ? `<span class="ob-routine-card-desc">${escapeHtml(shortDesc)}</span>` : ''}
+            </button>
+          `;
+        }).join('')
     : '';
 
   routineGrid.innerHTML = recHtml + othersHtml;
@@ -104,10 +120,11 @@ export function updateOnboardingStepUI() {
   document.querySelectorAll('.ob-step').forEach((s) => {
     s.hidden = Number(s.dataset.obStep) !== obStep;
   });
-  document.getElementById('ob-progress-bar').style.width = `${obStep * 25}%`;
+  document.getElementById('ob-progress-bar').style.width = `${(obStep / OB_TOTAL_STEPS) * 100}%`;
   document.getElementById('btn-ob-back').hidden = obStep === 1;
-  document.getElementById('btn-ob-next').textContent = obStep === 4 ? 'Comenzar' : 'Continuar';
-  if (obStep === 4) renderOnboardingSummary();
+  document.getElementById('btn-ob-next').textContent = obStep === OB_TOTAL_STEPS ? 'Comenzar' : 'Continuar';
+  if (obStep === 4) renderOnboardingRoutines();
+  if (obStep === 5) renderOnboardingSummary();
 }
 
 export function renderOnboardingImc() {
@@ -160,12 +177,15 @@ export function renderOnboardingSummary() {
     mantenimiento: 'Mantenimiento'
   };
 
+  const cleanRoutineName = routine.name.replace(/\s*\([^)]*\)\s*$/, '').trim() || routine.name;
+  const freqPillText = routine.daysPerWeek > 0 ? `${routine.daysPerWeek} días / sem` : 'Flexible';
+
   document.getElementById('ob-summary-card').innerHTML = `
     <div class="profile-avatar-row">
       <div class="profile-avatar-preview">${getAvatarMarkup(obTemp)}</div>
       <div>
         <strong style="font-size:1.1rem;">${escapeHtml(document.getElementById('ob-name').value.trim() || 'Atleta FITWIN')}</strong>
-        <p class="muted-text">${escapeHtml(goalNames[obTemp.goalType] || 'Personalizado')} · ${escapeHtml(routine.name)}</p>
+        <p class="muted-text">${escapeHtml(goalNames[obTemp.goalType] || 'Personalizado')}</p>
       </div>
     </div>
     <div class="kpi-quad">
@@ -186,7 +206,26 @@ export function renderOnboardingSummary() {
         <strong class="pr-box-value">${goal.fat} g</strong>
       </div>
     </div>
-    <p class="muted-text">Rutina seleccionada: <strong>${escapeHtml(routine.name)}</strong> (${routine.sets} series × ${escapeHtml(routine.reps)} reps · RIR ${escapeHtml(routine.rir)} · descanso ${routine.rest}s).</p>
+    <div class="ob-summary-routine">
+      <div class="ob-sum-routine-head">
+        <strong>${escapeHtml(cleanRoutineName)}</strong>
+        <span class="mini-pill is-done ob-top-pill">${escapeHtml(freqPillText)}</span>
+      </div>
+      <div class="ob-sum-routine-meta">
+        <div class="ob-sum-micro">
+          <span>Series / Reps</span>
+          <strong>${routine.sets} × ${escapeHtml(routine.reps)}</strong>
+        </div>
+        <div class="ob-sum-micro">
+          <span>Intensidad</span>
+          <strong>RIR ${escapeHtml(routine.rir)}</strong>
+        </div>
+        <div class="ob-sum-micro">
+          <span>Descanso</span>
+          <strong>${routine.rest} s</strong>
+        </div>
+      </div>
+    </div>
   `;
 }
 
@@ -311,7 +350,7 @@ export function bindOnboardingAndProfileEvents() {
     if (obStep > 1) { setObStep(obStep - 1); updateOnboardingStepUI(); }
   });
   document.getElementById('btn-ob-next').addEventListener('click', () => {
-    if (obStep < 4) { setObStep(obStep + 1); updateOnboardingStepUI(); }
+    if (obStep < OB_TOTAL_STEPS) { setObStep(obStep + 1); updateOnboardingStepUI(); }
     else finishOnboarding(false);
   });
 
@@ -357,6 +396,8 @@ export function bindOnboardingAndProfileEvents() {
     const btn = e.target.closest('[data-ob-level]');
     if (!btn) return;
     obTemp.experienceLevel = btn.dataset.obLevel;
+    const topRecId = ROUTINE_RECOMMENDATIONS[obTemp.experienceLevel]?.[0]?.id;
+    if (topRecId && ROUTINES[topRecId]) obTemp.routine = topRecId;
     renderOnboardingRoutines();
   });
 

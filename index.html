@@ -973,10 +973,10 @@
           </div>
         </div>
 
-        <!-- Paso 3 -->
+        <!-- Paso 3: Objetivo y nivel -->
         <div class="ob-step" data-ob-step="3" hidden>
-          <h2 class="ob-title">Tu objetivo y rutina</h2>
-          <p class="ob-desc">Podrás cambiarlos cuando quieras desde Entreno o tu perfil.</p>
+          <h2 class="ob-title">Tu objetivo y nivel</h2>
+          <p class="ob-desc">Personalizamos tus calorías y sugerencias según tu experiencia.</p>
 
           <span class="field-label">Objetivo principal</span>
           <div class="choice-grid" id="ob-goal-grid">
@@ -998,7 +998,7 @@
             </button>
           </div>
 
-          <span class="field-label" style="margin-top:6px;">Tu nivel de experiencia</span>
+          <span class="field-label" style="margin-top:8px;">Tu nivel de experiencia</span>
           <div class="level-chips" id="ob-level-grid" role="group" aria-label="Nivel de experiencia">
             <button type="button" class="level-chip" data-ob-level="novato" aria-pressed="false">
               <strong>Novato</strong>
@@ -1013,14 +1013,18 @@
               <span>3+ años</span>
             </button>
           </div>
+        </div>
 
-          <span class="field-label" style="margin-top:6px;">Rutinas recomendadas para ti</span>
-          <div class="choice-grid" id="ob-routine-grid"></div>
+        <!-- Paso 4: Elige tu rutina -->
+        <div class="ob-step" data-ob-step="4" hidden>
+          <h2 class="ob-title">Elige tu rutina</h2>
+          <p class="ob-desc" id="ob-routine-level-hint">Recomendadas para tu nivel. Podrás cambiarla cuando quieras.</p>
+          <div class="ob-routine-list" id="ob-routine-grid"></div>
           <button type="button" class="text-action-btn ob-toggle-all-btn" id="btn-ob-toggle-all-routines">Ver todas las rutinas</button>
         </div>
 
-        <!-- Paso 4 -->
-        <div class="ob-step" data-ob-step="4" hidden>
+        <!-- Paso 5: Resumen -->
+        <div class="ob-step" data-ob-step="5" hidden>
           <h2 class="ob-title">Tu plan FITWIN está listo</h2>
           <p class="ob-desc">Hemos preparado tus metas iniciales basadas en tu perfil.</p>
           <div class="ob-summary-card" id="ob-summary-card"></div>
@@ -1303,7 +1307,7 @@
               </div>
               <p class="settings-hint">FITWIN · Almacenamiento local offline. Los pesos se guardan internamente en kg y se convierten automáticamente entre kg y lb.</p>
               <div class="app-version-footer" aria-label="Versión de la aplicación">
-                <span class="app-version-badge">FITWIN v3.9.9</span>
+                <span class="app-version-badge">FITWIN v3.9.10</span>
               </div>
             </div>
           </div>
@@ -1764,30 +1768,45 @@
 
         <div class="form-field" id="meal-edit-slot-wrap" hidden>
           <span class="field-label">Momento del día</span>
-          <div class="meal-slot-chips" id="meal-edit-slot-chips"></div>
+          <div class="meal-slot-chips meal-slot-chips-compact" id="meal-edit-slot-chips"></div>
         </div>
         <div class="form-field">
           <label class="field-label" for="meal-name">Nombre</label>
-          <input type="text" id="meal-name" class="input" placeholder="Ej. Yogurt griego con fruta" maxlength="60">
+          <input type="text" id="meal-name" class="input" placeholder="Ej. Yogurt griego con fruta" maxlength="100">
         </div>
-        <div class="macro-input-grid">
-          <div class="form-field">
-            <label class="mini-label" for="meal-kcal">kcal</label>
-            <input type="number" inputmode="decimal" step="any" min="0" id="meal-kcal" class="input input-num" placeholder="0">
-          </div>
-          <div class="form-field">
-            <label class="mini-label" for="meal-protein">Proteína (g)</label>
-            <input type="number" inputmode="decimal" step="any" min="0" id="meal-protein" class="input input-num" placeholder="0">
-          </div>
-          <div class="form-field">
-            <label class="mini-label" for="meal-carbs">Carbos (g)</label>
-            <input type="number" inputmode="decimal" step="any" min="0" id="meal-carbs" class="input input-num" placeholder="0">
-          </div>
-          <div class="form-field">
-            <label class="mini-label" for="meal-fat">Grasas (g)</label>
-            <input type="number" inputmode="decimal" step="any" min="0" id="meal-fat" class="input input-num" placeholder="0">
+        <div class="form-field" id="meal-edit-qty-wrap" hidden>
+          <label class="field-label" for="meal-edit-qty" id="meal-edit-qty-label">Cantidad (g)</label>
+          <div class="qty-stepper">
+            <button type="button" class="qty-step-btn" id="btn-meal-qty-minus" aria-label="Reducir cantidad">−</button>
+            <input type="number" inputmode="decimal" step="any" min="0" id="meal-edit-qty" class="input input-num" placeholder="0">
+            <button type="button" class="qty-step-btn" id="btn-meal-qty-plus" aria-label="Aumentar cantidad">+</button>
           </div>
         </div>
+        <div class="food-macro-strip" id="meal-edit-macro-summary" hidden></div>
+        <details class="meal-manual-macros" id="meal-manual-macros" open>
+          <summary class="meal-manual-macros-summary" id="meal-manual-macros-summary" hidden>
+            <span>Ajustar macros manualmente</span>
+            <svg class="meal-manual-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </summary>
+          <div class="macro-input-grid">
+            <div class="form-field">
+              <label class="mini-label" for="meal-kcal">kcal</label>
+              <input type="number" inputmode="decimal" step="any" min="0" id="meal-kcal" class="input input-num" placeholder="0">
+            </div>
+            <div class="form-field">
+              <label class="mini-label" for="meal-protein">Proteína (g)</label>
+              <input type="number" inputmode="decimal" step="any" min="0" id="meal-protein" class="input input-num" placeholder="0">
+            </div>
+            <div class="form-field">
+              <label class="mini-label" for="meal-carbs">Carbos (g)</label>
+              <input type="number" inputmode="decimal" step="any" min="0" id="meal-carbs" class="input input-num" placeholder="0">
+            </div>
+            <div class="form-field">
+              <label class="mini-label" for="meal-fat">Grasas (g)</label>
+              <input type="number" inputmode="decimal" step="any" min="0" id="meal-fat" class="input input-num" placeholder="0">
+            </div>
+          </div>
+        </details>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-close-dialog>Cancelar</button>
           <button type="submit" class="btn btn-primary">Guardar</button>
@@ -2445,6 +2464,14 @@
             <button type="button" class="qty-chip is-active" data-fav-mult="1" aria-pressed="true">1×</button>
             <button type="button" class="qty-chip" data-fav-mult="1.5" aria-pressed="false">1.5×</button>
             <button type="button" class="qty-chip" data-fav-mult="2" aria-pressed="false">2×</button>
+          </div>
+          <div class="qty-stepper-row">
+            <span class="field-label">Cantidad personalizada (×)</span>
+            <div class="qty-stepper">
+              <button type="button" class="qty-step-btn" id="btn-fav-mult-minus" aria-label="Restar 0.25">−</button>
+              <input type="number" inputmode="decimal" step="any" min="0.1" max="20" id="fav-mult-input" class="input input-num" placeholder="1" value="1" aria-label="Multiplicador personalizado">
+              <button type="button" class="qty-step-btn" id="btn-fav-mult-plus" aria-label="Sumar 0.25">+</button>
+            </div>
           </div>
         </div>
         <div class="food-macro-strip" id="fav-add-summary"></div>

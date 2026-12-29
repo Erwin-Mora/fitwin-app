@@ -4663,3 +4663,189 @@
 .fav-search-wrap {
   margin-bottom: 12px;
 }
+
+/* ---------- v3.9.10: Onboarding 5 pasos, resumen de rutina y Calendario agrupado ---------- */
+.onboarding-overlay .onboarding-top {
+  padding-top: max(14px, calc(env(safe-area-inset-top) + 10px));
+  padding-bottom: 10px;
+  min-height: 52px;
+  flex-shrink: 0;
+  gap: 12px;
+}
+
+.onboarding-overlay #btn-ob-skip {
+  min-height: 40px;
+  padding: 6px 10px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.ob-routine-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  width: 100%;
+}
+
+.ob-routine-card {
+  appearance: none;
+  width: 100%;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-family: inherit;
+  border-radius: 14px;
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.ob-routine-card.is-recommended {
+  border-color: rgba(200, 245, 59, 0.28);
+}
+
+.ob-routine-card.is-active {
+  border-color: #C8F53B;
+  background: rgba(200, 245, 59, 0.08);
+}
+
+[data-theme="light"] .ob-routine-card.is-active {
+  border-color: #65A30D;
+  background: rgba(132, 204, 22, 0.14);
+}
+
+.ob-routine-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+
+.ob-routine-card-top strong {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--text);
+  min-width: 0;
+}
+
+.ob-top-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ob-routine-card-meta {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--accent-fg);
+}
+
+.ob-routine-card-desc {
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
+.ob-summary-routine {
+  margin-top: 2px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ob-sum-routine-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ob-sum-routine-head strong {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--text);
+  min-width: 0;
+}
+
+.ob-sum-routine-meta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ob-sum-micro {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ob-sum-micro span {
+  font-size: 0.67rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.ob-sum-micro strong {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Calendario: tarjeta unificada por grupo muscular */
+.cal-group-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.cal-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+.cal-group-meta {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cal-group-entry-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-group-entry-row:last-child {
+  padding-bottom: 2px;
+}
+
+.cal-group-entry-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.cal-group-entry-main strong {
+  display: block;
+  color: var(--text);
+  font-size: 0.82rem;
+  margin-bottom: 2px;
+}

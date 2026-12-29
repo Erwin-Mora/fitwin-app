@@ -1,4 +1,4 @@
-/* FITWIN v3.9.9 - js/state.js (Capa 3: estado centralizado, persistencia, migración y selectores compartidos) */
+/* FITWIN v3.9.10 - js/state.js (Capa 3: estado centralizado, persistencia, migración y selectores compartidos) */
 import {
   STORAGE_KEY, BACKUP_V1_KEY, BACKUP_V2_KEY, CORRUPT_BACKUP_KEY, NAV_STATE_KEY,
   HISTORY_PAGE_SIZE, LB_PER_KG, WEEKDAYS_ES, AVATAR_PRESETS, ROUTINES,
@@ -655,7 +655,20 @@ export function sanitizeState(raw) {
           ...(typeof m.note === 'string' && m.note.trim() ? { note: m.note.trim().slice(0, 120) } : {}),
           foodId: typeof m.foodId === 'string' ? m.foodId : undefined,
           qty: Number.isFinite(Number(m.qty)) ? Number(m.qty) : undefined,
-          qtyUnit: typeof m.qtyUnit === 'string' ? m.qtyUnit : undefined
+          qtyUnit: typeof m.qtyUnit === 'string' ? m.qtyUnit : undefined,
+          ...(Number.isFinite(Number(m.amount)) && Number(m.amount) > 0 ? { amount: Number(m.amount) } : {}),
+          ...(typeof m.unit === 'string' && m.unit.trim() ? { unit: m.unit.trim().slice(0, 24) } : {}),
+          ...(m.baseMacros && typeof m.baseMacros === 'object'
+            && Number.isFinite(Number(m.baseMacros.kcal)) && Number(m.baseMacros.kcal) >= 0
+            ? {
+                baseMacros: {
+                  kcal: Math.max(0, Number(m.baseMacros.kcal) || 0),
+                  protein: Math.max(0, Number(m.baseMacros.protein) || 0),
+                  carbs: Math.max(0, Number(m.baseMacros.carbs) || 0),
+                  fat: Math.max(0, Number(m.baseMacros.fat) || 0)
+                }
+              }
+            : {})
         }));
     }
   }
