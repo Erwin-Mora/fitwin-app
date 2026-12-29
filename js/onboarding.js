@@ -1,6 +1,7 @@
-/* FITWIN v3.9.0 - js/onboarding.js (Capa 5: onboarding paso a paso, Perfil y Ajustes) */
+/* FITWIN v3.9.9 - js/onboarding.js (Capa 5: onboarding paso a paso, Perfil y Ajustes) */
 import {
-  APP_VERSION, STORAGE_KEY, BACKUP_V1_KEY, BACKUP_V2_KEY, ROUTINES, normalizeRoutineId
+  APP_VERSION, STORAGE_KEY, BACKUP_V1_KEY, BACKUP_V2_KEY, ROUTINES,
+  EXPERIENCE_LEVELS, ROUTINE_RECOMMENDATIONS, normalizeRoutineId
 } from './constants.js';
 import {
   parseDecimal, parseHeightCm, fmtNum, escapeHtml, clamp,
@@ -19,8 +20,53 @@ import { clearProgressPhotos } from './storage-db.js';
 // ==========================================================
 // ONBOARDING PASO A PASO (solo primer ingreso)
 // ==========================================================
+let obShowAllRoutines = false;
+
+function renderOnboardingRoutines() {
+  const level = ['novato', 'intermedio', 'avanzado'].includes(obTemp.experienceLevel) ? obTemp.experienceLevel : 'intermedio';
+  document.querySelectorAll('[data-ob-level]').forEach((btn) => {
+    const act = btn.dataset.obLevel === level;
+    btn.classList.toggle('is-active', act);
+    btn.setAttribute('aria-pressed', String(act));
+  });
+  const top3 = ROUTINE_RECOMMENDATIONS[level] || ROUTINE_RECOMMENDATIONS.intermedio;
+  const topIds = new Set(top3.map((x) => x.id));
+  const routineGrid = document.getElementById('ob-routine-grid');
+  if (!routineGrid) return;
+
+  const recHtml = top3.map((rec, idx) => {
+    const r = ROUTINES[rec.id];
+    if (!r) return '';
+    return `
+      <button type="button" class="choice-card is-recommended ${obTemp.routine === r.id ? 'is-active' : ''}" data-ob-routine="${escapeHtml(r.id)}">
+        <div class="choice-card-top">
+          <strong>${escapeHtml(r.name)}</strong>
+          <span class="mini-pill is-done">Top ${idx + 1}</span>
+        </div>
+        <span>${escapeHtml(rec.reason)}</span>
+      </button>
+    `;
+  }).join('');
+
+  const othersHtml = obShowAllRoutines
+    ? Object.values(ROUTINES)
+        .filter((r) => !topIds.has(r.id))
+        .map((r) => `
+          <button type="button" class="choice-card ${obTemp.routine === r.id ? 'is-active' : ''}" data-ob-routine="${escapeHtml(r.id)}">
+            <strong>${escapeHtml(r.name)}</strong>
+            <span>${r.daysPerWeek > 0 ? `${r.daysPerWeek} días/sem · ${escapeHtml(r.frequency)}` : 'Flexible · sin plantilla fija'}</span>
+          </button>
+        `).join('')
+    : '';
+
+  routineGrid.innerHTML = recHtml + othersHtml;
+  const toggleBtn = document.getElementById('btn-ob-toggle-all-routines');
+  if (toggleBtn) toggleBtn.textContent = obShowAllRoutines ? 'Ver solo recomendadas' : 'Ver todas las rutinas';
+}
+
 export function showOnboarding() {
   setObStep(1);
+  obShowAllRoutines = false;
   const savedPhoto = getProfileCustomPhoto(state.profile);
   const savedAv = getProfileActiveAvatar(state.profile);
   setObTemp({
@@ -30,6 +76,7 @@ export function showOnboarding() {
     avatarId: savedAv === 'custom' ? 'logo' : savedAv,
     avatarDataUrl: savedPhoto,
     goalType: state.profile.goalType || 'volumen',
+    experienceLevel: ['novato', 'intermedio', 'avanzado'].includes(state.profile.experienceLevel) ? state.profile.experienceLevel : 'intermedio',
     routine: normalizeRoutineId(state.settings.activeRoutine)
   });
 
@@ -41,14 +88,7 @@ export function showOnboarding() {
   document.getElementById('ob-weight').value = state.profile.weightKg ? formatWeight(state.profile.weightKg, false) : '';
 
   renderAvatarPicker('ob-avatar-picker', obTemp.avatar, obTemp.customPhoto);
-
-  const routineGrid = document.getElementById('ob-routine-grid');
-  routineGrid.innerHTML = Object.values(ROUTINES).map((r) => `
-    <button type="button" class="choice-card ${obTemp.routine === r.id ? 'is-active' : ''}" data-ob-routine="${escapeHtml(r.id)}">
-      <strong>${escapeHtml(r.name)}</strong>
-      <span>${r.sets} series · ${escapeHtml(r.reps)} reps</span>
-    </button>
-  `).join('');
+  renderOnboardingRoutines();
 
   document.querySelectorAll('[data-ob-goal]').forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.obGoal === obTemp.goalType);
@@ -170,6 +210,7 @@ export function finishOnboarding(skipped = false) {
       sex,
       heightCm: hCm || state.profile.heightCm,
       weightKg: wKg || state.profile.weightKg,
+      experienceLevel: ['novato', 'intermedio', 'avanzado'].includes(obTemp.experienceLevel) ? obTemp.experienceLevel : 'intermedio',
       goalType: obTemp.goalType,
       onboardingDone: true
     };
@@ -223,6 +264,11 @@ export function openProfileModal() {
   document.getElementById('prof-height').value = state.profile.heightCm ? String(state.profile.heightCm) : '';
   document.getElementById('prof-weight').value = state.profile.weightKg ? formatWeight(state.profile.weightKg, false) : '';
 
+  const prefExp = document.getElementById('pref-experience');
+  if (prefExp) {
+    prefExp.value = ['novato', 'intermedio', 'avanzado'].includes(state.profile.experienceLevel) ? state.profile.experienceLevel : 'intermedio';
+    syncCustomSelect('pref-experience');
+  }
   const prefRoutine = document.getElementById('pref-routine');
   prefRoutine.innerHTML = Object.values(ROUTINES).map((r) => (
     `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)}</option>`
@@ -305,6 +351,18 @@ export function bindOnboardingAndProfileEvents() {
     if (!btn) return;
     obTemp.goalType = btn.dataset.obGoal;
     document.querySelectorAll('[data-ob-goal]').forEach((b) => b.classList.toggle('is-active', b === btn));
+  });
+
+  document.getElementById('ob-level-grid')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-ob-level]');
+    if (!btn) return;
+    obTemp.experienceLevel = btn.dataset.obLevel;
+    renderOnboardingRoutines();
+  });
+
+  document.getElementById('btn-ob-toggle-all-routines')?.addEventListener('click', () => {
+    obShowAllRoutines = !obShowAllRoutines;
+    renderOnboardingRoutines();
   });
 
   document.getElementById('ob-routine-grid').addEventListener('click', (e) => {
@@ -393,6 +451,15 @@ export function bindOnboardingAndProfileEvents() {
     hooks.refreshAll();
     hooks.refreshMuscleViews();
     showToast('Perfil guardado');
+  });
+
+  document.getElementById('pref-experience')?.addEventListener('change', (e) => {
+    const val = ['novato', 'intermedio', 'avanzado'].includes(e.target.value) ? e.target.value : 'intermedio';
+    state.profile.experienceLevel = val;
+    saveState();
+    hooks.refreshAll();
+    const lbl = EXPERIENCE_LEVELS.find((l) => l.id === val)?.label || val;
+    showToast(`Nivel actualizado: ${lbl}`);
   });
 
   document.getElementById('pref-routine').addEventListener('change', (e) => {

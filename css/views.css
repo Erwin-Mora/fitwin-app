@@ -4607,3 +4607,59 @@
   border-color: rgba(101, 163, 13, 0.35);
   color: #3F6212;
 }
+
+/* ---------- v3.9.9: Inicio completada, Recuperación 2 columnas y Favoritas buscador ---------- */
+.home-session-card.is-done-day {
+  border-color: rgba(200, 245, 59, 0.45);
+}
+
+[data-theme="light"] .home-session-card.is-done-day {
+  border-color: #65A30D;
+}
+
+.home-session-done-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.home-session-done-summary {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--accent-fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.recovery-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.recovery-head-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.recovery-subtitle {
+  font-size: 0.75rem;
+  line-height: 1.3;
+}
+
+.recovery-ready-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.fav-search-wrap {
+  margin-bottom: 12px;
+}

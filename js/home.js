@@ -1,9 +1,9 @@
-/* FITWIN v3.9.0 - js/home.js (Capa 5: pestaña Inicio — KPIs, hidratación, sesión de hoy, racha y último PR) */
+/* FITWIN v3.9.9 - js/home.js (Capa 5: pestaña Inicio — KPIs, hidratación, sesión de hoy, racha y último PR) */
 import { DAILY_QUOTES, ROUTINES, normalizeRoutineId } from './constants.js';
 import {
   normalizeText, toLocalISODate, parseISODate, getMondayWeekDates, formatDateLong, formatDateShort,
   formatLiters, getGreetingPrefix, formatWeekdayDayMonth, parseDecimal, fmtNum,
-  escapeHtml, clamp, showToast, openDialog, closeDialog, muscleThumbHtml, formatWeight
+  escapeHtml, clamp, showToast, openDialog, closeDialog, muscleThumbHtml, formatWeight, formatVolume
 } from './utils.js';
 import {
   state, activeTab, sessionQuoteIndex, lastHomeSessionGroupId, lastHomePrExerciseId,
@@ -222,32 +222,54 @@ export function getMostRecentPR() {
 }
 
 export function renderHomeWidgets(todayISO, now) {
-  // 1. Tu sesión de hoy
+  // 1. Tu sesión de hoy (reactiva al estado real: idle / in_progress / completed / descanso)
   const info = getTodayRoutineSessionInfo(now);
+  const prog = getWorkoutProgressForDate(todayISO);
   const badgeEl = document.getElementById('home-session-badge');
   const titleEl = document.getElementById('home-session-title');
   const subEl = document.getElementById('home-session-sub');
   const musclesEl = document.getElementById('home-session-muscles');
   const startBtn = document.getElementById('btn-home-start-session');
+  const sessionCardEl = document.getElementById('home-session-card');
+  const restActionsEl = document.getElementById('home-rest-actions');
+  const doneRowEl = document.getElementById('home-session-done-row');
+  const doneSummaryEl = document.getElementById('home-session-done-summary');
 
-  if (badgeEl) badgeEl.textContent = info.badge;
-  if (titleEl) titleEl.textContent = info.title;
+  const isCompletedToday = prog.status === 'completed' && prog.savedSets > 0;
+  const isInProgressToday = prog.status === 'in_progress' && prog.savedSets > 0;
+
+  if (badgeEl) {
+    if (isCompletedToday) badgeEl.textContent = 'Completada hoy';
+    else if (isInProgressToday) badgeEl.textContent = `${prog.savedSets} / ${prog.plannedSets} series`;
+    else badgeEl.textContent = info.badge;
+    badgeEl.classList.toggle('is-done', isCompletedToday);
+    badgeEl.classList.toggle('is-progress', isInProgressToday);
+  }
+  if (titleEl) titleEl.textContent = info.isRest && !isCompletedToday ? 'Día de descanso' : info.title;
   if (subEl) {
-    subEl.textContent = info.subtitle || '';
-    subEl.hidden = !info.subtitle;
+    const subText = isInProgressToday
+      ? `Avance de hoy: ${prog.savedSets} / ${prog.plannedSets} series guardadas`
+      : (info.subtitle || '');
+    subEl.textContent = subText;
+    subEl.hidden = !subText;
   }
   if (musclesEl) {
     musclesEl.innerHTML = info.muscles.map((m) => `<span class="tag">${escapeHtml(m)}</span>`).join('');
   }
-  const sessionCardEl = document.getElementById('home-session-card');
-  const restActionsEl = document.getElementById('home-rest-actions');
-  if (sessionCardEl) sessionCardEl.classList.toggle('is-rest-day', info.isRest);
-  if (startBtn) {
-    startBtn.hidden = info.isRest;
-    const span = startBtn.querySelector('span');
-    if (span) span.textContent = 'Empezar sesión';
+  if (sessionCardEl) {
+    sessionCardEl.classList.toggle('is-rest-day', info.isRest && !isCompletedToday && !isInProgressToday);
+    sessionCardEl.classList.toggle('is-done-day', isCompletedToday);
   }
-  if (restActionsEl) restActionsEl.hidden = !info.isRest;
+  if (doneRowEl) doneRowEl.hidden = !isCompletedToday;
+  if (doneSummaryEl && isCompletedToday) {
+    doneSummaryEl.textContent = `${prog.savedSets} ${prog.savedSets === 1 ? 'serie' : 'series'} · ${formatVolume(prog.totalVolKg || 0)}`;
+  }
+  if (startBtn) {
+    startBtn.hidden = isCompletedToday || (info.isRest && !isInProgressToday);
+    const span = startBtn.querySelector('span');
+    if (span) span.textContent = isInProgressToday ? 'Continuar sesión' : 'Empezar sesión';
+  }
+  if (restActionsEl) restActionsEl.hidden = !(info.isRest && !isCompletedToday && !isInProgressToday);
   setLastHomeSessionGroupId(info.firstGroupId || '');
 
   // 2. Hidratación
@@ -294,11 +316,16 @@ export function bindHomeEvents() {
     });
   });
 
-  document.getElementById('btn-home-rest-cardio').addEventListener('click', () => {
+  document.getElementById('btn-home-view-session')?.addEventListener('click', () => {
+    hooks.setTrainMode('fuerza');
+    setTrainGroupFilter('todos');
+    hooks.switchTab('entrenar');
+  });
+  document.getElementById('btn-home-rest-cardio')?.addEventListener('click', () => {
     hooks.setTrainMode('cardio');
     hooks.switchTab('entrenar');
   });
-  document.getElementById('btn-home-rest-train').addEventListener('click', () => {
+  document.getElementById('btn-home-rest-train')?.addEventListener('click', () => {
     hooks.setTrainMode('fuerza');
     setTrainGroupFilter('todos');
     hooks.switchTab('entrenar');

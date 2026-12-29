@@ -1,4 +1,4 @@
-# FITWIN v3.9.6 — PWA Atlética de Entrenamiento y Nutrición
+# FITWIN v3.9.9 — PWA Atlética de Entrenamiento y Nutrición
 
 Aplicación web progresiva (**PWA**) 100% HTML5, CSS3 y JavaScript puro (ES6+), sin Node.js, sin frameworks y sin librerías JS/CSS externas por CDN. Diseñada bajo el sistema visual **Lima Atlético** (`#0C0D0E` / `#16181A` / `#1F2226` / `#C8F53B`), con **cero emojis** (únicamente íconos vectoriales SVG inline finos), enfoque *mobile-first* a 390px y lista para publicarse en **GitHub Pages**.
 
@@ -12,9 +12,9 @@ Aplicación web progresiva (**PWA**) 100% HTML5, CSS3 y JavaScript puro (ES6+), 
 | `css/*.css` | 5 hojas de estilo modulares (**Lima Atlético**, dark/light, sin `@import`): `tokens.css`, `base.css`, `components.css`, `onboarding.css` y `views.css`. |
 | `js/*.js` | **12 ES Modules nativos** (sin bundler, grafo acíclico estricto): `constants.js`, `storage-db.js`, `utils.js`, `state.js`, `charts.js`, `onboarding.js`, `home.js`, `workout.js`, `nutrition.js`, `progress.js`, `calendar.js` y `main.js`. Mantiene intactas todas las funciones de `v3.8.7` (splash SVG animado `FW`, gráfica doble línea unilateral, recetas, `Porción \| Gramos`, edición de cardio, Progreso diario inteligente, recuperación muscular clara y protección de foco/escritura `v3.8.4`). |
 | `data/foods.json` | Base local offline de **371 alimentos** en español (incluye **78 platos caseros y típicos de todas las regiones del Ecuador** — Sierra, Costa, Amazonía y Galápagos —, **35 ítems de cadenas/comida rápida** y **básicos de supermercados de Ecuador** con `gramsPerUnit` y `aliases`). |
-| `manifest.json` | Configuración PWA (`standalone`, vertical, `#0C0D0E`, íconos PNG `icon-fw-192.png` y `icon-fw-512.png` con versión `maskable`). |
-| `sw.js` | *Service Worker* offline-first con 3 cachés separados: `fitwin-cache-v3.9.6` (incluye todos los `css/*.css`, `js/*.js`, `data/foods.json` y core), `fitwin-assets-v2` (30 ilustraciones de `assets/muscles/` y `assets/muscles-f/` para no redescargarlas en futuras actualizaciones) y `fitwin-ex-img-v1` (animaciones remotas de `free-exercise-db`). |
-| `icon-fw-192.png` / `icon-fw-512.png` | Íconos PNG cuadrados sobre `#0C0D0E` generados desde el logo vectorial simétrico `FW` con ~19% de margen de seguridad por lado (seguros para recorte circular `maskable` en Android y redes sociales; también usados en favicon y `apple-touch-icon`). |
+| `manifest.json` | Configuración PWA (`standalone`, vertical, `#0C0D0E`, íconos PNG `icon-fw-192.png?v=399`, `icon-fw-512.png?v=399` y `icon-fw-maskable-512.png?v=399`). |
+| `sw.js` | *Service Worker* offline-first con 3 cachés separados: `fitwin-cache-v3.9.9` (incluye todos los `css/*.css`, `js/*.js`, `data/foods.json`, íconos `?v=399` y core), `fitwin-assets-v2` (30 ilustraciones de `assets/muscles/` y `assets/muscles-f/` para no redescargarlas en futuras actualizaciones) y `fitwin-ex-img-v1` (animaciones remotas de `free-exercise-db`). |
+| `icon-fw-192.png` / `icon-fw-512.png` / `icon-fw-maskable-512.png` | Íconos PNG cuadrados sobre `#0C0D0E` regenerados desde el logo vectorial recto `FW` (`viewBox="0 0 360 144"`) con versión `maskable` dedicada y query versionada `?v=399` en `manifest.json`, `index.html`, `sw.js` y notificaciones del temporizador. |
 | `assets/muscles/*.jpeg` | 15 ilustraciones anatómicas exactas 1 a 1 (`pecho`, `espalda`, `hombros`, `hombro-posterior`, `trapecio`, `lumbar`, `biceps`, `triceps`, `antebrazos`, `abdomen`, `cuadriceps`, `isquiotibiales`, `gluteos`, `pantorrillas`, `fullbody`), optimizadas a `512×512` JPEG (306.8 KB total) y cargadas con `loading="lazy"`. |
 | `assets/muscles-f/*.jpeg` | 15 ilustraciones anatómicas femeninas exactas 1 a 1 optimizadas a `400×400` JPEG (**169.5 KB** total, reducidas desde 22.86 MB) y cargadas dinámicamente cuando el perfil está en `Mujer` con respaldo automático a `assets/muscles/`. |
 | `AGENTS.md` | Reglas de arquitectura, paleta Lima Atlético y cero emojis. |
@@ -24,7 +24,16 @@ Aplicación web progresiva (**PWA**) 100% HTML5, CSS3 y JavaScript puro (ES6+), 
 
 ---
 
-## Funciones principales (v3.9.6)
+## Funciones principales (v3.9.9)
+
+- **Íconos PWA unificados (`v3.9.9`):** Regenerados `icon-fw-192.png`, `icon-fw-512.png` e `icon-fw-maskable-512.png` desde el SVG recto `FW`, con referencias `?v=399` en `manifest.json`, `index.html`, `sw.js` y notificaciones.
+- **13 grupos musculares base y auditoría de rutinas (`v3.9.9`):** Se unificó `Hombro posterior` dentro de `Hombros` (conservando `hombro-posterior.jpeg` disponible para grupos creados con `+ Grupo`), con migración automática segura en `sanitizeState()` y auditoría de las 8 metodologías (días de `Tirón` estrictamente **Espalda + Bíceps**). En `Personalizado`, la guía oculta el reemplazo de plantilla y el botón aplicar si ya está activo.
+- **Top 3 rutinas por nivel de experiencia (`v3.9.9`):** Nuevo selector `Novato | Intermedio | Avanzado` (`profile.experienceLevel`) integrado en **Entreno (`#modal-routine-picker`)**, **Onboarding paso 3** (con botón `Ver todas las rutinas`) y **Perfil y Ajustes (`#pref-experience`)**.
+- **Persistencia real de rutinas editadas (`v3.9.9`):** Al cambiar a `Personalizado` se preservan ejercicios y `state.customRoutines`; al regresar a una rutina editada se carga intacta con etiqueta `Editada` hasta pulsar `Restaurar original`.
+- **Sincronización de nombres de grupo en historial (`v3.9.9`):** Renombrar un grupo actualiza `groupName` en el historial y agrupa por `groupId` canónico en **Progreso** y **Calendario**.
+- **Validación inteligente de `Finalizar entreno` e Inicio reactivo (`v3.9.9`):** `Guardar avance` nunca marca la sesión como completada; `Finalizar entreno` abre `#modal-finish-confirm` si hay menos del 70% de series planificadas o grupos distintos al plan. **Tu sesión de hoy** refleja `Completada hoy` (`Ver / editar sesión`), `Continuar sesión`, `Empezar sesión` o día de descanso.
+- **Recuperación muscular alineada (`v3.9.9`):** Encabezado de 2 columnas en **Progreso → Cuerpo** con píldora `X/13 listos` (`white-space: nowrap`).
+- **Nutrición más ágil (`v3.9.9`):** En **Favoritas**, buscador en tiempo real sobre recetas y favoritas + modal rápido `#modal-fav-add` (`0.5× / 1× / 1.5× / 2×` y 4 chips de momento del día, eliminando la barra fija superior `"Añadir a:"`). En `#modal-food-select`, estrella de favoritos en el encabezado y línea compacta `.food-macro-strip` en lugar de 4 tarjetas.
 
 - **Sincronización real de Progreso diario y Actividad semanal (`v3.9.6`):** Inicio, Entreno, Progreso y Calendario leen únicamente sesiones/series realmente guardadas. Al borrar sesiones o días vacíos se limpia `completedWorkoutDates` y se actualizan todas las vistas al instante; el avance del entreno es proporcional y no se completa con 0 series.
 - **Validación `0 series` y `Guardar avance` vs. `Finalizar entreno` (`v3.9.6`):** Bloquea guardar/finalizar sin series válidas con reps > 0; diferencia guardar avance (`En progreso`) y finalizar (`Completado`); añade etiqueta `TU RUTINA` y subtítulos claros sin la palabra "borrador".
@@ -57,14 +66,14 @@ Aplicación web progresiva (**PWA**) 100% HTML5, CSS3 y JavaScript puro (ES6+), 
   - En **`Fuerza`**, los ejercicios unilaterales muestran selector **`Ambos | Izq | Der`**, dos bloques KPI (**Izquierdo** `#C8F53B` y **Derecho** `#38BDF8`), gráfica SVG de doble línea interactiva con puntos activos duales y etiqueta de balance (`Equilibrado`, `Izq +...`, `Der +...`), además del desglose **`Izq / Der`** en la caja **Mejor serie** de **PRs**.
 - **Blindaje de inputs y modales:** Gestor centralizado `syncModalScrollLock()` conectado a `close` y `cancel` de todos los `<dialog>` (incluidos modales anidados, Escape y botón Atrás en Android), `user-select: text` / `touch-action: manipulation` explícitos en campos editables, overlay de splash con `pointer-events: none` / `display: none !important` al ocultarse, y `setupNumericGuards()` sin borrar estados intermedios decimales.
 - **Selectores personalizados "Lima Atlético" (*bottom-sheet*):** Todos los `<select>` nativos fueron reemplazados por un panel deslizable reutilizable con estética `#16181A` / `#262A2E` / `#C8F53B`. Todos los `<dialog>` incluyen `tabindex="-1"` y reciben foco una sola vez en el contenedor al abrirse para evitar que el teclado salte automáticamente en móvil.
-- **Encabezado global minimalista:** Logo vectorial `FW` + `FITWIN`, cambio de tema oscuro/claro y **avatar circular** que abre **Perfil y Ajustes** (con etiqueta discreta `v3.9.6`).
+- **Encabezado global minimalista:** Logo vectorial `FW` + `FITWIN`, cambio de tema oscuro/claro y **avatar circular** que abre **Perfil y Ajustes** (con etiqueta discreta `v3.9.9`).
 - **4. Nutrición — `Añadir` limpio, flujo rápido de recetas y 337 alimentos:**
   - En **Nutrición → `Añadir`**, el botón **`+ Armar plato / receta`** aparece arriba de **Base de alimentos**, y se eliminó el desplegable duplicado **"Registro manual rápido"**.
   - En **`#modal-recipe`**, al tocar un ingrediente se oculta temporalmente el buscador para enfocar la tarjeta de cantidad y se vuelve a mostrar limpio al pulsar **`+ Agregar ingrediente`** o **`×`**.
   - En **`+ Alimento propio`**, nueva casilla opcional **`Solo añadir hoy (sin guardar en mi base)`**.
   - En `#modal-food-select`, selector **`Porción | Gramos (g)`** (`gramsPerUnit`), plurales correctos, porciones caseras inteligentes, guía **`¿Sin balanza?` (`?`)** y limpieza de prefijos de idioma (`xx:`, `es:`, `en:`) en marcas de **Open Food Facts**.
   - Sección **Mis recetas** dentro de **Favoritas** (`state.customRecipes`, incluida en Exportar/Importar JSON y Limpiar datos) y estrella interactiva en lima (`#C8F53B`).
-- **Perfil y Ajustes:** Foto/avatar persistente (`profile.customPhoto`), datos físicos e IMC, rutina predeterminada, meta semanal, unidad base, descanso automático, apariencia, Exportar/Importar JSON, `Volver a ver bienvenida`, `Limpiar todos los datos` (incluyendo IndexedDB) y etiqueta `v3.9.6`.
+- **Perfil y Ajustes:** Foto/avatar persistente (`profile.customPhoto`), datos físicos e IMC, rutina predeterminada, meta semanal, unidad base, descanso automático, apariencia, Exportar/Importar JSON, `Volver a ver bienvenida`, `Limpiar todos los datos` (incluyendo IndexedDB) y etiqueta `v3.9.9`.
 
 ---
 
@@ -95,6 +104,7 @@ Aplicación web progresiva (**PWA**) 100% HTML5, CSS3 y JavaScript puro (ES6+), 
     "sex": "h",
     "activity": "moderado",
     "goalType": "volumen",
+    "experienceLevel": "intermedio",
     "onboardingDone": true
   },
   "groups": [{ "id": "grp_pecho", "name": "Pecho", "muscle": "pecho" }],

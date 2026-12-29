@@ -1,4 +1,4 @@
-/* FITWIN v3.9.8 - js/calendar.js (Capa 5: pestaña Calendario y resumen por día) */
+/* FITWIN v3.9.9 - js/calendar.js (Capa 5: pestaña Calendario y resumen por día) */
 import { MONTHS_ES, CARDIO_ACTIVITIES, CARDIO_INTENSITY_LABELS, icon } from './constants.js';
 import {
   toLocalISODate, formatDateLong, formatDateMedium, formatDateShort, fmtNum, escapeHtml, clamp,
@@ -8,7 +8,7 @@ import {
   state, calYear, calMonth, selectedCalendarDate, activeCalendarSubTab,
   setCalYear, setCalMonth, setSelectedCalendarDate, setActiveCalendarSubTab,
   setNutritionDate, saveState, saveNavState, reconcileWorkoutDateStatus, getMealsForDate,
-  resolveMealSlot, getMealSlotLabel, computeDayNutritionTotals,
+  resolveMealSlot, getMealSlotLabel, resolveGroupName, computeDayNutritionTotals,
   isKcalGoalMet, isWorkoutCompletedOnDate, computeSavedSetVolumeKg,
   formatSavedSetText, renderSetNotesHtml, hooks
 } from './state.js';
@@ -67,7 +67,7 @@ export function renderCalendarDayDetail(iso) {
     trainingHtml = '<p class="muted-text">No hubo entrenamiento guardado en esta fecha.</p>';
   } else {
     trainingHtml = daySessions.map((ses) => {
-      const groups = [...new Set(ses.entries.map((e) => e.groupName || 'General'))];
+      const groups = [...new Set(ses.entries.map((e) => resolveGroupName(e.groupId, e.groupName)))];
       const volKg = ses.entries.reduce((acc, en) => acc + en.sets.reduce((sA, st) => sA + computeSavedSetVolumeKg(st), 0), 0);
       return `
         <div class="day-session-card">

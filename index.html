@@ -14,10 +14,10 @@
   <title>FITWIN — Entrenamiento y Nutrición</title>
 
   <link rel="manifest" href="manifest.json">
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-fw-192.png">
-  <link rel="icon" type="image/png" sizes="512x512" href="icon-fw-512.png">
-  <link rel="apple-touch-icon" sizes="192x192" href="icon-fw-192.png">
-  <link rel="apple-touch-icon" sizes="512x512" href="icon-fw-512.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-fw-192.png?v=399">
+  <link rel="icon" type="image/png" sizes="512x512" href="icon-fw-512.png?v=399">
+  <link rel="apple-touch-icon" sizes="192x192" href="icon-fw-192.png?v=399">
+  <link rel="apple-touch-icon" sizes="512x512" href="icon-fw-512.png?v=399">
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
@@ -239,6 +239,10 @@
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
             <span>Empezar sesión</span>
           </button>
+          <div class="home-session-done-row" id="home-session-done-row" hidden>
+            <span class="home-session-done-summary" id="home-session-done-summary">0 series · 0 kg</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-home-view-session">Ver / editar sesión</button>
+          </div>
           <div class="home-rest-actions two-col-grid" id="home-rest-actions" hidden>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-home-rest-cardio">Registrar cardio suave</button>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-home-rest-train">Entrenar igual</button>
@@ -296,8 +300,11 @@
         <div class="routine-bar">
           <label class="sr-only" for="routine-select">Metodología de entrenamiento</label>
           <select id="routine-select" hidden tabindex="-1" aria-hidden="true"></select>
-          <button type="button" class="input custom-select-trigger routine-select" data-select-for="routine-select" aria-haspopup="listbox">
-            <span class="cs-trigger-label">PPL + Upper / Lower (5 días)</span>
+          <button type="button" class="input routine-picker-trigger" id="btn-routine-picker" aria-haspopup="dialog" aria-controls="modal-routine-picker">
+            <span class="routine-picker-trigger-main">
+              <span class="cs-trigger-label" id="routine-picker-label">PPL + Upper / Lower (5 días)</span>
+              <span class="rg-edited-badge" id="routine-picker-edited" hidden>Editada</span>
+            </span>
             <svg class="cs-trigger-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
           </button>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-routine-guide">
@@ -550,18 +557,18 @@
         <div class="prog-panel" id="prog-panel-cuerpo" role="tabpanel" aria-labelledby="prog-tab-cuerpo" hidden>
           <!-- Recuperación muscular -->
           <div class="card recovery-card" id="recovery-card">
-            <div class="card-row-header">
-              <div>
+            <div class="recovery-card-head">
+              <div class="recovery-head-left">
                 <div class="recovery-title-row">
                   <h3 class="card-title">Recuperación muscular</h3>
                   <button type="button" class="rir-help-btn" id="btn-recovery-help" aria-label="Cómo se calcula la recuperación muscular" title="¿Cómo se calcula?">?</button>
                 </div>
-                <span class="muted-text" id="recovery-subtitle" style="font-size:0.75rem;">Basado en tus últimas sesiones</span>
+                <span class="muted-text recovery-subtitle" id="recovery-subtitle">Basado en tus últimas sesiones</span>
               </div>
-              <span class="mini-pill" id="recovery-ready-pill">14/14 listos</span>
+              <span class="mini-pill recovery-ready-pill" id="recovery-ready-pill">13/13 listos</span>
             </div>
             <div class="recovery-list" id="recovery-list"></div>
-            <button type="button" class="btn btn-secondary btn-sm btn-block" id="btn-recovery-toggle" hidden>Ver los 14 músculos</button>
+            <button type="button" class="btn btn-secondary btn-sm btn-block" id="btn-recovery-toggle" hidden>Ver los 13 músculos</button>
           </div>
 
           <!-- Fotos de progreso (IndexedDB) -->
@@ -751,23 +758,32 @@
           </div>
         </div>
 
-        <!-- Panel 3: Favoritas y Mis recetas -->
+        <!-- Panel 3: Favoritas y Mis recetas (v3.9.9: buscador + sheet rápido) -->
         <div class="nutr-panel" id="nutr-panel-favoritas" role="tabpanel" aria-labelledby="nutr-tab-favoritas" hidden>
-          <div class="fav-slot-bar" id="fav-meal-slot-bar">
-            <span class="field-label">Añadir a:</span>
-            <div class="meal-slot-chips" id="fav-meal-slot-chips"></div>
+          <div class="form-field fav-search-wrap">
+            <label class="sr-only" for="fav-search">Buscar en favoritas o recetas</label>
+            <input type="search" id="fav-search" class="input" placeholder="Buscar en tus recetas o favoritas..." autocomplete="off">
           </div>
-          <div class="subsection-header">
-            <h3 class="subsection-title">Mis recetas</h3>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-open-recipe-fav">+ Armar plato / receta</button>
-          </div>
-          <div class="fav-list" id="recipes-list"></div>
 
-          <div class="subsection-header" style="margin-top:16px;">
-            <h3 class="subsection-title">Comidas favoritas</h3>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-add-favorite">+ Favorita</button>
+          <div id="fav-recipes-section">
+            <div class="subsection-header">
+              <h3 class="subsection-title">Mis recetas</h3>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-open-recipe-fav">+ Armar plato / receta</button>
+            </div>
+            <div class="fav-list" id="recipes-list"></div>
           </div>
-          <div class="fav-list" id="favorites-list"></div>
+
+          <div id="fav-meals-section">
+            <div class="subsection-header" style="margin-top:16px;">
+              <h3 class="subsection-title">Comidas favoritas</h3>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-add-favorite">+ Favorita</button>
+            </div>
+            <div class="fav-list" id="favorites-list"></div>
+          </div>
+
+          <div class="empty-state" id="fav-search-empty" hidden>
+            <strong>Sin coincidencias</strong>Prueba con otro término en tus recetas o favoritas.
+          </div>
         </div>
       </section>
 
@@ -982,8 +998,25 @@
             </button>
           </div>
 
-          <span class="field-label" style="margin-top:6px;">Metodología de rutina</span>
+          <span class="field-label" style="margin-top:6px;">Tu nivel de experiencia</span>
+          <div class="level-chips" id="ob-level-grid" role="group" aria-label="Nivel de experiencia">
+            <button type="button" class="level-chip" data-ob-level="novato" aria-pressed="false">
+              <strong>Novato</strong>
+              <span>0–1 año</span>
+            </button>
+            <button type="button" class="level-chip is-active" data-ob-level="intermedio" aria-pressed="true">
+              <strong>Intermedio</strong>
+              <span>1–3 años</span>
+            </button>
+            <button type="button" class="level-chip" data-ob-level="avanzado" aria-pressed="false">
+              <strong>Avanzado</strong>
+              <span>3+ años</span>
+            </button>
+          </div>
+
+          <span class="field-label" style="margin-top:6px;">Rutinas recomendadas para ti</span>
           <div class="choice-grid" id="ob-routine-grid"></div>
+          <button type="button" class="text-action-btn ob-toggle-all-btn" id="btn-ob-toggle-all-routines">Ver todas las rutinas</button>
         </div>
 
         <!-- Paso 4 -->
@@ -1108,6 +1141,18 @@
               <svg class="acc-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
             </button>
             <div class="acc-panel" data-acc-panel="train" hidden>
+              <div class="form-field">
+                <label class="field-label" for="pref-experience">Nivel de experiencia</label>
+                <select id="pref-experience" hidden tabindex="-1" aria-hidden="true">
+                  <option value="novato">Novato (0–1 año)</option>
+                  <option value="intermedio" selected>Intermedio (1–3 años)</option>
+                  <option value="avanzado">Avanzado (3+ años)</option>
+                </select>
+                <button type="button" class="input custom-select-trigger" data-select-for="pref-experience" aria-haspopup="listbox">
+                  <span class="cs-trigger-label">Intermedio (1–3 años)</span>
+                  <svg class="cs-trigger-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+              </div>
               <div class="form-field">
                 <label class="field-label" for="pref-routine">Rutina predeterminada</label>
                 <select id="pref-routine" hidden tabindex="-1" aria-hidden="true"></select>
@@ -1258,7 +1303,7 @@
               </div>
               <p class="settings-hint">FITWIN · Almacenamiento local offline. Los pesos se guardan internamente en kg y se convierten automáticamente entre kg y lb.</p>
               <div class="app-version-footer" aria-label="Versión de la aplicación">
-                <span class="app-version-badge">FITWIN v3.9.8</span>
+                <span class="app-version-badge">FITWIN v3.9.9</span>
               </div>
             </div>
           </div>
@@ -1322,7 +1367,7 @@
         <div id="routine-guide-body" class="stack-md"></div>
         <div class="rg-sticky-footer">
           <span class="rg-dirty-hint" id="rg-dirty-hint" hidden>Cambios sin guardar · Pulsa &ldquo;Aplicar esta rutina&rdquo; para confirmar</span>
-          <label class="check-inline" for="routine-load-exercises">
+          <label class="check-inline" id="routine-load-exercises-wrap" for="routine-load-exercises">
             <input type="checkbox" id="routine-load-exercises">
             <span>Reemplazar plantilla actual con los ejercicios de esta rutina</span>
           </label>
@@ -2117,9 +2162,12 @@
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="sheet-header">
         <h2 class="modal-title" id="modal-food-select-title">Alimento</h2>
-        <button type="button" class="icon-btn-tiny" data-close-dialog aria-label="Cerrar">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
+        <div class="sheet-header-actions">
+          <button type="button" class="icon-btn-tiny btn-fav-meal" id="btn-food-sheet-fav" aria-label="Guardar en favoritos" aria-pressed="false" title="Guardar en favoritos" hidden></button>
+          <button type="button" class="icon-btn-tiny" data-close-dialog aria-label="Cerrar">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
       </div>
       <div class="modal-body food-sheet-body" id="food-selected"></div>
     </div>
@@ -2341,6 +2389,66 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-primary btn-sm" data-close-dialog>Entendido</button>
         </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Modal Selector de Rutinas por Nivel (v3.9.9) -->
+  <dialog class="bottom-sheet-dialog" id="modal-routine-picker" tabindex="-1" aria-labelledby="modal-routine-picker-title">
+    <div class="bottom-sheet-content">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h2 class="modal-title" id="modal-routine-picker-title">Elegir rutina</h2>
+        <button type="button" class="icon-btn-tiny" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body routine-picker-body" id="routine-picker-body"></div>
+    </div>
+  </dialog>
+
+  <!-- Modal Confirmación Inteligente de Finalizar Entreno (v3.9.9) -->
+  <dialog class="modal" id="modal-finish-confirm" tabindex="-1" aria-labelledby="modal-finish-confirm-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-finish-confirm-title">¿Finalizar entreno ahora?</h2>
+        <button type="button" class="icon-btn-tiny" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-text" id="finish-confirm-message"></p>
+        <div class="modal-footer finish-confirm-footer">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-finish-confirm-draft">Solo guardar avance</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-finish-confirm-yes">Sí, completar hoy</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Bottom-Sheet Añadir Favorita / Receta con Multiplicador (v3.9.9) -->
+  <dialog class="modal food-sheet-modal" id="modal-fav-add" tabindex="-1" aria-labelledby="modal-fav-add-title">
+    <div class="bottom-sheet-content">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h2 class="modal-title" id="modal-fav-add-title">Añadir comida</h2>
+        <button type="button" class="icon-btn-tiny" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body food-sheet-body">
+        <div class="meal-slot-chips meal-slot-chips-compact" id="fav-add-slot-chips" role="group" aria-label="Momento del día"></div>
+        <div class="form-field fav-mult-field">
+          <span class="field-label">Cantidad</span>
+          <div class="fav-mult-chips" id="fav-add-mult-chips" role="group" aria-label="Multiplicador de porción">
+            <button type="button" class="qty-chip" data-fav-mult="0.5" aria-pressed="false">0.5×</button>
+            <button type="button" class="qty-chip is-active" data-fav-mult="1" aria-pressed="true">1×</button>
+            <button type="button" class="qty-chip" data-fav-mult="1.5" aria-pressed="false">1.5×</button>
+            <button type="button" class="qty-chip" data-fav-mult="2" aria-pressed="false">2×</button>
+          </div>
+        </div>
+        <div class="food-macro-strip" id="fav-add-summary"></div>
+        <button type="button" class="btn btn-primary food-sheet-submit" id="btn-fav-add-confirm">Añadir al día</button>
       </div>
     </div>
   </dialog>

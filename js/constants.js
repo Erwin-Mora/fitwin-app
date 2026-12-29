@@ -1,7 +1,7 @@
-/* FITWIN v3.9.8 - js/constants.js (Capa 0: constantes, catálogos y configuración) */
+/* FITWIN v3.9.9 - js/constants.js (Capa 0: constantes, catálogos y configuración) */
 
 // -------------------- Constantes globales --------------------
-export const APP_VERSION = '3.9.8';
+export const APP_VERSION = '3.9.9';
 export const NAV_STATE_KEY = 'fitwin_nav_state';
 export const LAST_QUOTE_IDX_KEY = 'fitwin_last_quote_idx';
 export const STORAGE_KEY = 'fitwin_data_v1'; // Clave histórica para compatibilidad total
@@ -175,7 +175,6 @@ export const GROUP_PRESETS = [
   { name: 'Pecho', muscle: 'pecho' },
   { name: 'Espalda', muscle: 'espalda' },
   { name: 'Hombros', muscle: 'hombros' },
-  { name: 'Hombro posterior', muscle: 'hombro-posterior' },
   { name: 'Trapecio', muscle: 'trapecio' },
   { name: 'Lumbar', muscle: 'lumbar' },
   { name: 'Bíceps', muscle: 'biceps' },
@@ -189,7 +188,32 @@ export const GROUP_PRESETS = [
   { name: 'Full Body', muscle: 'fullbody' }
 ];
 
-// -------------------- Metodologías / Guías de rutina (v3.3.0) --------------------
+// -------------------- Niveles de experiencia y Top 3 rutinas recomendadas (v3.9.9) --------------------
+export const EXPERIENCE_LEVELS = [
+  { id: 'novato', label: 'Novato', hint: '0–1 año entrenando' },
+  { id: 'intermedio', label: 'Intermedio', hint: '1–3 años constantes' },
+  { id: 'avanzado', label: 'Avanzado', hint: '3+ años de progreso' }
+];
+
+export const ROUTINE_RECOMMENDATIONS = {
+  novato: [
+    { id: 'full_body', reason: '3 días · alta frecuencia para dominar básicos' },
+    { id: 'upper_lower', reason: '4 días · equilibrio ideal de fuerza y recuperación' },
+    { id: 'ppl_3', reason: '3 días · simple y enfocada por patrón' }
+  ],
+  intermedio: [
+    { id: 'ppl_ul', reason: '5 días · frecuencia 2× con volumen sostenible' },
+    { id: 'upper_lower', reason: '4 días · sólida para fuerza e hipertrofia' },
+    { id: 'bro_split', reason: '5 días · enfoque local por grupo muscular' }
+  ],
+  avanzado: [
+    { id: 'ppl_6', reason: '6 días · alto volumen semanal frecuencia 2×' },
+    { id: 'fuerza', reason: '4 días · progresión en básicos pesados' },
+    { id: 'heavy_duty', reason: '3 días · muy baja fatiga, máxima intensidad' }
+  ]
+};
+
+// -------------------- Metodologías / Guías de rutina (v3.9.9) --------------------
 export const ROUTINES = {
   full_body: {
     id: 'full_body',
@@ -237,7 +261,7 @@ export const ROUTINES = {
         { name: 'Press militar con mancuernas', muscle: 'hombros', sets: 2, reps: '6-10', rir: '1-2', type: 'compuesto' },
         { name: 'Remo en polea baja', muscle: 'espalda', sets: 3, reps: '8-12', rir: '1-2', type: 'compuesto' },
         { name: 'Curl femoral sentado', muscle: 'isquiotibiales', sets: 3, reps: '10-15', rir: '0-1', type: 'aislamiento' },
-        { name: 'Face pull', muscle: 'hombro-posterior', sets: 2, reps: '12-15', rir: '0-2', type: 'aislamiento' },
+        { name: 'Face pull', muscle: 'hombros', sets: 2, reps: '12-15', rir: '0-2', type: 'aislamiento' },
         { name: 'Crunch en polea', muscle: 'abdomen', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' }
       ] }
     ]
@@ -288,7 +312,7 @@ export const ROUTINES = {
         { name: 'Dominadas', muscle: 'espalda', sets: 2, reps: '6-10', rir: '0-2', type: 'compuesto' },
         { name: 'Remo en polea baja', muscle: 'espalda', sets: 2, reps: '8-12', rir: '0-1', type: 'compuesto' },
         { name: 'Pec deck', muscle: 'pecho', sets: 2, reps: '10-15', rir: '0-1', type: 'aislamiento' },
-        { name: 'Face pull', muscle: 'hombro-posterior', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+        { name: 'Face pull', muscle: 'hombros', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
         { name: 'Curl martillo', muscle: 'biceps', sets: 2, reps: '10-12', rir: '0-1', type: 'aislamiento' }
       ] },
       { title: 'Pierna B', weekIndices: [4], items: [
@@ -338,9 +362,9 @@ export const ROUTINES = {
         { name: 'Jalón al pecho', muscle: 'espalda', sets: 3, reps: '6-10', rir: '0-1', type: 'compuesto' },
         { name: 'Remo con barra', muscle: 'espalda', sets: 2, reps: '6-10', rir: '0-2', type: 'compuesto' },
         { name: 'Remo en polea baja', muscle: 'espalda', sets: 3, reps: '8-12', rir: '0-1', type: 'compuesto' },
-        { name: 'Pájaros en polea', muscle: 'hombro-posterior', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
-        { name: 'Encogimientos con mancuernas', muscle: 'trapecio', sets: 2, reps: '10-12', rir: '0-1', type: 'aislamiento' },
-        { name: 'Curl con barra Z', muscle: 'biceps', sets: 3, reps: '8-12', rir: '0-1', type: 'aislamiento' }
+        { name: 'Pullover en polea', muscle: 'espalda', sets: 2, reps: '10-15', rir: '0-1', type: 'aislamiento' },
+        { name: 'Curl con barra Z', muscle: 'biceps', sets: 3, reps: '8-12', rir: '0-1', type: 'aislamiento' },
+        { name: 'Curl martillo', muscle: 'biceps', sets: 2, reps: '10-12', rir: '0-1', type: 'aislamiento' }
       ] },
       { title: 'Día de Pierna', weekIndices: [4], items: [
         { name: 'Sentadilla con barra', muscle: 'cuadriceps', sets: 3, reps: '6-8', rir: '0-1', type: 'compuesto' },
@@ -388,8 +412,8 @@ export const ROUTINES = {
         { name: 'Jalón al pecho', muscle: 'espalda', sets: 3, reps: '8-12', rir: '0-1', type: 'compuesto' },
         { name: 'Remo con barra', muscle: 'espalda', sets: 2, reps: '6-10', rir: '1-2', type: 'compuesto' },
         { name: 'Remo en polea baja', muscle: 'espalda', sets: 2, reps: '8-12', rir: '0-1', type: 'compuesto' },
-        { name: 'Face pull', muscle: 'hombro-posterior', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
-        { name: 'Curl con barra Z', muscle: 'biceps', sets: 3, reps: '8-12', rir: '0-1', type: 'aislamiento' }
+        { name: 'Curl con barra Z', muscle: 'biceps', sets: 3, reps: '8-12', rir: '0-1', type: 'aislamiento' },
+        { name: 'Curl inclinado', muscle: 'biceps', sets: 2, reps: '10-12', rir: '0-1', type: 'aislamiento' }
       ] },
       { title: 'Pierna A', weekIndices: [2], items: [
         { name: 'Sentadilla con barra', muscle: 'cuadriceps', sets: 2, reps: '6-8', rir: '1-2', type: 'compuesto' },
@@ -409,8 +433,8 @@ export const ROUTINES = {
         { name: 'Dominadas', muscle: 'espalda', sets: 2, reps: '6-10', rir: '1-2', type: 'compuesto' },
         { name: 'Remo con mancuerna', muscle: 'espalda', sets: 3, reps: '8-12', rir: '0-1', type: 'compuesto' },
         { name: 'Pullover en polea', muscle: 'espalda', sets: 2, reps: '10-15', rir: '0-1', type: 'aislamiento' },
-        { name: 'Reverse pec deck', muscle: 'hombro-posterior', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
-        { name: 'Curl martillo', muscle: 'biceps', sets: 3, reps: '10-12', rir: '0-1', type: 'aislamiento' }
+        { name: 'Curl martillo', muscle: 'biceps', sets: 3, reps: '10-12', rir: '0-1', type: 'aislamiento' },
+        { name: 'Curl en polea', muscle: 'biceps', sets: 2, reps: '10-12', rir: '0-1', type: 'aislamiento' }
       ] },
       { title: 'Pierna B', weekIndices: [5], items: [
         { name: 'Hack squat', muscle: 'cuadriceps', sets: 2, reps: '6-10', rir: '0-1', type: 'compuesto' },
@@ -459,7 +483,7 @@ export const ROUTINES = {
         { name: 'Jalón al pecho', muscle: 'espalda', sets: 2, reps: '6-10', rir: '0-1', type: 'compuesto' },
         { name: 'Remo con barra', muscle: 'espalda', sets: 2, reps: '6-10', rir: '0-1', type: 'compuesto' },
         { name: 'Remo en polea baja', muscle: 'espalda', sets: 2, reps: '8-12', rir: '0-1', type: 'compuesto' },
-        { name: 'Face pull', muscle: 'hombro-posterior', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+        { name: 'Pullover en polea', muscle: 'espalda', sets: 2, reps: '10-15', rir: '0-1', type: 'aislamiento' },
         { name: 'Curl con barra Z', muscle: 'biceps', sets: 3, reps: '8-12', rir: '0-1', type: 'aislamiento' },
         { name: 'Curl martillo', muscle: 'biceps', sets: 2, reps: '10-12', rir: '0-1', type: 'aislamiento' }
       ] },
@@ -477,7 +501,7 @@ export const ROUTINES = {
         { name: 'Pec deck', muscle: 'pecho', sets: 2, reps: '10-15', rir: '0-1', type: 'aislamiento' },
         { name: 'Remo con mancuerna', muscle: 'espalda', sets: 2, reps: '8-12', rir: '0-1', type: 'compuesto' },
         { name: 'Elevaciones laterales en polea', muscle: 'hombros', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
-        { name: 'Reverse pec deck', muscle: 'hombro-posterior', sets: 2, reps: '12-15', rir: '0-1', type: 'aislamiento' }
+        { name: 'Reverse pec deck', muscle: 'hombros', sets: 2, reps: '12-15', rir: '0-1', type: 'aislamiento' }
       ] },
       { title: 'Pierna B', weekIndices: [5], items: [
         { name: 'Hack squat', muscle: 'cuadriceps', sets: 2, reps: '6-10', rir: '0-1', type: 'compuesto' },
@@ -541,7 +565,7 @@ export const ROUTINES = {
         { name: 'Press militar con mancuernas', muscle: 'hombros', sets: 3, reps: '6-10', rir: '0-1', type: 'compuesto' },
         { name: 'Elevaciones laterales', muscle: 'hombros', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
         { name: 'Elevaciones laterales en polea', muscle: 'hombros', sets: 2, reps: '12-15', rir: '0-1', type: 'aislamiento' },
-        { name: 'Reverse pec deck', muscle: 'hombro-posterior', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
+        { name: 'Reverse pec deck', muscle: 'hombros', sets: 3, reps: '12-15', rir: '0-1', type: 'aislamiento' },
         { name: 'Encogimientos con mancuernas', muscle: 'trapecio', sets: 3, reps: '10-12', rir: '0-1', type: 'aislamiento' }
       ] },
       { title: 'Brazos y Abdomen', weekIndices: [4], items: [
@@ -595,7 +619,7 @@ export const ROUTINES = {
       ] },
       { title: 'Hombros y Brazos', weekIndices: [5], items: [
         { name: 'Elevaciones laterales', muscle: 'hombros', sets: 2, reps: '8-12', rir: '0', type: 'aislamiento' },
-        { name: 'Reverse pec deck', muscle: 'hombro-posterior', sets: 2, reps: '10-12', rir: '0', type: 'aislamiento' },
+        { name: 'Reverse pec deck', muscle: 'hombros', sets: 2, reps: '10-12', rir: '0', type: 'aislamiento' },
         { name: 'Encogimientos con barra', muscle: 'trapecio', sets: 2, reps: '8-12', rir: '0', type: 'aislamiento' },
         { name: 'Curl con barra', muscle: 'biceps', sets: 2, reps: '6-10', rir: '0', type: 'aislamiento' },
         { name: 'Extensión de tríceps', muscle: 'triceps', sets: 2, reps: '6-10', rir: '0', type: 'aislamiento' }
@@ -639,7 +663,7 @@ export const ROUTINES = {
         { name: 'Press inclinado con barra', muscle: 'pecho', sets: 3, reps: '6-8', rir: '1-2', type: 'compuesto' },
         { name: 'Remo con barra', muscle: 'espalda', sets: 3, reps: '6-8', rir: '1-2', type: 'compuesto' },
         { name: 'Press cerrado', muscle: 'triceps', sets: 2, reps: '6-10', rir: '1-2', type: 'compuesto' },
-        { name: 'Face pull', muscle: 'hombro-posterior', sets: 3, reps: '12-15', rir: '1-2', type: 'aislamiento' }
+        { name: 'Face pull', muscle: 'hombros', sets: 3, reps: '12-15', rir: '1-2', type: 'aislamiento' }
       ] },
       { title: 'Día de Peso Muerto', weekIndices: [3], items: [
         { name: 'Peso muerto convencional', muscle: 'espalda', sets: 4, reps: '3-5', rir: '1-2', type: 'compuesto' },
@@ -782,9 +806,7 @@ export const EXERCISE_CATALOG = {
     ['Elevaciones laterales en polea', 'Polea baja cruzando por delante o detrás del cuerpo.', 'Eleva el brazo con control hasta formar una línea horizontal.', 'Mantén la tensión constante sin dejar caer el peso.', 'Cable_Seated_Lateral_Raise'],
     ['Elevaciones frontales', 'Mancuernas o disco frente a los muslos.', 'Sube un brazo o ambos hasta el nivel de los ojos y baja lento.', 'No uses impulso con la cadera al elevar.', 'Front_Dumbbell_Raise'],
     ['Remo al mentón', 'Barra o mancuernas frente a los muslos con agarre medio.', 'Sube los codos hasta la altura de hombros y baja despacio.', 'Si molesta el hombro, abre el agarre o cambia a elevaciones.', 'Upright_Barbell_Row'],
-    ['Press de hombro en máquina', 'Asiento ajustado para iniciar con manos a nivel de orejas.', 'Empuja firme hacia arriba y desciende controlado.', 'Mantén la cabeza apoyada sin empujarla hacia adelante.', 'Machine_Shoulder_Military_Press']
-  ],
-  'hombro-posterior': [
+    ['Press de hombro en máquina', 'Asiento ajustado para iniciar con manos a nivel de orejas.', 'Empuja firme hacia arriba y desciende controlado.', 'Mantén la cabeza apoyada sin empujarla hacia adelante.', 'Machine_Shoulder_Military_Press'],
     ['Pájaros', 'Torso inclinado hacia adelante con espalda neutra.', 'Abre los brazos hacia los lados apretando el hombro posterior.', 'Evita subir el peso con trapecios encogiendo hombros.', 'Reverse_Flyes'],
     ['Face pull', 'Polea a la altura de la cara con agarre de cuerda.', 'Tira hacia la frente separando las manos y rotando hacia atrás.', 'Mantén los codos altos y sin inclinarte demasiado.', 'Face_Pull'],
     ['Reverse pec deck', 'Pecho contra el respaldo sujetando los agarres frontales.', 'Abre los brazos hacia atrás apretando el deltoides posterior.', 'No dejes que el pecho se separe del soporte.', 'Reverse_Machine_Flyes'],
@@ -952,6 +974,7 @@ export const CUSTOM_SELECT_CONFIG = {
   'routine-select': { title: 'Metodología de entrenamiento', search: false },
   'progress-exercise-select': { title: 'Seleccionar ejercicio', search: true, placeholder: 'Buscar ejercicio o grupo...', parseCount: true },
   'pref-routine': { title: 'Rutina predeterminada', search: false },
+  'pref-experience': { title: 'Nivel de experiencia', search: false },
   'pref-weekly-goal': { title: 'Meta semanal de entrenos', search: false },
   'pref-rest': { title: 'Tiempo de descanso', search: false },
   'prof-sex': { title: 'Sexo', search: false },
@@ -996,7 +1019,7 @@ export const TIMER_SOUNDS = [
 ];
 
 
-// -------------------- Recuperación muscular (v3.8.0) --------------------
+// -------------------- Recuperación muscular (v3.9.9: 13 grupos base) --------------------
 export const LARGE_MUSCLES = new Set(['pecho', 'espalda', 'cuadriceps', 'isquiotibiales', 'gluteos']);
-export const RECOVERY_MUSCLE_KEYS = MUSCLE_KEYS.filter((k) => k !== 'fullbody');
+export const RECOVERY_MUSCLE_KEYS = MUSCLE_KEYS.filter((k) => k !== 'fullbody' && k !== 'hombro-posterior');
 

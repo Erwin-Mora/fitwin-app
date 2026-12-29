@@ -1,6 +1,6 @@
-/* FITWIN v3.9.8 - js/workout.js (Capa 5: pestaña Entreno — fuerza, unilateral, temporizador, cardio, grupos y técnica) */
+/* FITWIN v3.9.9 - js/workout.js (Capa 5: pestaña Entreno — fuerza, unilateral, temporizador, cardio, grupos y técnica) */
 import {
-  ROUTINES, EXERCISE_CATALOG, MUSCLE_LABELS, GROUP_PRESETS,
+  ROUTINES, EXERCISE_CATALOG, MUSCLE_LABELS, GROUP_PRESETS, EXPERIENCE_LEVELS, ROUTINE_RECOMMENDATIONS,
   CARDIO_ACTIVITIES, CARDIO_INTENSITY_LABELS, TIMER_SOUNDS, icon, normalizeRoutineId
 } from './constants.js';
 import { getCustomTimerAudio } from './storage-db.js';
@@ -18,7 +18,7 @@ import {
   activeTechniqueExerciseId, trainGroupFilter, lastExerciseMismatchKey, restTimer,
   setActiveTrainMode, setActiveCardioIntensity, setEditCardioIntensity,
   setActiveTechniqueExerciseId, setTrainGroupFilter, setSelectedCalendarDate,
-  setLastExerciseMismatchKey, saveState, saveNavState, getGroupById,
+  setLastExerciseMismatchKey, saveState, saveNavState, getGroupById, renameGroupEverywhere,
   getEffectiveRoutine, getPlannedWorkoutTargetForDate, reconcileWorkoutDateStatus,
   computeDraftSetVolumeKg, getWorkoutProgressForDate, getTodayRoutineSessionInfo,
   buildRoutineTemplate, replaceTemplateWithRoutine, requestRoutineSwitch, hooks
@@ -311,8 +311,8 @@ export async function sendTimerNotification(title = 'Descanso listo', body = 'Li
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false;
   const options = {
     body,
-    icon: './icon-fw-192.png',
-    badge: './icon-fw-192.png',
+    icon: './icon-fw-192.png?v=399',
+    badge: './icon-fw-192.png?v=399',
     vibrate: [200, 100, 200],
     tag: 'fitwin-rest-timer',
     renotify: true
@@ -335,7 +335,7 @@ export async function sendTimerNotification(title = 'Descanso listo', body = 'Li
     } catch (_err) { /* fallback debajo */ }
   }
   try {
-    new Notification(title, { body, icon: './icon-fw-192.png', tag: 'fitwin-rest-timer' });
+    new Notification(title, { body, icon: './icon-fw-192.png?v=399', tag: 'fitwin-rest-timer' });
     return true;
   } catch (_err) {
     return false;
@@ -490,13 +490,102 @@ export function updateTrainSummaryBars() {
 }
 
 export function renderRoutineSelector() {
+  const activeId = normalizeRoutineId(state.settings.activeRoutine);
   const sel = document.getElementById('routine-select');
-  if (!sel) return;
-  sel.innerHTML = Object.values(ROUTINES).map((r) => (
-    `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)}</option>`
-  )).join('');
-  sel.value = normalizeRoutineId(state.settings.activeRoutine);
-  syncCustomSelect(sel);
+  if (sel) {
+    sel.innerHTML = Object.values(ROUTINES).map((r) => (
+      `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)}</option>`
+    )).join('');
+    sel.value = activeId;
+    syncCustomSelect(sel);
+  }
+  const pickerLabel = document.getElementById('routine-picker-label');
+  if (pickerLabel) {
+    const r = ROUTINES[activeId] || ROUTINES.ppl_ul;
+    pickerLabel.textContent = r.name;
+  }
+  const editedBadge = document.getElementById('routine-picker-edited');
+  if (editedBadge) {
+    editedBadge.hidden = !(activeId !== 'personalizado' && state.customRoutines && state.customRoutines[activeId]);
+  }
+}
+
+export function renderRoutinePickerModal() {
+  const body = document.getElementById('routine-picker-body');
+  if (!body) return;
+  const activeId = normalizeRoutineId(state.settings.activeRoutine);
+  const level = ['novato', 'intermedio', 'avanzado'].includes(state.profile?.experienceLevel)
+    ? state.profile.experienceLevel
+    : 'intermedio';
+  const recs = ROUTINE_RECOMMENDATIONS[level] || ROUTINE_RECOMMENDATIONS.intermedio;
+  const recIds = new Set(recs.map((x) => x.id));
+
+  const levelChipsHtml = EXPERIENCE_LEVELS.map((lv) => {
+    const act = lv.id === level;
+    return `<button type="button" class="level-chip ${act ? 'is-active' : ''}" data-rp-level="${escapeHtml(lv.id)}" aria-pressed="${act}">
+      <strong>${escapeHtml(lv.label)}</strong>
+      <span>${escapeHtml(lv.hint)}</span>
+    </button>`;
+  }).join('');
+
+  const recCardsHtml = recs.map((rec, idx) => {
+    const r = ROUTINES[rec.id];
+    if (!r) return '';
+    const isCurrent = r.id === activeId;
+    const isEdited = Boolean(state.customRoutines && state.customRoutines[r.id]);
+    return `
+      <button type="button" class="routine-picker-item is-recommended ${isCurrent ? 'is-active' : ''}" data-rp-routine="${escapeHtml(r.id)}">
+        <div class="routine-picker-item-top">
+          <strong>${escapeHtml(r.name)}</strong>
+          <span class="routine-picker-badges">
+            ${isEdited ? '<span class="rg-edited-badge">Editada</span>' : ''}
+            <span class="mini-pill is-done">Top ${idx + 1}</span>
+          </span>
+        </div>
+        <span class="routine-picker-item-sub">${escapeHtml(rec.reason)}</span>
+      </button>
+    `;
+  }).join('');
+
+  const otherCardsHtml = Object.values(ROUTINES)
+    .filter((r) => !recIds.has(r.id))
+    .map((r) => {
+      const isCurrent = r.id === activeId;
+      const isEdited = Boolean(r.id !== 'personalizado' && state.customRoutines && state.customRoutines[r.id]);
+      const meta = r.daysPerWeek > 0 ? `${r.daysPerWeek} días/sem · ${r.frequency}` : 'Flexible · conserva tus grupos y ejercicios actuales';
+      return `
+        <button type="button" class="routine-picker-item ${isCurrent ? 'is-active' : ''}" data-rp-routine="${escapeHtml(r.id)}">
+          <div class="routine-picker-item-top">
+            <strong>${escapeHtml(r.name)}</strong>
+            <span class="routine-picker-badges">
+              ${isEdited ? '<span class="rg-edited-badge">Editada</span>' : ''}
+              ${isCurrent ? '<span class="mini-pill">Activa</span>' : ''}
+            </span>
+          </div>
+          <span class="routine-picker-item-sub">${escapeHtml(meta)}</span>
+        </button>
+      `;
+    }).join('');
+
+  body.innerHTML = `
+    <div class="rp-section">
+      <span class="rp-eyebrow">Tu nivel de experiencia</span>
+      <div class="level-chips">${levelChipsHtml}</div>
+    </div>
+    <div class="rp-section">
+      <span class="rp-eyebrow">Recomendadas para tu nivel</span>
+      <div class="routine-picker-list">${recCardsHtml}</div>
+    </div>
+    <div class="rp-section">
+      <span class="rp-eyebrow">Otras rutinas</span>
+      <div class="routine-picker-list">${otherCardsHtml}</div>
+    </div>
+  `;
+}
+
+export function openRoutinePickerModal() {
+  renderRoutinePickerModal();
+  openDialog('modal-routine-picker');
 }
 
 function cloneRoutineToDraft(routineId) {
@@ -698,12 +787,27 @@ export function openRoutineGuideModal() {
   routineGuideDraft = cloneRoutineToDraft(state.settings.activeRoutine);
   routineGuideDirty = false;
   renderRoutineGuideBody();
-  document.getElementById('routine-load-exercises').checked = Boolean(routineGuideDraft.isEdited);
+  const isCustom = routineGuideDraft.routineId === 'personalizado';
+  const loadWrap = document.getElementById('routine-load-exercises-wrap');
+  const applyBtn = document.getElementById('btn-apply-routine');
+  const dirtyHint = document.getElementById('rg-dirty-hint');
+  if (loadWrap) loadWrap.hidden = isCustom;
+  if (dirtyHint && isCustom) dirtyHint.hidden = true;
+  if (applyBtn) {
+    applyBtn.hidden = isCustom;
+    applyBtn.textContent = isCustom ? 'Usar modo personalizado' : 'Aplicar esta rutina';
+  }
+  const loadChk = document.getElementById('routine-load-exercises');
+  if (loadChk) loadChk.checked = !isCustom && Boolean(routineGuideDraft.isEdited);
   openDialog('modal-routine-guide');
 }
 
 export function applyActiveRoutineObjectives(replaceExercises = false) {
   const rId = normalizeRoutineId(state.settings.activeRoutine);
+  if (rId === 'personalizado') {
+    closeDialog(document.getElementById('modal-routine-guide'));
+    return;
+  }
   const hadDraftChanges = Boolean(routineGuideDraft && routineGuideDirty);
   if (routineGuideDraft && routineGuideDraft.routineId === rId && (routineGuideDirty || routineGuideDraft.restoredOriginal)) {
     if (!state.customRoutines) state.customRoutines = {};
@@ -1122,7 +1226,9 @@ export function renderTrainView() {
   updateTrainSummaryBars();
 }
 
-export function saveCurrentSession(finalize = false) {
+let pendingFinishHadDraft = false;
+
+export function saveCurrentSession(finalize = false, forceFinalize = false) {
   const entries = [];
   const savedExIds = [];
 
@@ -1182,21 +1288,61 @@ export function saveCurrentSession(finalize = false) {
   }
 
   const sessionDate = state.draft.date || toLocalISODate();
+  const progBefore = getWorkoutProgressForDate(sessionDate);
+  const draftSetsCount = entries.reduce((acc, en) => acc + en.sets.length, 0);
 
   // Validación estricta: ni Guardar avance ni Finalizar entreno permiten guardar 0 series válidas
-  if (!entries.length) {
+  if (!entries.length && !(finalize && progBefore.savedSets > 0)) {
     showToast('Marca al menos una serie antes de guardar', true);
     return;
   }
 
-  state.sessions.push({
-    id: uid('ses'),
-    date: sessionDate,
-    createdAt: Date.now(),
-    completed: Boolean(finalize),
-    entries
-  });
-  savedExIds.forEach((id) => delete state.draft.setsByExercise[id]);
+  // Validación inteligente al finalizar (umbral 70% o grupos distintos al plan)
+  if (finalize && !forceFinalize) {
+    const planTarget = getPlannedWorkoutTargetForDate(sessionDate);
+    const totalSetsWithDraft = progBefore.savedSets + draftSetsCount;
+    const plannedSets = Math.max(1, planTarget.plannedSets || 8);
+    const ratio = totalSetsWithDraft / plannedSets;
+
+    const trainedGroupIds = new Set();
+    state.sessions
+      .filter((s) => s.date === sessionDate)
+      .forEach((s) => (s.entries || []).forEach((en) => { if (en.groupId) trainedGroupIds.add(en.groupId); }));
+    entries.forEach((en) => { if (en.groupId) trainedGroupIds.add(en.groupId); });
+
+    const groupMismatch = !planTarget.isRestOrCustom
+      && Array.isArray(planTarget.plannedGroupIds)
+      && planTarget.plannedGroupIds.length > 0
+      && trainedGroupIds.size > 0
+      && !planTarget.plannedGroupIds.some((gid) => trainedGroupIds.has(gid));
+
+    if (ratio < 0.7 || groupMismatch) {
+      pendingFinishHadDraft = entries.length > 0;
+      const msgEl = document.getElementById('finish-confirm-message');
+      const draftBtn = document.getElementById('btn-finish-confirm-draft');
+      if (msgEl) {
+        if (groupMismatch) {
+          msgEl.textContent = `Hoy tu plan marca ${planTarget.dayTitle} (${plannedSets} series), pero registraste ${totalSetsWithDraft} series de otro grupo muscular. ¿Deseas marcar el entreno de hoy como completado de todas formas?`;
+        } else {
+          msgEl.textContent = `Llevas ${totalSetsWithDraft} de ${plannedSets} series planificadas (${Math.round(ratio * 100)}%). ¿Deseas marcar el entreno de hoy como completado o guardarlo como avance?`;
+        }
+      }
+      if (draftBtn) draftBtn.hidden = !pendingFinishHadDraft;
+      openDialog('modal-finish-confirm');
+      return;
+    }
+  }
+
+  if (entries.length > 0) {
+    state.sessions.push({
+      id: uid('ses'),
+      date: sessionDate,
+      createdAt: Date.now(),
+      completed: Boolean(finalize),
+      entries
+    });
+    savedExIds.forEach((id) => delete state.draft.setsByExercise[id]);
+  }
 
   if (!state.completedWorkoutDates) state.completedWorkoutDates = {};
   if (finalize) {
@@ -1209,14 +1355,11 @@ export function saveCurrentSession(finalize = false) {
 
   saveState();
   setSelectedCalendarDate(sessionDate);
-  const totalSets = entries.reduce((acc, en) => acc + en.sets.length, 0);
   const progAfter = getWorkoutProgressForDate(sessionDate);
   hooks.syncWorkoutViews();
 
   if (finalize) {
     showToast('Entreno finalizado y guardado');
-  } else if (progAfter.status === 'completed') {
-    showToast(`Avance guardado · Entreno completado (${totalSets} series)`);
   } else {
     showToast(`Avance guardado · En progreso (${progAfter.savedSets}/${progAfter.plannedSets} series)`);
   }
@@ -1289,13 +1432,13 @@ export function openGroupEditModal(groupToEdit = null, prefillName = '') {
   openDialog('modal-group');
 }
 
-// Filtrado estricto de ejercicios según el grupo muscular principal
+// Filtrado estricto de ejercicios según el grupo muscular principal (v3.9.9: 13 grupos base unificados)
 export function getAllowedCatalogKeysForGroup(grp) {
   if (!grp) return Object.keys(EXERCISE_CATALOG);
   const key = resolveCanonicalMuscleKey(grp.muscle, grp.name);
   if (key === 'fullbody') return Object.keys(EXERCISE_CATALOG);
-  // En "Hombros" se incluyen también ejercicios de deltoide posterior
-  if (key === 'hombros') return ['hombros', 'hombro-posterior'];
+  // Hombro posterior se unificó dentro de Hombros
+  if (key === 'hombros' || key === 'hombro-posterior') return ['hombros'];
   if (EXERCISE_CATALOG[key]) return [key];
   return [key];
 }
@@ -1309,10 +1452,7 @@ export function renderExercisePickerList(query = '') {
   const allowed = new Set(allowedKeys);
 
   if (bannerEl && activeGroup) {
-    const canonical = resolveCanonicalMuscleKey(activeGroup.muscle, activeGroup.name);
-    bannerEl.innerHTML = canonical === 'hombros'
-      ? `Mostrando solo ejercicios de <strong>Hombros</strong> y <strong>Hombro posterior</strong>.`
-      : `Mostrando solo ejercicios principales de <strong>${escapeHtml(activeGroup.name)}</strong>.`;
+    bannerEl.innerHTML = `Mostrando solo ejercicios principales de <strong>${escapeHtml(activeGroup.name)}</strong>.`;
   }
 
   const existing = new Set(
@@ -1651,6 +1791,38 @@ export function bindWorkoutEvents() {
     requestRoutineSwitch(e.target.value, e.target);
   });
 
+  document.getElementById('btn-routine-picker')?.addEventListener('click', openRoutinePickerModal);
+  document.getElementById('routine-picker-body')?.addEventListener('click', (e) => {
+    const lvBtn = e.target.closest('[data-rp-level]');
+    if (lvBtn) {
+      const nextLv = lvBtn.dataset.rpLevel;
+      if (['novato', 'intermedio', 'avanzado'].includes(nextLv)) {
+        state.profile.experienceLevel = nextLv;
+        saveState();
+        renderRoutinePickerModal();
+        const prefExp = document.getElementById('pref-experience');
+        if (prefExp) { prefExp.value = nextLv; syncCustomSelect(prefExp); }
+      }
+      return;
+    }
+    const rBtn = e.target.closest('[data-rp-routine]');
+    if (rBtn) {
+      const nextId = rBtn.dataset.rpRoutine;
+      closeDialog(document.getElementById('modal-routine-picker'));
+      const sel = document.getElementById('routine-select');
+      requestRoutineSwitch(nextId, sel);
+    }
+  });
+
+  document.getElementById('btn-finish-confirm-yes')?.addEventListener('click', () => {
+    closeDialog(document.getElementById('modal-finish-confirm'));
+    saveCurrentSession(true, true);
+  });
+  document.getElementById('btn-finish-confirm-draft')?.addEventListener('click', () => {
+    closeDialog(document.getElementById('modal-finish-confirm'));
+    if (pendingFinishHadDraft) saveCurrentSession(false, false);
+  });
+
   document.getElementById('btn-routine-guide').addEventListener('click', openRoutineGuideModal);
   document.getElementById('btn-apply-routine').addEventListener('click', () => {
     applyActiveRoutineObjectives(document.getElementById('routine-load-exercises').checked);
@@ -1742,7 +1914,11 @@ export function bindWorkoutEvents() {
     }
     if (id) {
       const grp = getGroupById(id);
-      if (grp) { grp.name = name; grp.muscle = muscle; }
+      if (grp) {
+        grp.name = name;
+        grp.muscle = muscle;
+        renameGroupEverywhere(id, name);
+      }
       showToast('Grupo actualizado');
     } else {
       const ng = { id: uid('grp'), name, muscle };

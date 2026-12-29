@@ -1,4 +1,4 @@
-/* FITWIN v3.9.0 - js/progress.js (Capa 5: pestaña Progreso — fuerza, PRs, historial, recuperación muscular y fotos IndexedDB) */
+/* FITWIN v3.9.9 - js/progress.js (Capa 5: pestaña Progreso — fuerza, PRs, historial, recuperación muscular y fotos IndexedDB) */
 import {
   HISTORY_PAGE_SIZE, LARGE_MUSCLES, RECOVERY_MUSCLE_KEYS, MUSCLE_LABELS, WEEKDAYS_SHORT_ES, MONTHS_SHORT_ES, icon
 } from './constants.js';
@@ -16,7 +16,7 @@ import {
   setSelectedProgressExerciseId, setProgressMetric, setProgressSideFilter, setProgressSearchTerm,
   setHistoryLimit, setEditingSessionCopy, setProgressPhotosCache, setPendingPhotoDataUrl,
   setActiveViewerPhotoId, setRecoveryShowAll, setActiveProgressTab, setEnergyWeekOffset,
-  setSelectedEnergyDayIdx, getGroupById, reconcileWorkoutDateStatus,
+  setSelectedEnergyDayIdx, getGroupById, resolveGroupName, reconcileWorkoutDateStatus,
   saveState, saveNavState, computeSavedSetVolumeKg, computeSavedSetPeak,
   formatUnilateralBreakdown, formatSavedSetText, renderSetNotesHtml, hooks
 } from './state.js';
@@ -340,12 +340,17 @@ export function resolveEntryMuscleKey(en) {
   const exObj = en.exerciseId ? state.exercises.find((e) => e.id === en.exerciseId) : null;
   if (exObj) {
     const cat = getExerciseCatalogEntry(exObj);
-    if (cat && cat.muscleKey && cat.muscleKey !== 'fullbody') return cat.muscleKey;
+    if (cat && cat.muscleKey && cat.muscleKey !== 'fullbody') {
+      return cat.muscleKey === 'hombro-posterior' ? 'hombros' : cat.muscleKey;
+    }
   }
   const catByName = CATALOG_BY_NAME.get(normalizeText(en.exerciseName));
-  if (catByName && catByName.muscleKey && catByName.muscleKey !== 'fullbody') return catByName.muscleKey;
+  if (catByName && catByName.muscleKey && catByName.muscleKey !== 'fullbody') {
+    return catByName.muscleKey === 'hombro-posterior' ? 'hombros' : catByName.muscleKey;
+  }
   const grp = en.groupId ? getGroupById(en.groupId) : null;
-  return resolveCanonicalMuscleKey(grp?.muscle || en.groupName, grp?.name || en.groupName);
+  const resolved = resolveCanonicalMuscleKey(grp?.muscle || en.groupName, grp?.name || en.groupName);
+  return resolved === 'hombro-posterior' ? 'hombros' : resolved;
 }
 
 export function getSessionTimestampMs(ses) {
@@ -725,11 +730,12 @@ export function renderHistoryList() {
     let totalUniqueExercises = 0;
 
     for (const en of dayObj.entries) {
-      const gName = en.groupName || 'General';
-      let gBucket = groupBuckets.get(gName);
+      const gName = resolveGroupName(en.groupId, en.groupName);
+      const gKey = (en.groupId && getGroupById(en.groupId)) ? en.groupId : normalizeText(gName);
+      let gBucket = groupBuckets.get(gKey);
       if (!gBucket) {
         gBucket = { groupName: gName, exMap: new Map(), setsCount: 0 };
-        groupBuckets.set(gName, gBucket);
+        groupBuckets.set(gKey, gBucket);
       }
       const exKey = en.exerciseId || normalizeText(en.exerciseName);
       let exAgg = gBucket.exMap.get(exKey);
@@ -746,7 +752,7 @@ export function renderHistoryList() {
       }
     }
 
-    const groupNames = Array.from(groupBuckets.keys());
+    const groupNames = Array.from(groupBuckets.values()).map((gb) => gb.groupName);
     const groupsDetailHtml = Array.from(groupBuckets.values()).map((gb) => {
       const exRows = Array.from(gb.exMap.values()).map((exAgg) => {
         const detail = renderExerciseSetsDetailHtml(exAgg.sets);

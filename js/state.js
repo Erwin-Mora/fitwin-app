@@ -1,4 +1,4 @@
-/* FITWIN v3.9.8 - js/state.js (Capa 3: estado centralizado, persistencia, migración y selectores compartidos) */
+/* FITWIN v3.9.9 - js/state.js (Capa 3: estado centralizado, persistencia, migración y selectores compartidos) */
 import {
   STORAGE_KEY, BACKUP_V1_KEY, BACKUP_V2_KEY, CORRUPT_BACKUP_KEY, NAV_STATE_KEY,
   HISTORY_PAGE_SIZE, LB_PER_KG, WEEKDAYS_ES, AVATAR_PRESETS, ROUTINES,
@@ -167,6 +167,12 @@ export function buildRoutineTemplate(routineId) {
 
 export function replaceTemplateWithRoutine(routineId) {
   const r = getEffectiveRoutine(routineId);
+  // Al cambiar a Personalizado se conservan los grupos y ejercicios actuales sin sobrescribirlos
+  if (r.id === 'personalizado') {
+    state.settings.activeRoutine = 'personalizado';
+    state.settings.restPreset = r.rest;
+    return;
+  }
   const tpl = buildRoutineTemplate(r.id);
   const prevById = new Map();
   const prevByGroupName = new Map();
@@ -189,7 +195,7 @@ export function replaceTemplateWithRoutine(routineId) {
   for (const [k, v] of Object.entries(state.draft.setsByExercise || {})) {
     if (keepExIds.has(k)) nextDraftSets[k] = v;
   }
-  // Limpieza total de la plantilla activa; historial, PRs y nutrición se conservan intactos
+  // Limpieza de la plantilla activa; historial, PRs, nutrición y customRoutines se conservan intactos
   state.groups = tpl.groups;
   state.exercises = mergedExercises;
   state.draft.setsByExercise = nextDraftSets;
@@ -207,7 +213,7 @@ export function requestRoutineSwitch(newRoutineId, sourceSelectEl = null) {
   const targetId = normalizeRoutineId(newRoutineId);
   const currentId = state.settings.activeRoutine;
   if (targetId === currentId) return;
-  const routine = ROUTINES[targetId];
+  const routine = getEffectiveRoutine(targetId);
   if (!routine) return;
   // Revertir inmediatamente el selector para que si cancela conserve el valor actual
   if (sourceSelectEl) {
@@ -215,9 +221,24 @@ export function requestRoutineSwitch(newRoutineId, sourceSelectEl = null) {
     syncCustomSelect(sourceSelectEl);
   }
 
+  if (routine.id === 'personalizado') {
+    replaceTemplateWithRoutine('personalizado');
+    hooks.setTimerPreset(routine.rest);
+    saveState();
+    hooks.refreshAll();
+    const prefSel = document.getElementById('pref-routine');
+    if (prefSel) {
+      prefSel.value = 'personalizado';
+      syncCustomSelect(prefSel);
+    }
+    showToast('Modo personalizado activo (ejercicios conservados)');
+    return;
+  }
+
+  const editNote = routine.isEdited ? ' (se cargará tu versión editada)' : '';
   askConfirm(
     'Cambiar rutina',
-    `Cambiar a la rutina ${routine.name} reemplazará los ejercicios activos de tu plantilla actual. Tu historial y récords se conservarán. ¿Continuar?`,
+    `Cambiar a la rutina ${routine.name}${editNote} reemplazará los ejercicios activos de tu plantilla actual. Tu historial, récords y otras rutinas editadas se conservarán. ¿Continuar?`,
     () => {
       replaceTemplateWithRoutine(routine.id);
       hooks.setTimerPreset(routine.rest);
@@ -228,7 +249,7 @@ export function requestRoutineSwitch(newRoutineId, sourceSelectEl = null) {
         prefSel.value = routine.id;
         syncCustomSelect(prefSel);
       }
-      showToast(`Rutina "${routine.name}" cargada`);
+      showToast(routine.isEdited ? `Rutina editada "${routine.name}" cargada` : `Rutina "${routine.name}" cargada`);
     },
     'Cambiar rutina'
   );
@@ -268,6 +289,7 @@ export function createDefaultState() {
       activity: 'moderado',
       dailyActivity: 'sedentaria',
       gymDays: '3_4',
+      experienceLevel: 'intermedio',
       goalType: 'volumen',
       onboardingDone: false
     },
@@ -449,6 +471,7 @@ export function sanitizeState(raw) {
     activity: validAct.includes(rp.activity) ? rp.activity : 'moderado',
     dailyActivity: ['sedentaria', 'ligera', 'activa'].includes(rp.dailyActivity) ? rp.dailyActivity : 'sedentaria',
     gymDays: ['0_2', '3_4', '5_6', '7'].includes(rp.gymDays) ? rp.gymDays : '3_4',
+    experienceLevel: ['novato', 'intermedio', 'avanzado'].includes(rp.experienceLevel) ? rp.experienceLevel : 'intermedio',
     goalType: validGoals.includes(rp.goalType) ? rp.goalType : 'volumen',
     onboardingDone: Boolean(rp.onboardingDone)
   };
@@ -777,17 +800,77 @@ export function sanitizeState(raw) {
             title: String(d?.title || 'Sesión').slice(0, 40),
             weekIndices: Array.isArray(d?.weekIndices) ? d.weekIndices.filter((n) => Number.isInteger(n) && n >= 0 && n <= 6) : [],
             items: Array.isArray(d?.items)
-              ? d.items.map((it) => ({
-                  name: String(it?.name || 'Ejercicio').slice(0, 60),
-                  muscle: resolveCanonicalMuscleKey(it?.muscle || 'fullbody'),
-                  sets: clamp(Math.round(Number(it?.sets) || baseR.sets || 2), 1, 10),
-                  reps: String(it?.reps || baseR.reps || '8-12').slice(0, 20),
-                  type: it?.type ? String(it.type).slice(0, 24) : ''
-                }))
+              ? d.items.map((it) => {
+                  const mk = resolveCanonicalMuscleKey(it?.muscle || 'fullbody');
+                  return {
+                    name: String(it?.name || 'Ejercicio').slice(0, 60),
+                    muscle: mk === 'hombro-posterior' ? 'hombros' : mk,
+                    sets: clamp(Math.round(Number(it?.sets) || baseR.sets || 2), 1, 10),
+                    reps: String(it?.reps || baseR.reps || '8-12').slice(0, 20),
+                    type: it?.type ? String(it.type).slice(0, 24) : ''
+                  };
+                })
               : []
           }))
         : baseR.days.map((d) => ({ ...d, items: d.items.map((it) => ({ ...it })) }));
       customRoutines[rKey] = { week, days };
+    }
+  }
+
+  // Migración v3.9.9: unificar grupo histórico "Hombro posterior" dentro de "Hombros" sin perder datos
+  const rearGroups = groups.filter((g) => (
+    g.muscle === 'hombro-posterior'
+    || normalizeText(g.name) === 'hombro posterior'
+    || normalizeText(g.name) === 'deltoide posterior'
+  ));
+  if (rearGroups.length > 0) {
+    let shouldersGroup = groups.find((g) => g.muscle === 'hombros' || normalizeText(g.name) === 'hombros');
+    if (!shouldersGroup) {
+      shouldersGroup = { id: 'grp_hombros', name: 'Hombros', muscle: 'hombros' };
+      groups.push(shouldersGroup);
+    }
+    const rearIds = new Set(rearGroups.map((g) => g.id));
+    const existingShoulderExNames = new Set(
+      exercises.filter((e) => e.groupId === shouldersGroup.id).map((e) => normalizeText(e.name))
+    );
+    const dedupedExercises = [];
+    for (const ex of exercises) {
+      if (rearIds.has(ex.groupId)) {
+        const key = normalizeText(ex.name);
+        if (existingShoulderExNames.has(key)) continue;
+        existingShoulderExNames.add(key);
+        dedupedExercises.push({ ...ex, groupId: shouldersGroup.id });
+      } else {
+        dedupedExercises.push(ex);
+      }
+    }
+    exercises.length = 0;
+    exercises.push(...dedupedExercises);
+    const filteredGroups = groups.filter((g) => !rearIds.has(g.id));
+    groups.length = 0;
+    groups.push(...filteredGroups);
+    if (rearIds.has(draft.activeGroupId)) draft.activeGroupId = shouldersGroup.id;
+    for (const ses of sessions) {
+      for (const en of ses.entries) {
+        if (rearIds.has(en.groupId) || normalizeText(en.groupName) === 'hombro posterior' || normalizeText(en.groupName) === 'deltoide posterior') {
+          en.groupId = shouldersGroup.id;
+          en.groupName = shouldersGroup.name;
+        }
+      }
+    }
+  }
+
+  // Unificar nombres históricos de grupos usando groupId actual (evita chips duplicados tras renombrar)
+  const groupNameById = new Map(groups.map((g) => [g.id, g.name]));
+  const exGroupById = new Map(exercises.map((e) => [e.id, e.groupId]));
+  for (const ses of sessions) {
+    for (const en of ses.entries) {
+      if ((!en.groupId || !groupNameById.has(en.groupId)) && en.exerciseId && exGroupById.has(en.exerciseId)) {
+        en.groupId = exGroupById.get(en.exerciseId);
+      }
+      if (en.groupId && groupNameById.has(en.groupId)) {
+        en.groupName = groupNameById.get(en.groupId);
+      }
     }
   }
 
@@ -1041,27 +1124,26 @@ export function getPlannedWorkoutTargetForDate(iso) {
     const plannedDay = r.days.find((day) => Array.isArray(day.weekIndices) && day.weekIndices.includes(monIdx));
     if (plannedDay && Array.isArray(plannedDay.items) && plannedDay.items.length > 0) {
       const plannedSets = plannedDay.items.reduce((acc, it) => acc + (Number(it.sets) || r.sets || 2), 0);
-      return { plannedSets, plannedExercises: plannedDay.items.length, dayTitle: plannedDay.title };
+      const muscleKeys = new Set(plannedDay.items.map((it) => {
+        const mk = resolveCanonicalMuscleKey(it.muscle);
+        return mk === 'hombro-posterior' ? 'hombros' : mk;
+      }));
+      const plannedGroupIds = state.groups
+        .filter((g) => muscleKeys.has(resolveCanonicalMuscleKey(g.muscle, g.name)))
+        .map((g) => g.id);
+      return { plannedSets, plannedExercises: plannedDay.items.length, dayTitle: plannedDay.title, isRestOrCustom: false, plannedGroupIds };
     }
   }
 
-  // 2) Día libre o rutina personalizada: usar el grupo activo actual
-  const activeGrp = getGroupById(state.draft.activeGroupId) || state.groups[0];
-  if (activeGrp) {
-    const exs = state.exercises.filter((e) => e.groupId === activeGrp.id);
-    if (exs.length > 0) {
-      const plannedSets = exs.reduce((acc, e) => acc + (Number(e.targetSets) || 3), 0);
-      return { plannedSets, plannedExercises: exs.length, dayTitle: activeGrp.name };
-    }
-  }
-
-  return { plannedSets: 12, plannedExercises: 4, dayTitle: '' };
+  // 2) Día libre o rutina personalizada: referencia de 8 series
+  return { plannedSets: 8, plannedExercises: 3, dayTitle: '', isRestOrCustom: true, plannedGroupIds: [] };
 }
 
 export function getWorkoutProgressForDate(iso) {
   const todayISO = toLocalISODate();
   const daySessions = state.sessions.filter((s) => s.date === iso);
   let savedSets = 0;
+  let totalVolKg = 0;
   const completedExIds = new Set();
 
   for (const s of daySessions) {
@@ -1069,6 +1151,7 @@ export function getWorkoutProgressForDate(iso) {
       const cnt = Array.isArray(en.sets) ? en.sets.length : 0;
       savedSets += cnt;
       if (cnt > 0) completedExIds.add(en.exerciseId || en.exerciseName);
+      for (const st of (en.sets || [])) totalVolKg += computeSavedSetVolumeKg(st);
     }
   }
 
@@ -1083,6 +1166,7 @@ export function getWorkoutProgressForDate(iso) {
       pillClass: '',
       totalSets: 0,
       savedSets: 0,
+      totalVolKg: 0,
       plannedSets,
       completedExercises: 0,
       plannedExercises,
@@ -1094,15 +1178,15 @@ export function getWorkoutProgressForDate(iso) {
     || daySessions.some((s) => s.completed === true);
   // Compatibilidad hacia atrás: sesiones históricas guardadas en días pasados sin completed === false
   const isLegacyPastCompleted = iso < todayISO && daySessions.some((s) => s.completed !== false);
-  const reachedPlan = plannedSets > 0 && savedSets >= plannedSets;
 
-  if (explicitCompleted || isLegacyPastCompleted || reachedPlan) {
+  if (explicitCompleted || isLegacyPastCompleted) {
     return {
       status: 'completed',
       label: 'Entreno completado',
       pillClass: 'is-done',
       totalSets: savedSets,
       savedSets,
+      totalVolKg,
       plannedSets,
       completedExercises,
       plannedExercises,
@@ -1116,6 +1200,7 @@ export function getWorkoutProgressForDate(iso) {
     pillClass: 'is-progress',
     totalSets: savedSets,
     savedSets,
+    totalVolKg,
     plannedSets,
     completedExercises,
     plannedExercises,
@@ -1410,6 +1495,23 @@ export function findFoodById(id) {
 
 export function getGroupById(id) {
   return state.groups.find((g) => g.id === id) || null;
+}
+
+export function resolveGroupName(groupId, fallbackName = 'General') {
+  if (groupId) {
+    const grp = getGroupById(groupId);
+    if (grp && grp.name) return grp.name;
+  }
+  return fallbackName || 'General';
+}
+
+export function renameGroupEverywhere(groupId, newName) {
+  if (!groupId || !newName) return;
+  for (const ses of (state.sessions || [])) {
+    for (const en of (ses.entries || [])) {
+      if (en.groupId === groupId) en.groupName = newName;
+    }
+  }
 }
 
 export function getDefaultWeeklyGoal() {
