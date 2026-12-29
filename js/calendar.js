@@ -1,4 +1,4 @@
-/* FITWIN v3.9.10 - js/calendar.js (Capa 5: pestaña Calendario y resumen por día) */
+/* FITWIN v3.9.11 - js/calendar.js (Capa 5: pestaña Calendario y resumen por día) */
 import { MONTHS_ES, CARDIO_ACTIVITIES, CARDIO_INTENSITY_LABELS, icon } from './constants.js';
 import {
   toLocalISODate, normalizeText, formatDateLong, formatDateMedium, formatDateShort, fmtNum, escapeHtml, clamp,
@@ -139,6 +139,42 @@ export function renderCalendarDayDetail(iso) {
     foodHtml = '<p class="muted-text">Sin comidas registradas en esta fecha.</p>';
   } else {
     const pct = state.nutritionGoal.kcal > 0 ? clamp((totals.kcal / state.nutritionGoal.kcal) * 100, 0, 100) : 0;
+    const slotOrder = ['desayuno', 'almuerzo', 'merienda', 'snacks', 'otros'];
+    const mealBuckets = new Map();
+    for (const sl of slotOrder) mealBuckets.set(sl, []);
+    for (const m of dayMeals) {
+      const sl = resolveMealSlot(m);
+      if (!mealBuckets.has(sl)) mealBuckets.set(sl, []);
+      mealBuckets.get(sl).push(m);
+    }
+
+    const groupedMealsHtml = slotOrder
+      .filter((sl) => (mealBuckets.get(sl) || []).length > 0)
+      .map((sl) => {
+        const list = mealBuckets.get(sl);
+        const subKcal = list.reduce((acc, m) => acc + (Number(m.kcal) || 0), 0);
+        return `
+          <div class="day-session-card cal-group-card cal-meal-group-card">
+            <div class="cal-group-head">
+              <span class="tag">${escapeHtml(getMealSlotLabel(sl))}</span>
+              <span class="cal-group-meta">${fmtNum(subKcal, 0)} kcal · ${list.length} ${list.length === 1 ? 'comida' : 'comidas'}</span>
+            </div>
+            ${list.map((m) => `
+              <div class="cal-group-entry-row">
+                <div class="cal-group-entry-main">
+                  <strong>${escapeHtml(m.name)}</strong>
+                  <span class="cal-meal-row-macros">${fmtNum(m.kcal, 0)} kcal · Prot ${fmtNum(m.protein, 0)} g · Carbos ${fmtNum(m.carbs, 0)} g · Grasas ${fmtNum(m.fat, 0)} g</span>
+                </div>
+                <div class="card-corner-actions">
+                  <button type="button" class="icon-btn-tiny" data-cal-edit-meal="${escapeHtml(m.id)}" data-cal-meal-date="${iso}" aria-label="Editar ${escapeHtml(m.name)}">${icon('edit', 15)}</button>
+                  <button type="button" class="icon-btn-tiny danger" data-cal-del-meal="${escapeHtml(m.id)}" data-cal-meal-date="${iso}" aria-label="Borrar ${escapeHtml(m.name)}">${icon('trash', 15)}</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }).join('');
+
     foodHtml = `
       <div style="margin-bottom:8px;">
         ${renderMacroChipsHtml({ kcal: totals.kcal, protein: totals.protein, carbs: totals.carbs, fat: totals.fat, kcalText: `${fmtNum(totals.kcal, 0)}/${state.nutritionGoal.kcal}`, decimals: 0, compact: true })}
@@ -146,21 +182,7 @@ export function renderCalendarDayDetail(iso) {
       <div class="progress-track" style="margin-bottom:9px;">
         <div class="progress-fill fill-kcal" style="width:${pct}%"></div>
       </div>
-      ${dayMeals.map((m) => `
-        <div class="day-meal-row">
-          <div class="meal-info">
-            <div class="cal-meal-title-row">
-              <strong style="font-size:0.84rem;">${escapeHtml(m.name)}</strong>
-              <span class="cal-meal-slot-tag">${escapeHtml(getMealSlotLabel(resolveMealSlot(m)))}</span>
-            </div>
-            <span class="muted-text" style="font-size:0.72rem;font-variant-numeric:tabular-nums;">${fmtNum(m.kcal, 0)} kcal · Prot. ${fmtNum(m.protein, 0)} g · Carbos ${fmtNum(m.carbs, 0)} g · Grasas ${fmtNum(m.fat, 0)} g</span>
-          </div>
-          <div class="card-corner-actions">
-            <button type="button" class="icon-btn-tiny" data-cal-edit-meal="${escapeHtml(m.id)}" data-cal-meal-date="${iso}" aria-label="Editar ${escapeHtml(m.name)}">${icon('edit', 15)}</button>
-            <button type="button" class="icon-btn-tiny danger" data-cal-del-meal="${escapeHtml(m.id)}" data-cal-meal-date="${iso}" aria-label="Borrar ${escapeHtml(m.name)}">${icon('trash', 15)}</button>
-          </div>
-        </div>
-      `).join('')}
+      ${groupedMealsHtml}
     `;
   }
 

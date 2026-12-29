@@ -1994,6 +1994,43 @@ dialog:focus-visible {
   padding: 0;
 }
 
+/* ---------- v3.9.11: Consistencia de secciones en modales de Nutrición ---------- */
+.food-sheet-section {
+  gap: 6px;
+}
+
+.food-unit-section {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.fav-portions-field {
+  gap: 8px;
+  margin-top: 2px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.fav-portions-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fav-portion-ref {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fav-portions-field .qty-stepper {
+  width: 100%;
+}
+
 .food-sheet-local-check {
   font-size: 0.8rem;
 }

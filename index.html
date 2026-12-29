@@ -878,10 +878,13 @@
   <div class="onboarding-overlay" id="onboarding-overlay" hidden role="dialog" aria-modal="true" aria-label="Bienvenida FITWIN">
     <div class="onboarding-shell">
       <div class="onboarding-top">
+        <div class="ob-top-row">
+          <span class="ob-step-counter" id="ob-step-counter">Paso 1 de 5</span>
+          <button type="button" class="text-action-btn" id="btn-ob-skip">Omitir</button>
+        </div>
         <div class="ob-progress-track">
           <div class="ob-progress-bar" id="ob-progress-bar"></div>
         </div>
-        <button type="button" class="text-action-btn" id="btn-ob-skip">Omitir</button>
       </div>
 
       <div class="onboarding-body" id="ob-body">
@@ -1307,7 +1310,7 @@
               </div>
               <p class="settings-hint">FITWIN · Almacenamiento local offline. Los pesos se guardan internamente en kg y se convierten automáticamente entre kg y lb.</p>
               <div class="app-version-footer" aria-label="Versión de la aplicación">
-                <span class="app-version-badge">FITWIN v3.9.10</span>
+                <span class="app-version-badge">FITWIN v3.9.11</span>
               </div>
             </div>
           </div>
@@ -2456,22 +2459,25 @@
         </button>
       </div>
       <div class="modal-body food-sheet-body">
-        <div class="meal-slot-chips meal-slot-chips-compact" id="fav-add-slot-chips" role="group" aria-label="Momento del día"></div>
-        <div class="form-field fav-mult-field">
-          <span class="field-label">Cantidad</span>
-          <div class="fav-mult-chips" id="fav-add-mult-chips" role="group" aria-label="Multiplicador de porción">
-            <button type="button" class="qty-chip" data-fav-mult="0.5" aria-pressed="false">0.5×</button>
-            <button type="button" class="qty-chip is-active" data-fav-mult="1" aria-pressed="true">1×</button>
-            <button type="button" class="qty-chip" data-fav-mult="1.5" aria-pressed="false">1.5×</button>
-            <button type="button" class="qty-chip" data-fav-mult="2" aria-pressed="false">2×</button>
+        <div class="form-field food-sheet-section">
+          <span class="field-label">Momento del día</span>
+          <div class="meal-slot-chips meal-slot-chips-compact" id="fav-add-slot-chips" role="group" aria-label="Momento del día"></div>
+        </div>
+        <div class="form-field food-sheet-section fav-portions-field">
+          <div class="fav-portions-head">
+            <span class="field-label">Porciones</span>
+            <span class="fav-portion-ref" id="fav-add-portion-ref">1 porción = 0 kcal</span>
           </div>
-          <div class="qty-stepper-row">
-            <span class="field-label">Cantidad personalizada (×)</span>
-            <div class="qty-stepper">
-              <button type="button" class="qty-step-btn" id="btn-fav-mult-minus" aria-label="Restar 0.25">−</button>
-              <input type="number" inputmode="decimal" step="any" min="0.1" max="20" id="fav-mult-input" class="input input-num" placeholder="1" value="1" aria-label="Multiplicador personalizado">
-              <button type="button" class="qty-step-btn" id="btn-fav-mult-plus" aria-label="Sumar 0.25">+</button>
-            </div>
+          <div class="fav-mult-chips" id="fav-add-mult-chips" role="group" aria-label="Atajos de porciones">
+            <button type="button" class="qty-chip" data-fav-mult="0.5" aria-pressed="false">0.5</button>
+            <button type="button" class="qty-chip is-active" data-fav-mult="1" aria-pressed="true">1</button>
+            <button type="button" class="qty-chip" data-fav-mult="1.5" aria-pressed="false">1.5</button>
+            <button type="button" class="qty-chip" data-fav-mult="2" aria-pressed="false">2</button>
+          </div>
+          <div class="qty-stepper">
+            <button type="button" class="qty-step-btn" id="btn-fav-mult-minus" aria-label="Restar 0.25 porciones">−</button>
+            <input type="number" inputmode="decimal" step="any" min="0.1" max="20" id="fav-mult-input" class="input input-num" placeholder="1" value="1" aria-label="Número de porciones">
+            <button type="button" class="qty-step-btn" id="btn-fav-mult-plus" aria-label="Sumar 0.25 porciones">+</button>
           </div>
         </div>
         <div class="food-macro-strip" id="fav-add-summary"></div>

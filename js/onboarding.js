@@ -1,6 +1,6 @@
-/* FITWIN v3.9.10 - js/onboarding.js (Capa 5: onboarding paso a paso, Perfil y Ajustes) */
+/* FITWIN v3.9.11 - js/onboarding.js (Capa 5: onboarding paso a paso, Perfil y Ajustes) */
 import {
-  APP_VERSION, STORAGE_KEY, BACKUP_V1_KEY, BACKUP_V2_KEY, ROUTINES,
+  APP_VERSION, STORAGE_KEY, BACKUP_V1_KEY, BACKUP_V2_KEY, LB_PER_KG, ROUTINES,
   EXPERIENCE_LEVELS, ROUTINE_RECOMMENDATIONS, normalizeRoutineId
 } from './constants.js';
 import {
@@ -22,6 +22,56 @@ import { clearProgressPhotos } from './storage-db.js';
 // ==========================================================
 const OB_TOTAL_STEPS = 5;
 let obShowAllRoutines = false;
+let obWeightUnit = 'kg';
+let obWeightKgCanonical = null;
+
+function formatCleanDecimal(val, dec = 1) {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return '';
+  const rounded = Number(num.toFixed(dec));
+  return String(rounded);
+}
+
+function syncOnboardingWeightUnit() {
+  const curUnit = state.settings.unit === 'lb' ? 'lb' : 'kg';
+  const wEl = document.getElementById('ob-weight');
+  if (curUnit !== obWeightUnit) {
+    if (wEl) {
+      const raw = parseDecimal(wEl.value);
+      if (Number.isFinite(raw) && raw > 0) {
+        if (obWeightKgCanonical === null) {
+          obWeightKgCanonical = obWeightUnit === 'lb' ? raw / LB_PER_KG : raw;
+        }
+        const displayVal = curUnit === 'lb'
+          ? obWeightKgCanonical * LB_PER_KG
+          : obWeightKgCanonical;
+        wEl.value = formatCleanDecimal(displayVal, 1);
+      }
+    }
+    obWeightUnit = curUnit;
+  }
+}
+
+function getOnboardingWeightKg() {
+  syncOnboardingWeightUnit();
+  const wEl = document.getElementById('ob-weight');
+  if (!wEl) return null;
+  const raw = parseDecimal(wEl.value);
+  if (!Number.isFinite(raw) || raw <= 0) {
+    obWeightKgCanonical = null;
+    return null;
+  }
+  if (obWeightKgCanonical !== null) {
+    const expected = obWeightUnit === 'lb'
+      ? obWeightKgCanonical * LB_PER_KG
+      : obWeightKgCanonical;
+    if (Math.abs(raw - expected) <= 0.06) {
+      return obWeightKgCanonical;
+    }
+  }
+  obWeightKgCanonical = obWeightUnit === 'lb' ? raw / LB_PER_KG : raw;
+  return obWeightKgCanonical;
+}
 
 function renderOnboardingRoutines() {
   const level = ['novato', 'intermedio', 'avanzado'].includes(obTemp.experienceLevel) ? obTemp.experienceLevel : 'intermedio';
@@ -100,6 +150,8 @@ export function showOnboarding() {
   document.getElementById('ob-age').value = state.profile.age ? String(state.profile.age) : '';
   document.getElementById('ob-sex').value = state.profile.sex || 'h';
   syncCustomSelect('ob-sex');
+  obWeightUnit = state.settings.unit === 'lb' ? 'lb' : 'kg';
+  obWeightKgCanonical = state.profile.weightKg > 0 ? state.profile.weightKg : null;
   document.getElementById('ob-height').value = state.profile.heightCm ? String(state.profile.heightCm) : '';
   document.getElementById('ob-weight').value = state.profile.weightKg ? formatWeight(state.profile.weightKg, false) : '';
 
@@ -120,6 +172,8 @@ export function updateOnboardingStepUI() {
   document.querySelectorAll('.ob-step').forEach((s) => {
     s.hidden = Number(s.dataset.obStep) !== obStep;
   });
+  const counterEl = document.getElementById('ob-step-counter');
+  if (counterEl) counterEl.textContent = `Paso ${obStep} de ${OB_TOTAL_STEPS}`;
   document.getElementById('ob-progress-bar').style.width = `${(obStep / OB_TOTAL_STEPS) * 100}%`;
   document.getElementById('btn-ob-back').hidden = obStep === 1;
   document.getElementById('btn-ob-next').textContent = obStep === OB_TOTAL_STEPS ? 'Comenzar' : 'Continuar';
@@ -130,10 +184,11 @@ export function updateOnboardingStepUI() {
 export function renderOnboardingImc() {
   const out = document.getElementById('ob-imc-card');
   const hCm = parseHeightCm(document.getElementById('ob-height').value);
-  const wKg = fromDisplayWeight(document.getElementById('ob-weight').value);
+  const wKg = getOnboardingWeightKg();
   const info = calcImcInfo(wKg, hCm);
   if (!info) {
     out.innerHTML = '<p class="muted-text">Ingresa altura y peso para ver tu IMC al instante.</p>';
+    if (obStep === 5) renderOnboardingSummary();
     return;
   }
   const markerPct = clamp(((info.imc - 14) / 22) * 100, 2, 98);
@@ -153,11 +208,12 @@ export function renderOnboardingImc() {
     </div>
     <div class="imc-legend"><span>Bajo</span><span>Normal</span><span>Sobrepeso</span><span>Obesidad</span></div>
   `;
+  if (obStep === 5) renderOnboardingSummary();
 }
 
 export function renderOnboardingSummary() {
   const hCm = parseHeightCm(document.getElementById('ob-height').value);
-  const wKg = fromDisplayWeight(document.getElementById('ob-weight').value);
+  const wKg = getOnboardingWeightKg();
   const age = parseDecimal(document.getElementById('ob-age').value);
   const sex = document.getElementById('ob-sex').value;
   const routine = ROUTINES[normalizeRoutineId(obTemp.routine)] || ROUTINES.ppl_ul;
@@ -235,7 +291,7 @@ export function finishOnboarding(skipped = false) {
     const age = parseDecimal(document.getElementById('ob-age').value);
     const sex = document.getElementById('ob-sex').value === 'm' ? 'm' : 'h';
     const hCm = parseHeightCm(document.getElementById('ob-height').value);
-    const wKg = fromDisplayWeight(document.getElementById('ob-weight').value);
+    const wKg = getOnboardingWeightKg();
 
     state.profile = {
       ...state.profile,
@@ -381,8 +437,13 @@ export function bindOnboardingAndProfileEvents() {
     e.target.value = '';
   });
 
-  ['ob-height', 'ob-weight'].forEach((id) => {
-    document.getElementById(id).addEventListener('input', renderOnboardingImc);
+  document.getElementById('ob-height').addEventListener('input', renderOnboardingImc);
+  document.getElementById('ob-weight').addEventListener('input', (e) => {
+    const raw = parseDecimal(e.target.value);
+    obWeightKgCanonical = Number.isFinite(raw) && raw > 0
+      ? (obWeightUnit === 'lb' ? raw / LB_PER_KG : raw)
+      : null;
+    renderOnboardingImc();
   });
 
   document.getElementById('ob-goal-grid').addEventListener('click', (e) => {

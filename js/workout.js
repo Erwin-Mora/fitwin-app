@@ -1,4 +1,4 @@
-/* FITWIN v3.9.9 - js/workout.js (Capa 5: pestaña Entreno — fuerza, unilateral, temporizador, cardio, grupos y técnica) */
+/* FITWIN v3.9.11 - js/workout.js (Capa 5: pestaña Entreno — fuerza, unilateral, temporizador, cardio, grupos y técnica) */
 import {
   ROUTINES, EXERCISE_CATALOG, MUSCLE_LABELS, GROUP_PRESETS, EXPERIENCE_LEVELS, ROUTINE_RECOMMENDATIONS,
   CARDIO_ACTIVITIES, CARDIO_INTENSITY_LABELS, TIMER_SOUNDS, icon, normalizeRoutineId
@@ -84,6 +84,7 @@ export function startTechAnim() {
 // ==========================================================
 let sharedAudioCtx = null;
 let rgEditingDayIdx = null;
+let rgActiveSessionIdx = 0;
 let rgAddingExDayIdx = null;
 let rgExSearchQuery = '';
 let routineGuideDraft = null;
@@ -733,9 +734,25 @@ function renderRoutineGuideBody() {
     const entries = r.days.map((day, dIdx) => ({ day, dIdx }));
     const assigned = entries.filter(({ day }) => Array.isArray(day.weekIndices) && day.weekIndices.length > 0);
     const unassigned = entries.filter(({ day }) => !Array.isArray(day.weekIndices) || day.weekIndices.length === 0);
-    const assignedHtml = assigned.length
-      ? assigned.map(({ day, dIdx }) => renderRoutineDayCardHtml(day, dIdx, false)).join('')
-      : '<p class="muted-text" style="font-size:0.8rem;">Todos los días están marcados como Libre.</p>';
+    let assignedHtml = '';
+    if (assigned.length) {
+      let activeEntry = assigned.find(({ dIdx }) => dIdx === rgActiveSessionIdx);
+      if (!activeEntry) {
+        activeEntry = assigned[0];
+        rgActiveSessionIdx = activeEntry.dIdx;
+      }
+      const tabsHtml = `
+        <div class="rg-session-tabs" role="tablist" aria-label="Sesiones de la rutina">
+          ${assigned.map(({ day, dIdx }) => {
+            const isAct = dIdx === activeEntry.dIdx;
+            return `<button type="button" class="rg-session-tab ${isAct ? 'is-active' : ''}" role="tab" aria-selected="${isAct}" data-rg-session-tab="${dIdx}">${escapeHtml(day.title)}</button>`;
+          }).join('')}
+        </div>
+      `;
+      assignedHtml = tabsHtml + renderRoutineDayCardHtml(activeEntry.day, activeEntry.dIdx, false);
+    } else {
+      assignedHtml = '<p class="muted-text" style="font-size:0.8rem;">Todos los días están marcados como Libre.</p>';
+    }
     const keepUnassignedOpen = unassigned.some(({ dIdx }) => dIdx === rgAddingExDayIdx);
     const unassignedHtml = unassigned.length ? `
       <details class="rg-unassigned-group" ${keepUnassignedOpen ? 'open' : ''}>
@@ -782,6 +799,7 @@ function renderRoutineGuideBody() {
 
 export function openRoutineGuideModal() {
   rgEditingDayIdx = null;
+  rgActiveSessionIdx = 0;
   rgAddingExDayIdx = null;
   rgExSearchQuery = '';
   routineGuideDraft = cloneRoutineToDraft(state.settings.activeRoutine);
@@ -2244,6 +2262,7 @@ export function bindWorkoutEvents() {
       routineGuideDraft = null;
       routineGuideDirty = false;
       rgEditingDayIdx = null;
+      rgActiveSessionIdx = 0;
       rgAddingExDayIdx = null;
       rgExSearchQuery = '';
     });
@@ -2274,12 +2293,24 @@ export function bindWorkoutEvents() {
         routineGuideDraft.restoredOriginal = true;
         routineGuideDirty = true;
         rgEditingDayIdx = null;
+        rgActiveSessionIdx = 0;
         rgAddingExDayIdx = null;
         rgExSearchQuery = '';
         const loadChk = document.getElementById('routine-load-exercises');
         if (loadChk) loadChk.checked = true;
         renderRoutineGuideBody();
         showToast('Vista previa restaurada (pulsa Aplicar para guardar)');
+        return;
+      }
+      const sessionTabBtn = e.target.closest('[data-rg-session-tab]');
+      if (sessionTabBtn) {
+        const nextIdx = Number(sessionTabBtn.dataset.rgSessionTab);
+        if (Number.isInteger(nextIdx) && nextIdx >= 0) {
+          rgActiveSessionIdx = nextIdx;
+          rgAddingExDayIdx = null;
+          rgExSearchQuery = '';
+          renderRoutineGuideBody();
+        }
         return;
       }
       const dayBtn = e.target.closest('[data-rg-day-idx]');
@@ -2311,6 +2342,10 @@ export function bindWorkoutEvents() {
             if (!w.isRest && normalizeText(w.sessionTitle || w.label) === tNorm) d.weekIndices.push(wIdx);
           });
         });
+        if (!isRest) {
+          const matchedIdx = routineGuideDraft.days.findIndex((d) => normalizeText(d.title) === normalizeText(label));
+          if (matchedIdx >= 0) rgActiveSessionIdx = matchedIdx;
+        }
         routineGuideDraft.isEdited = true;
         routineGuideDraft.restoredOriginal = false;
         routineGuideDirty = true;
@@ -2325,7 +2360,11 @@ export function bindWorkoutEvents() {
         const [dIdx, iIdx] = rmBtn.dataset.rgRemoveEx.split(':').map(Number);
         if (routineGuideDraft.days[dIdx]?.items?.[iIdx]) {
           routineGuideDraft.days[dIdx].items.splice(iIdx, 1);
-          routineGuideDraft.isEdited = true;
+          if (!isRest) {
+          const matchedIdx = routineGuideDraft.days.findIndex((d) => normalizeText(d.title) === normalizeText(label));
+          if (matchedIdx >= 0) rgActiveSessionIdx = matchedIdx;
+        }
+        routineGuideDraft.isEdited = true;
           routineGuideDraft.restoredOriginal = false;
           routineGuideDirty = true;
           const loadChk = document.getElementById('routine-load-exercises');
@@ -2356,7 +2395,11 @@ export function bindWorkoutEvents() {
             reps: base.reps === '6-10 / 8-15' ? '8-12' : (base.reps || '8-12'),
             type: ''
           });
-          routineGuideDraft.isEdited = true;
+          if (!isRest) {
+          const matchedIdx = routineGuideDraft.days.findIndex((d) => normalizeText(d.title) === normalizeText(label));
+          if (matchedIdx >= 0) rgActiveSessionIdx = matchedIdx;
+        }
+        routineGuideDraft.isEdited = true;
           routineGuideDraft.restoredOriginal = false;
           routineGuideDirty = true;
           const loadChk = document.getElementById('routine-load-exercises');

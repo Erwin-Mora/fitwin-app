@@ -1,4 +1,4 @@
-/* FITWIN v3.9.10 - js/nutrition.js (Capa 5: pestaña Nutrición, alimentos, Open Food Facts, favoritos, recetas y calculadora IMC) */
+/* FITWIN v3.9.11 - js/nutrition.js (Capa 5: pestaña Nutrición, alimentos, Open Food Facts, favoritos, recetas y calculadora IMC) */
 import { FALLBACK_FOOD_DB, WEEKDAYS_MON_SHORT, MEAL_SLOTS, ICONS, icon } from './constants.js';
 import {
   uid, normalizeText, toLocalISODate, parseISODate, getMondayWeekDates, formatDateMedium,
@@ -700,12 +700,15 @@ export function renderSelectedFoodPanel(openSheet = false, preserveQty = false) 
   syncFoodSheetFavStar(food);
 
   const modeBarHtml = hasGramsToggle ? `
-    <div class="food-mode-bar">
-      <div class="segmented" role="group" aria-label="Modo de cantidad">
-        <button type="button" class="seg-btn ${!isGramsMode ? 'is-active' : ''}" data-food-mode="portion" aria-pressed="${!isGramsMode}">Porción</button>
-        <button type="button" class="seg-btn ${isGramsMode ? 'is-active' : ''}" data-food-mode="grams" aria-pressed="${isGramsMode}">Gramos (g)</button>
+    <div class="form-field food-sheet-section food-unit-section">
+      <span class="field-label">Unidad de medida</span>
+      <div class="food-mode-bar">
+        <div class="segmented" role="group" aria-label="Unidad de medida">
+          <button type="button" class="seg-btn ${!isGramsMode ? 'is-active' : ''}" data-food-mode="portion" aria-pressed="${!isGramsMode}">Porción</button>
+          <button type="button" class="seg-btn ${isGramsMode ? 'is-active' : ''}" data-food-mode="grams" aria-pressed="${isGramsMode}">Gramos (g)</button>
+        </div>
+        <p class="food-grams-hint">1 ${escapeHtml(food.unitLabel)} ≈ ${gpu} g</p>
       </div>
-      <p class="food-grams-hint">1 ${escapeHtml(food.unitLabel)} ≈ ${gpu} g</p>
     </div>
   ` : '';
 
@@ -762,7 +765,10 @@ export function renderSelectedFoodPanel(openSheet = false, preserveQty = false) 
   ` : '';
 
   panel.innerHTML = `
-    <div class="meal-slot-chips meal-slot-chips-compact" role="group" aria-label="Momento del día">${renderMealSlotChipsHtml(selectedFoodSlot, 'food')}</div>
+    <div class="form-field food-sheet-section">
+      <span class="field-label">Momento del día</span>
+      <div class="meal-slot-chips meal-slot-chips-compact" role="group" aria-label="Momento del día">${renderMealSlotChipsHtml(selectedFoodSlot, 'food')}</div>
+    </div>
     ${modeBarHtml}
     <div class="qty-row">
       <div class="qty-label-group">
@@ -1130,6 +1136,11 @@ export function openFavAddModal(type, item) {
   favAddMult = 1;
   const titleEl = document.getElementById('modal-fav-add-title');
   if (titleEl) titleEl.textContent = item.name;
+  const refEl = document.getElementById('fav-add-portion-ref');
+  if (refEl) {
+    const unitLbl = type === 'recipe' ? '1 receta' : '1 porción';
+    refEl.textContent = `${unitLbl} = ${fmtNum(item.kcal, 0)} kcal`;
+  }
   syncStaticSlotChipContainers();
   updateFavAddSummary(true);
   openDialog('modal-fav-add');
