@@ -1,4 +1,4 @@
-/* FITWIN v3.9.11 - js/onboarding.js (Capa 5: onboarding paso a paso, Perfil y Ajustes) */
+/* FITWIN v3.9.12 - js/onboarding.js (Capa 5: onboarding paso a paso, Perfil y Ajustes) */
 import {
   APP_VERSION, STORAGE_KEY, BACKUP_V1_KEY, BACKUP_V2_KEY, LB_PER_KG, ROUTINES,
   EXPERIENCE_LEVELS, ROUTINE_RECOMMENDATIONS, normalizeRoutineId
@@ -177,6 +177,8 @@ export function updateOnboardingStepUI() {
   document.getElementById('ob-progress-bar').style.width = `${(obStep / OB_TOTAL_STEPS) * 100}%`;
   document.getElementById('btn-ob-back').hidden = obStep === 1;
   document.getElementById('btn-ob-next').textContent = obStep === OB_TOTAL_STEPS ? 'Comenzar' : 'Continuar';
+  const bodyEl = document.getElementById('ob-body');
+  if (bodyEl) bodyEl.scrollTop = 0;
   if (obStep === 4) renderOnboardingRoutines();
   if (obStep === 5) renderOnboardingSummary();
 }

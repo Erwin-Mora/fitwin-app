@@ -1,8 +1,9 @@
-/* FITWIN v3.9.10 - js/state.js (Capa 3: estado centralizado, persistencia, migración y selectores compartidos) */
+/* FITWIN v3.9.12 - js/state.js (Capa 3: estado centralizado, persistencia, migración y selectores compartidos) */
 import {
   STORAGE_KEY, BACKUP_V1_KEY, BACKUP_V2_KEY, CORRUPT_BACKUP_KEY, NAV_STATE_KEY,
   HISTORY_PAGE_SIZE, LB_PER_KG, WEEKDAYS_ES, AVATAR_PRESETS, ROUTINES,
-  FALLBACK_FOOD_DB, CARDIO_ACTIVITIES, MUSCLE_LABELS, TIMER_SOUNDS, MEAL_SLOTS, normalizeRoutineId
+  FALLBACK_FOOD_DB, CARDIO_ACTIVITIES, MUSCLE_LABELS, TIMER_SOUNDS, MEAL_SLOTS,
+  DEFAULT_FAV_PORTION_GRAMS, normalizeRoutineId
 } from './constants.js';
 import {
   uid, normalizeText, slugify, toLocalISODate, parseISODate, parseDecimal,
@@ -308,9 +309,9 @@ export function createDefaultState() {
     waterByDate: {},
     waterLogByDate: {},
     favoriteMeals: [
-      { id: 'fav_avena', name: 'Avena con proteína', kcal: 430, protein: 34, carbs: 52, fat: 9 },
-      { id: 'fav_pollo', name: 'Pollo con arroz', kcal: 610, protein: 48, carbs: 68, fat: 14 },
-      { id: 'fav_yogur', name: 'Yogurt griego con fruta', kcal: 260, protein: 20, carbs: 28, fat: 6 }
+      { id: 'fav_avena', name: 'Avena con proteína', kcal: 430, protein: 34, carbs: 52, fat: 9, portionGrams: 350 },
+      { id: 'fav_pollo', name: 'Pollo con arroz', kcal: 610, protein: 48, carbs: 68, fat: 14, portionGrams: 400 },
+      { id: 'fav_yogur', name: 'Yogurt griego con fruta', kcal: 260, protein: 20, carbs: 28, fat: 6, portionGrams: 250 }
     ],
     customFoods: [],
     customRecipes: [],
@@ -658,6 +659,7 @@ export function sanitizeState(raw) {
           qtyUnit: typeof m.qtyUnit === 'string' ? m.qtyUnit : undefined,
           ...(Number.isFinite(Number(m.amount)) && Number(m.amount) > 0 ? { amount: Number(m.amount) } : {}),
           ...(typeof m.unit === 'string' && m.unit.trim() ? { unit: m.unit.trim().slice(0, 24) } : {}),
+          ...(Number.isFinite(Number(m.portionGrams)) && Number(m.portionGrams) > 0 ? { portionGrams: Math.round(Number(m.portionGrams) * 10) / 10 } : {}),
           ...(m.baseMacros && typeof m.baseMacros === 'object'
             && Number.isFinite(Number(m.baseMacros.kcal)) && Number(m.baseMacros.kcal) >= 0
             ? {
@@ -676,14 +678,26 @@ export function sanitizeState(raw) {
   const favoriteMeals = Array.isArray(raw.favoriteMeals)
     ? raw.favoriteMeals
         .filter((m) => m && typeof m.id === 'string' && typeof m.name === 'string')
-        .map((m) => ({
-          id: m.id,
-          name: m.name.trim().slice(0, 60) || 'Favorita',
-          kcal: Math.max(0, Number(m.kcal) || 0),
-          protein: Math.max(0, Number(m.protein) || 0),
-          carbs: Math.max(0, Number(m.carbs) || 0),
-          fat: Math.max(0, Number(m.fat) || 0)
-        }))
+        .map((m) => {
+          const cleanName = m.name.trim().slice(0, 60) || 'Favorita';
+          const out = {
+            id: m.id,
+            name: cleanName,
+            kcal: Math.max(0, Number(m.kcal) || 0),
+            protein: Math.max(0, Number(m.protein) || 0),
+            carbs: Math.max(0, Number(m.carbs) || 0),
+            fat: Math.max(0, Number(m.fat) || 0)
+          };
+          if (Number.isFinite(Number(m.portionGrams)) && Number(m.portionGrams) > 0) {
+            out.portionGrams = Math.round(Number(m.portionGrams) * 10) / 10;
+          } else if (m.portionGrams === 0 || m.portionGrams === null) {
+            out.portionGrams = 0;
+          } else {
+            const defPg = DEFAULT_FAV_PORTION_GRAMS[m.id] || DEFAULT_FAV_PORTION_GRAMS[normalizeText(cleanName)];
+            if (defPg > 0) out.portionGrams = defPg;
+          }
+          return out;
+        })
     : base.favoriteMeals;
 
   const customFoods = Array.isArray(raw.customFoods)
@@ -714,16 +728,33 @@ export function sanitizeState(raw) {
                   name: ing.name.trim().slice(0, 60) || 'Ingrediente',
                   qty: Math.max(0, Number(ing.qty) || 0),
                   qtyUnit: String(ing.qtyUnit || 'g').slice(0, 20),
+                  ...(Number.isFinite(Number(ing.grams)) && Number(ing.grams) > 0 ? { grams: Math.round(Number(ing.grams) * 10) / 10 } : {}),
                   kcal: Math.max(0, Number(ing.kcal) || 0),
                   protein: Math.max(0, Number(ing.protein) || 0),
                   carbs: Math.max(0, Number(ing.carbs) || 0),
                   fat: Math.max(0, Number(ing.fat) || 0)
                 }))
             : [];
+          let portionGrams = Number.isFinite(Number(r.portionGrams)) && Number(r.portionGrams) > 0
+            ? Math.round(Number(r.portionGrams) * 10) / 10
+            : 0;
+          if (!portionGrams && ingredients.length) {
+            let sumG = 0;
+            for (const ing of ingredients) {
+              if (Number(ing.grams) > 0) sumG += Number(ing.grams);
+              else {
+                const u = String(ing.qtyUnit || '').trim().toLowerCase();
+                if (u === 'g' || u === 'ml') sumG += Number(ing.qty) || 0;
+                else if (u === 'kg') sumG += (Number(ing.qty) || 0) * 1000;
+              }
+            }
+            if (sumG > 0) portionGrams = Math.round(sumG);
+          }
           return {
             id: r.id,
             name: r.name.trim().slice(0, 60) || 'Receta',
             ingredients,
+            ...(portionGrams > 0 ? { portionGrams } : {}),
             kcal: Math.max(0, Number(r.kcal) || 0),
             protein: Math.max(0, Number(r.protein) || 0),
             carbs: Math.max(0, Number(r.carbs) || 0),
@@ -1236,6 +1267,8 @@ export function getTodayRoutineSessionInfo(now = new Date()) {
     return {
       isRest: false,
       isCustom: true,
+      dayName,
+      planLabel: 'Personalizada',
       badge: 'Personalizada',
       title: `${dayName} · Rutina personalizada · ${state.exercises.length} ${state.exercises.length === 1 ? 'ejercicio' : 'ejercicios'}`,
       subtitle: '',
@@ -1251,6 +1284,8 @@ export function getTodayRoutineSessionInfo(now = new Date()) {
     return {
       isRest: true,
       isCustom: false,
+      dayName,
+      planLabel: 'Día libre',
       badge: 'Descanso',
       title: 'Día de descanso activo',
       subtitle: `${dayName} · ${routine.shortName} · Recuperación y movilidad`,
@@ -1269,6 +1304,8 @@ export function getTodayRoutineSessionInfo(now = new Date()) {
     return {
       isRest: false,
       isCustom: false,
+      dayName,
+      planLabel: weekSlot.label,
       badge: routine.shortName,
       title: `${dayName} · ${weekSlot.label}`,
       subtitle: '',
@@ -1313,6 +1350,8 @@ export function getTodayRoutineSessionInfo(now = new Date()) {
   return {
     isRest: false,
     isCustom: false,
+    dayName,
+    planLabel: dayPlan.title,
     badge: routine.shortName,
     title: `${dayName} · ${dayPlan.title} · ${realExCount} ${realExCount === 1 ? 'ejercicio' : 'ejercicios'}`,
     subtitle: matchedGroups.length === 0 ? 'Los grupos de esta sesión fueron eliminados de tu plantilla.' : '',

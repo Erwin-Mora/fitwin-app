@@ -1,4 +1,4 @@
-/* FITWIN v3.9.9 - js/home.js (Capa 5: pestaña Inicio — KPIs, hidratación, sesión de hoy, racha y último PR) */
+/* FITWIN v3.9.12 - js/home.js (Capa 5: pestaña Inicio — KPIs, hidratación, sesión de hoy, racha y último PR) */
 import { DAILY_QUOTES, ROUTINES, normalizeRoutineId } from './constants.js';
 import {
   normalizeText, toLocalISODate, parseISODate, getMondayWeekDates, formatDateLong, formatDateShort,
@@ -11,7 +11,7 @@ import {
   setActiveProgressTab, setSelectedProgressExerciseId, saveState,
   getDefaultWeeklyGoal, getWeeklyWorkoutGoal,
   getWorkoutProgressForDate, isWorkoutCompletedOnDate, computeDayNutritionTotals,
-  getTodayRoutineSessionInfo, computeSavedSetPeak, hooks
+  getTodayRoutineSessionInfo, computeSavedSetPeak, resolveGroupName, hooks
 } from './state.js';
 import { renderHomeProgressRing, renderHomeWeekBars } from './charts.js';
 
@@ -237,40 +237,87 @@ export function renderHomeWidgets(todayISO, now) {
 
   const isCompletedToday = prog.status === 'completed' && prog.savedSets > 0;
   const isInProgressToday = prog.status === 'in_progress' && prog.savedSets > 0;
+  const hasSavedSetsToday = prog.savedSets > 0;
+
+  // Grupos musculares realmente entrenados hoy (deduplicados por groupId o nombre normalizado)
+  const actualGroups = [];
+  const seenActualKeys = new Set();
+  if (hasSavedSetsToday) {
+    for (const ses of state.sessions) {
+      if (ses.date !== todayISO) continue;
+      for (const en of (ses.entries || [])) {
+        if (!Array.isArray(en.sets) || en.sets.length === 0) continue;
+        const gId = en.groupId || '';
+        const gName = resolveGroupName(gId, en.groupName);
+        const key = gId || normalizeText(gName);
+        if (!key || seenActualKeys.has(key)) continue;
+        seenActualKeys.add(key);
+        actualGroups.push({ id: gId, name: gName });
+      }
+    }
+  }
+
+  const plannedIdSet = new Set(info.matchedGroupIds || []);
+  const plannedNameSet = new Set((info.muscles || []).map((m) => normalizeText(m)));
+  const trainedDifferentFromPlan = hasSavedSetsToday && !info.isCustom && (
+    info.isRest
+    || (actualGroups.length > 0 && actualGroups.some((ag) => !(ag.id && plannedIdSet.has(ag.id)) && !plannedNameSet.has(normalizeText(ag.name))))
+  );
+
+  const dayNameText = info.dayName || 'Hoy';
+  const origPlanLabel = info.planLabel || (info.isRest ? 'Día libre' : info.badge);
+  const volText = `${prog.savedSets} ${prog.savedSets === 1 ? 'serie' : 'series'} · ${formatVolume(prog.totalVolKg || 0)}`;
 
   if (badgeEl) {
     if (isCompletedToday) badgeEl.textContent = 'Completada hoy';
-    else if (isInProgressToday) badgeEl.textContent = `${prog.savedSets} / ${prog.plannedSets} series`;
-    else badgeEl.textContent = info.badge;
+    else if (isInProgressToday) {
+      badgeEl.textContent = trainedDifferentFromPlan
+        ? `${prog.savedSets} ${prog.savedSets === 1 ? 'serie' : 'series'} hoy`
+        : `${prog.savedSets} / ${prog.plannedSets} series`;
+    } else badgeEl.textContent = info.badge;
     badgeEl.classList.toggle('is-done', isCompletedToday);
     badgeEl.classList.toggle('is-progress', isInProgressToday);
   }
-  if (titleEl) titleEl.textContent = info.isRest && !isCompletedToday ? 'Día de descanso' : info.title;
+  if (titleEl) {
+    if (trainedDifferentFromPlan) titleEl.textContent = `${dayNameText} · Sesión personalizada`;
+    else if (info.isRest && !hasSavedSetsToday) titleEl.textContent = 'Día de descanso';
+    else titleEl.textContent = info.title;
+  }
   if (subEl) {
-    const subText = isInProgressToday
-      ? `Avance de hoy: ${prog.savedSets} / ${prog.plannedSets} series guardadas`
-      : (info.subtitle || '');
+    let subText = '';
+    if (trainedDifferentFromPlan) {
+      subText = isCompletedToday
+        ? `Plan original: ${origPlanLabel}`
+        : `Plan original: ${origPlanLabel} · ${volText}`;
+    } else if (isInProgressToday) {
+      subText = `Avance de hoy: ${prog.savedSets} / ${prog.plannedSets} series · ${formatVolume(prog.totalVolKg || 0)}`;
+    } else {
+      subText = info.subtitle || '';
+    }
     subEl.textContent = subText;
     subEl.hidden = !subText;
   }
   if (musclesEl) {
-    musclesEl.innerHTML = info.muscles.map((m) => `<span class="tag">${escapeHtml(m)}</span>`).join('');
+    const chipsToRender = (trainedDifferentFromPlan || (info.isCustom && hasSavedSetsToday && actualGroups.length > 0))
+      ? actualGroups.map((g) => g.name)
+      : info.muscles;
+    musclesEl.innerHTML = chipsToRender.map((m) => `<span class="tag">${escapeHtml(m)}</span>`).join('');
   }
   if (sessionCardEl) {
-    sessionCardEl.classList.toggle('is-rest-day', info.isRest && !isCompletedToday && !isInProgressToday);
+    sessionCardEl.classList.toggle('is-rest-day', info.isRest && !hasSavedSetsToday);
     sessionCardEl.classList.toggle('is-done-day', isCompletedToday);
   }
   if (doneRowEl) doneRowEl.hidden = !isCompletedToday;
   if (doneSummaryEl && isCompletedToday) {
-    doneSummaryEl.textContent = `${prog.savedSets} ${prog.savedSets === 1 ? 'serie' : 'series'} · ${formatVolume(prog.totalVolKg || 0)}`;
+    doneSummaryEl.textContent = volText;
   }
   if (startBtn) {
     startBtn.hidden = isCompletedToday || (info.isRest && !isInProgressToday);
     const span = startBtn.querySelector('span');
     if (span) span.textContent = isInProgressToday ? 'Continuar sesión' : 'Empezar sesión';
   }
-  if (restActionsEl) restActionsEl.hidden = !(info.isRest && !isCompletedToday && !isInProgressToday);
-  setLastHomeSessionGroupId(info.firstGroupId || '');
+  if (restActionsEl) restActionsEl.hidden = !(info.isRest && !hasSavedSetsToday);
+  setLastHomeSessionGroupId((trainedDifferentFromPlan && actualGroups[0]?.id) ? actualGroups[0].id : (info.firstGroupId || ''));
 
   // 2. Hidratación
   renderHomeWaterCard(todayISO);
@@ -300,12 +347,18 @@ export function bindHomeEvents() {
   document.getElementById('btn-home-start-session').addEventListener('click', () => {
     hooks.setTrainMode('fuerza');
     const info = getTodayRoutineSessionInfo(new Date());
-    if (!info.isRest && !info.isCustom && info.matchedGroupIds.length > 0) {
+    const targetGroupId = lastHomeSessionGroupId;
+    const isInPlan = info.matchedGroupIds.includes(targetGroupId);
+    if (!info.isRest && !info.isCustom && info.matchedGroupIds.length > 0 && (!targetGroupId || isInPlan)) {
       setTrainGroupFilter('hoy');
-      state.draft.activeGroupId = info.matchedGroupIds[0];
+      state.draft.activeGroupId = targetGroupId || info.matchedGroupIds[0];
       saveState();
     } else {
       setTrainGroupFilter('todos');
+      if (targetGroupId && state.groups.some((g) => g.id === targetGroupId)) {
+        state.draft.activeGroupId = targetGroupId;
+        saveState();
+      }
     }
     hooks.switchTab('entrenar');
     requestAnimationFrame(() => {

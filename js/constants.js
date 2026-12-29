@@ -1,7 +1,7 @@
-/* FITWIN v3.9.11 - js/constants.js (Capa 0: constantes, catálogos y configuración) */
+/* FITWIN v3.9.12 - js/constants.js (Capa 0: constantes, catálogos y configuración) */
 
 // -------------------- Constantes globales --------------------
-export const APP_VERSION = '3.9.11';
+export const APP_VERSION = '3.9.12';
 export const NAV_STATE_KEY = 'fitwin_nav_state';
 export const LAST_QUOTE_IDX_KEY = 'fitwin_last_quote_idx';
 export const STORAGE_KEY = 'fitwin_data_v1'; // Clave histórica para compatibilidad total
@@ -11,6 +11,16 @@ export const CORRUPT_BACKUP_KEY = 'fitwin_corrupt_backup';
 export const LB_PER_KG = 2.20462;
 export const HISTORY_PAGE_SIZE = 6;
 export const FREE_EX_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
+
+// Pesos de referencia por defecto para comidas favoritas precargadas (g)
+export const DEFAULT_FAV_PORTION_GRAMS = {
+  fav_avena: 350,
+  fav_pollo: 400,
+  fav_yogur: 250,
+  'avena con proteina': 350,
+  'pollo con arroz': 400,
+  'yogurt griego con fruta': 250
+};
 
 // Exactamente 30 frases motivacionales diarias (cambia según día del año)
 export const DAILY_QUOTES = [

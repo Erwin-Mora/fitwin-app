@@ -1,4 +1,4 @@
-# FITWIN v3.9.11 — PWA Atlética de Entrenamiento y Nutrición
+# FITWIN v3.9.12 — PWA Atlética de Entrenamiento y Nutrición
 
 Aplicación web progresiva (**PWA**) 100% HTML5, CSS3 y JavaScript puro (ES6+), sin Node.js, sin frameworks y sin librerías JS/CSS externas por CDN. Diseñada bajo el sistema visual **Lima Atlético** (`#0C0D0E` / `#16181A` / `#1F2226` / `#C8F53B`), con **cero emojis** (únicamente íconos vectoriales SVG inline finos), enfoque *mobile-first* a 390px y lista para publicarse en **GitHub Pages**.
 
@@ -13,7 +13,7 @@ Aplicación web progresiva (**PWA**) 100% HTML5, CSS3 y JavaScript puro (ES6+), 
 | `js/*.js` | **12 ES Modules nativos** (sin bundler, grafo acíclico estricto): `constants.js`, `storage-db.js`, `utils.js`, `state.js`, `charts.js`, `onboarding.js`, `home.js`, `workout.js`, `nutrition.js`, `progress.js`, `calendar.js` y `main.js`. Mantiene intactas todas las funciones de `v3.8.7` (splash SVG animado `FW`, gráfica doble línea unilateral, recetas, `Porción \| Gramos`, edición de cardio, Progreso diario inteligente, recuperación muscular clara y protección de foco/escritura `v3.8.4`). |
 | `data/foods.json` | Base local offline de **371 alimentos** en español (incluye **78 platos caseros y típicos de todas las regiones del Ecuador** — Sierra, Costa, Amazonía y Galápagos —, **35 ítems de cadenas/comida rápida** y **básicos de supermercados de Ecuador** con `gramsPerUnit` y `aliases`). |
 | `manifest.json` | Configuración PWA (`standalone`, vertical, `#0C0D0E`, íconos PNG `icon-fw-192.png?v=399`, `icon-fw-512.png?v=399` y `icon-fw-maskable-512.png?v=399`). |
-| `sw.js` | *Service Worker* offline-first con 3 cachés separados: `fitwin-cache-v3.9.11` (incluye todos los `css/*.css`, `js/*.js`, `data/foods.json`, íconos `?v=399` y core), `fitwin-assets-v2` (30 ilustraciones de `assets/muscles/` y `assets/muscles-f/` para no redescargarlas en futuras actualizaciones) y `fitwin-ex-img-v1` (animaciones remotas de `free-exercise-db`). |
+| `sw.js` | *Service Worker* offline-first con 3 cachés separados: `fitwin-cache-v3.9.12` (incluye todos los `css/*.css`, `js/*.js`, `data/foods.json`, íconos `?v=399` y core), `fitwin-assets-v2` (30 ilustraciones de `assets/muscles/` y `assets/muscles-f/` para no redescargarlas en futuras actualizaciones) y `fitwin-ex-img-v1` (animaciones remotas de `free-exercise-db`). |
 | `icon-fw-192.png` / `icon-fw-512.png` / `icon-fw-maskable-512.png` | Íconos PNG cuadrados sobre `#0C0D0E` regenerados desde el logo vectorial recto `FW` (`viewBox="0 0 360 144"`) con versión `maskable` dedicada y query versionada `?v=399` en `manifest.json`, `index.html`, `sw.js` y notificaciones del temporizador. |
 | `assets/muscles/*.jpeg` | 15 ilustraciones anatómicas exactas 1 a 1 (`pecho`, `espalda`, `hombros`, `hombro-posterior`, `trapecio`, `lumbar`, `biceps`, `triceps`, `antebrazos`, `abdomen`, `cuadriceps`, `isquiotibiales`, `gluteos`, `pantorrillas`, `fullbody`), optimizadas a `512×512` JPEG (306.8 KB total) y cargadas con `loading="lazy"`. |
 | `assets/muscles-f/*.jpeg` | 15 ilustraciones anatómicas femeninas exactas 1 a 1 optimizadas a `400×400` JPEG (**169.5 KB** total, reducidas desde 22.86 MB) y cargadas dinámicamente cuando el perfil está en `Mujer` con respaldo automático a `assets/muscles/`. |
@@ -24,7 +24,12 @@ Aplicación web progresiva (**PWA**) 100% HTML5, CSS3 y JavaScript puro (ES6+), 
 
 ---
 
-## Funciones principales (v3.9.11)
+## Funciones principales (v3.9.12)
+
+- **Fix borrado y añadido en `Guía de rutina` (`v3.9.12`):** Eliminado un bloque huérfano que lanzaba `ReferenceError` al pulsar la papelera o al agregar un ejercicio en la pestaña activa de `#modal-routine-guide`; ahora ambos cambios actúan sobre el borrador seguro manteniendo la pestaña seleccionada, descartando al cerrar sin confirmar y persistiendo solo con `Aplicar esta rutina`.
+- **`Tu sesión de hoy` adaptativa — Plan vs. Realidad (`v3.9.12`):** Cuando se registran series reales de grupos distintos al plan (o en un día libre), la tarjeta en **Inicio** muestra `[Día] · Sesión personalizada`, la línea discreta `Plan original: ...`, chips únicamente de los grupos realmente entrenados hoy y el resumen real de series/kg tanto en progreso como completada.
+- **Unificación `Porción | Gramos (g)` en `Favoritas` y `Editar comida` (`v3.9.12`):** Pesos de referencia por defecto (*Pollo con arroz*: 400 g, *Avena con proteína*: 350 g, *Yogurt griego con fruta*: 250 g, con backfill automático en `sanitizeState()`), suma automática en gramos en **Mis recetas**, campo opcional **`Peso por porción (g)`** al crear/editar favoritas y selector **`Unidad de medida (Porción | Gramos (g))`** con conversión sin saltos de macros en `#modal-fav-add` y `#modal-meal` (tanto desde **Nutrición** como desde **Calendario**).
+- **Onboarding alineado arriba-abajo y barra de progreso visible (`v3.9.12`):** Corregido el colapso vertical de `.ob-progress-track` y eliminado el centrado vertical excesivo en los 5 pasos, dejando contenido fluido desde la parte superior bajo `PASO X DE 5` y botones anclados abajo.
 
 - **Conversión real `kg` ↔ `lb` en Onboarding (`v3.9.11`):** Alternar unidad en `Tus datos físicos` convierte el valor numérico (`71 kg` ↔ `156.5 lb`) preservando el peso canónico en `kg` para que el IMC y las metas finales (`Calorías diarias`, `Proteína`, `Carbos`, `Grasas`) se mantengan idénticos.
 - **Composición equilibrada y contador en Onboarding (`v3.9.11`):** Contenido centrado verticalmente en los 5 pasos sin espacio vacío inferior excesivo, con indicador discreto `Paso X de 5` alineado junto a `Omitir`.

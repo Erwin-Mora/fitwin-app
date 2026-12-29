@@ -2360,16 +2360,14 @@ export function bindWorkoutEvents() {
         const [dIdx, iIdx] = rmBtn.dataset.rgRemoveEx.split(':').map(Number);
         if (routineGuideDraft.days[dIdx]?.items?.[iIdx]) {
           routineGuideDraft.days[dIdx].items.splice(iIdx, 1);
-          if (!isRest) {
-          const matchedIdx = routineGuideDraft.days.findIndex((d) => normalizeText(d.title) === normalizeText(label));
-          if (matchedIdx >= 0) rgActiveSessionIdx = matchedIdx;
-        }
-        routineGuideDraft.isEdited = true;
+          rgActiveSessionIdx = dIdx;
+          routineGuideDraft.isEdited = true;
           routineGuideDraft.restoredOriginal = false;
           routineGuideDirty = true;
           const loadChk = document.getElementById('routine-load-exercises');
           if (loadChk) loadChk.checked = true;
           renderRoutineGuideBody();
+          showToast('Ejercicio quitado (borrador)');
         }
         return;
       }
@@ -2395,11 +2393,8 @@ export function bindWorkoutEvents() {
             reps: base.reps === '6-10 / 8-15' ? '8-12' : (base.reps || '8-12'),
             type: ''
           });
-          if (!isRest) {
-          const matchedIdx = routineGuideDraft.days.findIndex((d) => normalizeText(d.title) === normalizeText(label));
-          if (matchedIdx >= 0) rgActiveSessionIdx = matchedIdx;
-        }
-        routineGuideDraft.isEdited = true;
+          rgActiveSessionIdx = dIdx;
+          routineGuideDraft.isEdited = true;
           routineGuideDraft.restoredOriginal = false;
           routineGuideDirty = true;
           const loadChk = document.getElementById('routine-load-exercises');
@@ -2407,6 +2402,7 @@ export function bindWorkoutEvents() {
           rgAddingExDayIdx = null;
           rgExSearchQuery = '';
           renderRoutineGuideBody();
+          showToast('Ejercicio añadido (borrador)');
         }
       }
     });

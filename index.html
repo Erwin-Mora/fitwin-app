@@ -1310,7 +1310,7 @@
               </div>
               <p class="settings-hint">FITWIN · Almacenamiento local offline. Los pesos se guardan internamente en kg y se convierten automáticamente entre kg y lb.</p>
               <div class="app-version-footer" aria-label="Versión de la aplicación">
-                <span class="app-version-badge">FITWIN v3.9.11</span>
+                <span class="app-version-badge">FITWIN v3.9.12</span>
               </div>
             </div>
           </div>
@@ -1776,6 +1776,20 @@
         <div class="form-field">
           <label class="field-label" for="meal-name">Nombre</label>
           <input type="text" id="meal-name" class="input" placeholder="Ej. Yogurt griego con fruta" maxlength="100">
+        </div>
+        <div class="form-field" id="meal-fav-grams-wrap" hidden>
+          <label class="field-label" for="meal-fav-portion-grams">Peso por porción (g) — opcional</label>
+          <input type="number" inputmode="decimal" step="any" min="0" id="meal-fav-portion-grams" class="input input-num" placeholder="Ej. 350">
+        </div>
+        <div class="form-field food-unit-section" id="meal-edit-unit-wrap" hidden>
+          <span class="field-label">Unidad de medida</span>
+          <div class="food-mode-bar">
+            <div class="segmented" role="group" aria-label="Unidad de medida de la comida">
+              <button type="button" class="seg-btn is-active" data-edit-meal-mode="portion" aria-pressed="true">Porción</button>
+              <button type="button" class="seg-btn" data-edit-meal-mode="grams" aria-pressed="false">Gramos (g)</button>
+            </div>
+            <p class="food-grams-hint" id="meal-edit-grams-hint"></p>
+          </div>
         </div>
         <div class="form-field" id="meal-edit-qty-wrap" hidden>
           <label class="field-label" for="meal-edit-qty" id="meal-edit-qty-label">Cantidad (g)</label>
@@ -2463,9 +2477,19 @@
           <span class="field-label">Momento del día</span>
           <div class="meal-slot-chips meal-slot-chips-compact" id="fav-add-slot-chips" role="group" aria-label="Momento del día"></div>
         </div>
+        <div class="form-field food-sheet-section food-unit-section" id="fav-add-unit-wrap" hidden>
+          <span class="field-label">Unidad de medida</span>
+          <div class="food-mode-bar">
+            <div class="segmented" role="group" aria-label="Unidad de medida">
+              <button type="button" class="seg-btn is-active" data-fav-unit-mode="portion" aria-pressed="true">Porción</button>
+              <button type="button" class="seg-btn" data-fav-unit-mode="grams" aria-pressed="false">Gramos (g)</button>
+            </div>
+            <p class="food-grams-hint" id="fav-add-grams-hint"></p>
+          </div>
+        </div>
         <div class="form-field food-sheet-section fav-portions-field">
           <div class="fav-portions-head">
-            <span class="field-label">Porciones</span>
+            <span class="field-label" id="fav-add-qty-label">Porciones</span>
             <span class="fav-portion-ref" id="fav-add-portion-ref">1 porción = 0 kcal</span>
           </div>
           <div class="fav-mult-chips" id="fav-add-mult-chips" role="group" aria-label="Atajos de porciones">
