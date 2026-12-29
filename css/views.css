@@ -107,6 +107,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
+  min-height: 32px;
 }
 
 .kpi-tile-icon {
@@ -139,6 +140,7 @@
 .kpi-tile-label {
   font-size: 0.76rem;
   font-weight: 600;
+  line-height: 1.25;
   color: var(--text-secondary);
 }
 
@@ -379,18 +381,18 @@
   font-weight: 600;
 }
 
-/* Cronómetro superior sticky */
+/* Cronómetro superior sticky compacto y colapsable */
 .rest-card {
   position: sticky;
   top: calc(var(--header-h) + env(safe-area-inset-top));
   z-index: 30;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 10px 12px;
+  border-radius: 14px;
+  padding: 6px 10px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
 }
 
@@ -425,12 +427,24 @@
 
 .rest-time-col {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 6px;
   line-height: 1;
 }
 
+.rest-icon {
+  color: var(--text-muted);
+  align-self: center;
+  flex-shrink: 0;
+}
+
+.rest-card.is-running .rest-icon {
+  color: var(--accent-fg);
+}
+
 .rest-time-big {
-  font-size: 1.55rem;
+  font-size: 1.18rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
@@ -446,13 +460,12 @@
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  margin-top: 2px;
 }
 
 .rest-btn-group {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
 .rest-step-btn {
@@ -464,17 +477,33 @@
 .rest-toggle-btn {
   padding: 0 12px;
   font-size: 0.78rem;
+  min-height: 38px;
+}
+
+.rest-expand-btn {
+  min-width: 44px;
+  min-height: 44px;
+  background: var(--surface);
+}
+
+.rest-expand-chevron {
+  transition: transform 0.18s ease;
+}
+
+.rest-card.is-expanded .rest-expand-chevron {
+  transform: rotate(180deg);
 }
 
 .rest-reset-btn {
   background: var(--surface);
-  min-width: 40px;
+  min-width: 44px;
   min-height: 44px;
+  margin-left: auto;
 }
 
 .rest-progress-track {
   width: 100%;
-  height: 4px;
+  height: 3px;
   background: var(--surface);
   border-radius: 999px;
   overflow: hidden;
@@ -486,6 +515,20 @@
   background: #C8F53B;
   border-radius: inherit;
   transition: width 0.2s linear;
+}
+
+.rest-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.rest-adjust-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .rest-row-bottom {
@@ -937,11 +980,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Barra inferior Guardar registro / Finalizar entreno */
+/* Barra inferior Guardar registro / Finalizar entreno (flujo limpio, nunca tapa tarjetas) */
 .save-session-bar {
-  position: sticky;
-  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 10px);
-  z-index: 25;
+  position: static;
+  bottom: auto;
+  z-index: 1;
   background: var(--card);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
@@ -950,7 +993,7 @@
   flex-direction: column;
   gap: 8px;
   box-shadow: var(--shadow);
-  margin-top: 6px;
+  margin-top: 4px;
 }
 
 .save-session-meta {
@@ -1416,6 +1459,63 @@
   background: var(--blue);
 }
 
+.nutrition-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.nutrition-card-head-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.nutrition-card-eyebrow {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.nutrition-goal-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.nutrition-head-action {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-family: inherit;
+  min-height: 36px;
+  padding: 0 9px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.nutrition-head-action:hover,
+.nutrition-head-action:focus-visible {
+  border-color: var(--accent-fg);
+  color: var(--text);
+  outline: none;
+}
+
 .nutrition-hero {
   display: flex;
   align-items: center;
@@ -1492,14 +1592,12 @@
   background: #C8F53B;
 }
 
-/* Base de alimentos */
+/* Base de alimentos (scroll natural de la página, sin doble scroll) */
 .food-results {
   display: flex;
   flex-direction: column;
   gap: 6px;
   margin-top: 9px;
-  max-height: 260px;
-  overflow-y: auto;
 }
 
 .food-item-row {
@@ -2209,7 +2307,7 @@
 .routine-week-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
+  gap: 3px;
 }
 
 .rw-day {
@@ -2239,9 +2337,11 @@
 }
 
 .rw-day span {
-  font-size: 0.58rem;
+  font-size: 0.62rem;
   line-height: 1.15;
   color: var(--text-secondary);
+  max-width: 100%;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -2354,6 +2454,10 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+#train-panel-fuerza {
+  padding-bottom: 24px;
 }
 
 .cardio-form {
@@ -2539,12 +2643,32 @@
   white-space: nowrap;
 }
 
+.energy-week-scroll-wrap {
+  position: relative;
+}
+
+.energy-week-scroll-wrap::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 2px;
+  width: 28px;
+  pointer-events: none;
+  background: linear-gradient(to right, transparent, var(--card));
+  transition: opacity 0.16s ease;
+}
+
+.energy-week-scroll-wrap.is-scrolled-end::after {
+  opacity: 0;
+}
+
 .energy-week-selector {
   display: flex;
-  gap: 6px;
+  gap: 5px;
   overflow-x: auto;
   scrollbar-width: none;
-  padding-bottom: 2px;
+  padding: 0 28px 2px 0;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -2555,12 +2679,12 @@
 .energy-week-pill {
   flex-shrink: 0;
   min-height: 36px;
-  padding: 0 12px;
+  padding: 0 10px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-secondary);
-  font-size: 0.76rem;
+  font-size: 0.73rem;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
@@ -3066,7 +3190,12 @@
 .home-water-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+  padding: 11px 13px;
+}
+
+.water-compact-head {
+  margin-bottom: 0;
 }
 
 .home-water-head {
@@ -3123,7 +3252,7 @@
 }
 
 .water-track {
-  height: 8px;
+  height: 6px;
 }
 
 .water-progress-fill {
@@ -3133,6 +3262,72 @@
 
 .water-progress-fill.is-complete {
   background: #C8F53B;
+}
+
+.water-compact-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 44px;
+  gap: 6px;
+}
+
+.water-quick-btn {
+  appearance: none;
+  min-height: 44px;
+  min-width: 0;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+}
+
+.water-quick-btn:hover {
+  border-color: rgba(200, 245, 59, 0.5);
+  background: var(--surface-hover);
+}
+
+.water-quick-btn:active {
+  transform: scale(0.97);
+}
+
+.water-quick-btn.is-other {
+  color: var(--text-secondary);
+}
+
+.water-undo-icon-btn {
+  appearance: none;
+  min-height: 44px;
+  width: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.water-undo-icon-btn:hover:not(:disabled) {
+  border-color: var(--accent-fg);
+  color: var(--text);
+}
+
+.water-undo-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .water-presets-grid {

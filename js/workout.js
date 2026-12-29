@@ -678,6 +678,42 @@ function renderRoutineDayCardHtml(day, dIdx, isUnassigned = false) {
   `;
 }
 
+function formatRoutineWeekChipLabel(rawLabel) {
+  const txt = String(rawLabel || '').trim();
+  const key = normalizeText(txt);
+  const map = {
+    libre: 'Libre',
+    empuje: 'Emp',
+    'empuje a': 'Emp A',
+    'empuje b': 'Emp B',
+    tiron: 'Tir',
+    'tiron a': 'Tir A',
+    'tiron b': 'Tir B',
+    pierna: 'Pier',
+    'pierna a': 'Pier A',
+    'pierna b': 'Pier B',
+    piernas: 'Pier',
+    torso: 'Torso',
+    'torso a': 'Tor A',
+    'torso b': 'Tor B',
+    pecho: 'Pecho',
+    espalda: 'Esp',
+    hombros: 'Homb',
+    brazos: 'Braz',
+    'pecho/esp': 'Pec/E',
+    'hom/bra': 'H/Bra',
+    'sentad.': 'Sent',
+    sentadilla: 'Sent',
+    banca: 'Banca',
+    'p.muerto': 'P.M.',
+    'peso muerto': 'P.M.',
+    'accesor.': 'Acces',
+    accesorios: 'Acces'
+  };
+  if (map[key]) return map[key];
+  return txt.length > 6 ? txt.slice(0, 6) : txt;
+}
+
 function renderRoutineGuideBody() {
   const r = getDraftRoutineForRender();
   document.getElementById('modal-routine-guide-title').textContent = `Guía: ${r.name}`;
@@ -699,9 +735,9 @@ function renderRoutineGuideBody() {
   ` : '';
 
   const weekHtml = r.week.map((d, idx) => `
-    <button type="button" class="rw-day is-btn ${d.isRest ? '' : 'is-work'} ${rgEditingDayIdx === idx ? 'is-editing' : ''}" data-rg-day-idx="${idx}" aria-pressed="${rgEditingDayIdx === idx}">
+    <button type="button" class="rw-day is-btn ${d.isRest ? '' : 'is-work'} ${rgEditingDayIdx === idx ? 'is-editing' : ''}" data-rg-day-idx="${idx}" aria-pressed="${rgEditingDayIdx === idx}" title="${escapeHtml(d.sessionTitle || d.label)}">
       <strong>${escapeHtml(d.day)}</strong>
-      <span>${escapeHtml(d.label)}</span>
+      <span>${escapeHtml(formatRoutineWeekChipLabel(d.label))}</span>
     </button>
   `).join('');
 
@@ -1846,15 +1882,33 @@ export function bindWorkoutEvents() {
     applyActiveRoutineObjectives(document.getElementById('routine-load-exercises').checked);
   });
 
+  function setRestDrawerOpen(isOpen) {
+    const drawer = document.getElementById('rest-drawer');
+    const card = document.getElementById('rest-card');
+    const expandBtn = document.getElementById('btn-timer-expand');
+    if (!drawer || !expandBtn) return;
+    const open = Boolean(isOpen);
+    drawer.hidden = !open;
+    if (card) card.classList.toggle('is-expanded', open);
+    expandBtn.setAttribute('aria-expanded', String(open));
+  }
+
   document.getElementById('btn-timer-toggle').addEventListener('click', () => {
     if (restTimer.running) pauseRestTimer();
     else startRestTimer();
+  });
+  document.getElementById('btn-timer-expand')?.addEventListener('click', () => {
+    const drawer = document.getElementById('rest-drawer');
+    setRestDrawerOpen(Boolean(drawer && drawer.hidden));
   });
   document.getElementById('btn-timer-minus15').addEventListener('click', () => adjustTimerSeconds(-15));
   document.getElementById('btn-timer-plus15').addEventListener('click', () => adjustTimerSeconds(15));
   document.getElementById('btn-timer-reset').addEventListener('click', () => setTimerPreset(restTimer.preset));
   document.querySelectorAll('.preset-btn').forEach((btn) => {
-    btn.addEventListener('click', () => setTimerPreset(Number(btn.dataset.preset)));
+    btn.addEventListener('click', () => {
+      setTimerPreset(Number(btn.dataset.preset));
+      setRestDrawerOpen(false);
+    });
   });
   document.getElementById('auto-rest').addEventListener('change', (e) => {
     state.settings.autoRestTimer = e.target.checked;

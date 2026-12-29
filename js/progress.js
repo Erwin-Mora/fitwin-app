@@ -992,11 +992,26 @@ export function bindProgressEvents() {
   });
 
   // Energía semanal (selector de semana y tooltip al tocar barras)
+  const energyWeekScroller = document.querySelector('.energy-week-selector');
+  const energyWeekWrap = document.getElementById('energy-week-scroll-wrap');
+  const syncEnergyWeekFade = () => {
+    if (!energyWeekScroller || !energyWeekWrap) return;
+    const atEnd = energyWeekScroller.scrollLeft + energyWeekScroller.clientWidth >= energyWeekScroller.scrollWidth - 4;
+    energyWeekWrap.classList.toggle('is-scrolled-end', atEnd);
+  };
+  if (energyWeekScroller) {
+    energyWeekScroller.addEventListener('scroll', syncEnergyWeekFade, { passive: true });
+    requestAnimationFrame(syncEnergyWeekFade);
+  }
   document.querySelectorAll('[data-energy-week]').forEach((btn) => {
     btn.addEventListener('click', () => {
       setEnergyWeekOffset(Number(btn.dataset.energyWeek) || 0);
       setSelectedEnergyDayIdx(null);
       renderWeeklyEnergyCard();
+      if (typeof btn.scrollIntoView === 'function') {
+        btn.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+      }
+      setTimeout(syncEnergyWeekFade, 220);
     });
   });
   document.getElementById('energy-chart').addEventListener('click', (e) => {

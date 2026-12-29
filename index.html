@@ -115,93 +115,26 @@
           <button type="button" class="home-quote" id="home-quote" title="Toca para ver otra frase" aria-label="Frase motivacional, toca para cambiar">Consistencia diaria, resultados reales.</button>
         </div>
 
-        <div class="kpi-quad" id="home-kpis">
-          <div class="kpi-tile">
-            <div class="kpi-tile-head">
-              <span class="kpi-tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="6.5" y1="12" x2="17.5" y2="12"/><rect x="4" y="6.5" width="2.5" height="11" rx="1"/><rect x="1.5" y="8.5" width="2.5" height="7" rx="1"/><rect x="17.5" y="6.5" width="2.5" height="11" rx="1"/><rect x="20" y="8.5" width="2.5" height="7" rx="1"/></svg>
-              </span>
-              <span class="kpi-tile-label">Series hoy</span>
-            </div>
-            <strong class="kpi-tile-value" id="home-kpi-sets">0</strong>
-          </div>
-          <div class="kpi-tile">
-            <div class="kpi-tile-head">
-              <span class="kpi-tile-icon icon-blue" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c.5 4 4 6 4 10a4 4 0 1 1-8 0c0-2.5 1.5-4.5 2-6 1 1 2 2 2 2s0-3 0-6z"/></svg>
-              </span>
-              <span class="kpi-tile-label">Calorías consumidas</span>
-            </div>
-            <strong class="kpi-tile-value" id="home-kpi-kcal">0</strong>
-            <span class="kpi-tile-sub" id="home-kpi-kcal-sub">0 / 2400 kcal</span>
-          </div>
-          <div class="kpi-tile">
-            <div class="kpi-tile-head">
-              <span class="kpi-tile-icon icon-amber" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-              </span>
-              <span class="kpi-tile-label">Racha (semanas)</span>
-            </div>
-            <strong class="kpi-tile-value" id="home-kpi-streak">0</strong>
-            <span class="kpi-tile-sub" id="home-kpi-streak-sub">0 de 5 esta semana</span>
-          </div>
-          <div class="kpi-tile">
-            <div class="kpi-tile-head">
-              <span class="kpi-tile-icon icon-purple" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-              </span>
-              <span class="kpi-tile-label">Entrenos semanales</span>
-            </div>
-            <strong class="kpi-tile-value" id="home-kpi-week">0</strong>
-          </div>
-        </div>
-
-        <div class="card home-water-card" id="home-water-card">
+        <div class="card home-session-card" id="home-session-card">
           <div class="card-row-header">
-            <div class="home-water-head">
-              <span class="kpi-tile-icon icon-blue" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
-              </span>
-              <h3 class="card-title">Hidratación</h3>
-              <button type="button" class="help-dot" id="btn-hydration-help" aria-label="Guía rápida de medidas de agua" title="Medidas aproximadas">?</button>
-            </div>
-            <div class="home-water-right">
-              <strong class="water-val-text" id="home-water-val">0 / 2.5 L</strong>
-              <button type="button" class="water-goal-btn" id="btn-water-edit-goal" aria-expanded="false" aria-controls="water-goal-editor">Meta</button>
-            </div>
+            <span class="home-widget-eyebrow">Tu sesión de hoy</span>
+            <span class="mini-pill" id="home-session-badge">Hoy</span>
           </div>
-          <div class="water-goal-editor" id="water-goal-editor" hidden>
-            <label class="sr-only" for="water-goal-input">Meta diaria de agua en ml</label>
-            <input type="number" inputmode="numeric" step="100" min="500" max="8000" data-int id="water-goal-input" class="input input-num" placeholder="2500">
-            <span class="muted-text" style="font-size:0.78rem;">ml</span>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-water-save-goal">Guardar</button>
+          <h3 class="home-session-title" id="home-session-title">Cargando sesión...</h3>
+          <p class="muted-text home-session-sub" id="home-session-sub" hidden></p>
+          <div class="home-session-muscles" id="home-session-muscles"></div>
+          <button type="button" class="btn btn-primary btn-sm btn-block" id="btn-home-start-session">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            <span>Empezar sesión</span>
+          </button>
+          <div class="home-session-done-row" id="home-session-done-row" hidden>
+            <span class="home-session-done-summary" id="home-session-done-summary">0 series · 0 kg</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-home-view-session">Ver / editar sesión</button>
           </div>
-          <div class="progress-track water-track">
-            <div class="progress-fill water-progress-fill" id="home-water-bar" style="width:0%"></div>
+          <div class="home-rest-actions two-col-grid" id="home-rest-actions" hidden>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-home-rest-cardio">Registrar cardio suave</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-home-rest-train">Entrenar igual</button>
           </div>
-          <div class="water-presets-grid" role="group" aria-label="Añadir agua">
-            <button type="button" class="water-preset-btn" data-water-add="250" aria-label="Sumar un vaso de 250 ml">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12l-1.5 16h-9L6 4z"/><path d="M7.5 11h9"/></svg>
-              <span class="water-preset-name">Vaso</span>
-              <span class="water-preset-ml">+250 ml</span>
-            </button>
-            <button type="button" class="water-preset-btn" data-water-add="500" aria-label="Sumar una botella de 500 ml">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6v3l2 3v11a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V9l2-3V3z"/><line x1="8" y1="13" x2="16" y2="13"/></svg>
-              <span class="water-preset-name">Botella</span>
-              <span class="water-preset-ml">+500 ml</span>
-            </button>
-            <button type="button" class="water-preset-btn" data-water-add="750" aria-label="Sumar un termo de 750 ml">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="6" width="10" height="15" rx="2"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><line x1="7" y1="10" x2="17" y2="10"/></svg>
-              <span class="water-preset-name">Termo</span>
-              <span class="water-preset-ml">+750 ml</span>
-            </button>
-            <button type="button" class="water-preset-btn is-other" id="btn-water-custom" aria-label="Sumar otra cantidad de agua en ml">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              <span class="water-preset-name">Otro</span>
-              <span class="water-preset-ml">ml</span>
-            </button>
-          </div>
-          <button type="button" class="btn btn-secondary btn-sm water-undo-btn" id="btn-water-minus" aria-label="Deshacer último registro de agua" disabled>Deshacer</button>
         </div>
 
         <div class="card card-ring">
@@ -227,25 +160,77 @@
           </div>
         </div>
 
-        <div class="card home-session-card" id="home-session-card">
-          <div class="card-row-header">
-            <span class="home-widget-eyebrow">Tu sesión de hoy</span>
-            <span class="mini-pill" id="home-session-badge">Hoy</span>
+        <div class="card home-water-card" id="home-water-card">
+          <div class="card-row-header water-compact-head">
+            <div class="home-water-head">
+              <span class="kpi-tile-icon icon-blue" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+              </span>
+              <h3 class="card-title">Hidratación</h3>
+              <button type="button" class="help-dot" id="btn-hydration-help" aria-label="Guía rápida de medidas de agua" title="Medidas aproximadas">?</button>
+            </div>
+            <div class="home-water-right">
+              <strong class="water-val-text" id="home-water-val">0 / 2.5 L</strong>
+              <button type="button" class="water-goal-btn" id="btn-water-edit-goal" aria-expanded="false" aria-controls="water-goal-editor">Meta</button>
+            </div>
           </div>
-          <h3 class="home-session-title" id="home-session-title">Cargando sesión...</h3>
-          <p class="muted-text home-session-sub" id="home-session-sub" hidden></p>
-          <div class="home-session-muscles" id="home-session-muscles"></div>
-          <button type="button" class="btn btn-primary btn-sm btn-block" id="btn-home-start-session">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-            <span>Empezar sesión</span>
-          </button>
-          <div class="home-session-done-row" id="home-session-done-row" hidden>
-            <span class="home-session-done-summary" id="home-session-done-summary">0 series · 0 kg</span>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-home-view-session">Ver / editar sesión</button>
+          <div class="water-goal-editor" id="water-goal-editor" hidden>
+            <label class="sr-only" for="water-goal-input">Meta diaria de agua en ml</label>
+            <input type="number" inputmode="numeric" step="100" min="500" max="8000" data-int id="water-goal-input" class="input input-num" placeholder="2500">
+            <span class="muted-text" style="font-size:0.78rem;">ml</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-water-save-goal">Guardar</button>
           </div>
-          <div class="home-rest-actions two-col-grid" id="home-rest-actions" hidden>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-home-rest-cardio">Registrar cardio suave</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-home-rest-train">Entrenar igual</button>
+          <div class="progress-track water-track">
+            <div class="progress-fill water-progress-fill" id="home-water-bar" style="width:0%"></div>
+          </div>
+          <div class="water-compact-actions" role="group" aria-label="Añadir agua">
+            <button type="button" class="water-quick-btn" data-water-add="250" aria-label="Sumar un vaso de 250 ml">+250 ml</button>
+            <button type="button" class="water-quick-btn" data-water-add="500" aria-label="Sumar una botella de 500 ml">+500 ml</button>
+            <button type="button" class="water-quick-btn is-other" id="btn-water-custom" aria-label="Sumar otra cantidad de agua en ml">+ Otro</button>
+            <button type="button" class="water-undo-icon-btn" id="btn-water-minus" aria-label="Deshacer último registro de agua" title="Deshacer" disabled>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="kpi-quad" id="home-kpis">
+          <div class="kpi-tile">
+            <div class="kpi-tile-head">
+              <span class="kpi-tile-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="6.5" y1="12" x2="17.5" y2="12"/><rect x="4" y="6.5" width="2.5" height="11" rx="1"/><rect x="1.5" y="8.5" width="2.5" height="7" rx="1"/><rect x="17.5" y="6.5" width="2.5" height="11" rx="1"/><rect x="20" y="8.5" width="2.5" height="7" rx="1"/></svg>
+              </span>
+              <span class="kpi-tile-label">Series hoy</span>
+            </div>
+            <strong class="kpi-tile-value" id="home-kpi-sets">0</strong>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-tile-head">
+              <span class="kpi-tile-icon icon-amber" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c.5 4 4 6 4 10a4 4 0 1 1-8 0c0-2.5 1.5-4.5 2-6 1 1 2 2 2 2s0-3 0-6z"/></svg>
+              </span>
+              <span class="kpi-tile-label">Calorías consumidas</span>
+            </div>
+            <strong class="kpi-tile-value" id="home-kpi-kcal">0</strong>
+            <span class="kpi-tile-sub" id="home-kpi-kcal-sub">0 / 2400 kcal</span>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-tile-head">
+              <span class="kpi-tile-icon icon-amber" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              </span>
+              <span class="kpi-tile-label">Racha (semanas)</span>
+            </div>
+            <strong class="kpi-tile-value" id="home-kpi-streak">0</strong>
+            <span class="kpi-tile-sub" id="home-kpi-streak-sub">0 de 5 esta semana</span>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-tile-head">
+              <span class="kpi-tile-icon icon-purple" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              </span>
+              <span class="kpi-tile-label">Entrenos semanales</span>
+            </div>
+            <strong class="kpi-tile-value" id="home-kpi-week">0</strong>
           </div>
         </div>
 
@@ -307,42 +292,50 @@
             </span>
             <svg class="cs-trigger-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
           </button>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-routine-guide">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-routine-guide" aria-label="Abrir guía de rutina" title="Guía de rutina">
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-            <span>Guía de rutina</span>
+            <span>Guía</span>
           </button>
         </div>
 
-        <!-- Cronómetro de descanso compacto y visible (sticky) -->
+        <!-- Cronómetro de descanso compacto y colapsable (sticky) -->
         <div class="rest-card" id="rest-card" aria-label="Cronómetro de descanso">
           <div class="rest-row-top">
             <div class="rest-time-col">
+              <svg class="rest-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="13" x2="14.5" y2="14.5"/><line x1="9" y1="2" x2="15" y2="2"/></svg>
               <span class="rest-time-big" id="rest-time">01:30</span>
               <span class="rest-label">Descanso</span>
             </div>
             <div class="rest-btn-group">
-              <button type="button" class="btn btn-secondary btn-sm rest-step-btn" id="btn-timer-minus15" aria-label="Restar 15 segundos">-15s</button>
               <button type="button" class="btn btn-primary btn-sm rest-toggle-btn" id="btn-timer-toggle">Iniciar</button>
-              <button type="button" class="btn btn-secondary btn-sm rest-step-btn" id="btn-timer-plus15" aria-label="Sumar 15 segundos">+15s</button>
-              <button type="button" class="icon-btn-tiny rest-reset-btn" id="btn-timer-reset" aria-label="Reiniciar cronómetro" title="Reiniciar">
-                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+              <button type="button" class="icon-btn-tiny rest-expand-btn" id="btn-timer-expand" aria-expanded="false" aria-controls="rest-drawer" aria-label="Configurar temporizador" title="Ajustes de descanso">
+                <svg class="rest-expand-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
               </button>
             </div>
           </div>
           <div class="rest-progress-track" aria-hidden="true">
             <div class="rest-progress-bar" id="rest-bar"></div>
           </div>
-          <div class="rest-row-bottom">
-            <div class="rest-presets" role="group" aria-label="Presets de descanso">
-              <button type="button" class="preset-btn" data-preset="60">60s</button>
-              <button type="button" class="preset-btn is-active" data-preset="90">90s</button>
-              <button type="button" class="preset-btn" data-preset="120">120s</button>
-              <button type="button" class="preset-btn" data-preset="180">180s</button>
+          <div class="rest-drawer" id="rest-drawer" hidden>
+            <div class="rest-adjust-row">
+              <button type="button" class="btn btn-secondary btn-sm rest-step-btn" id="btn-timer-minus15" aria-label="Restar 15 segundos">-15s</button>
+              <button type="button" class="btn btn-secondary btn-sm rest-step-btn" id="btn-timer-plus15" aria-label="Sumar 15 segundos">+15s</button>
+              <button type="button" class="icon-btn-tiny rest-reset-btn" id="btn-timer-reset" aria-label="Reiniciar cronómetro" title="Reiniciar">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+              </button>
             </div>
-            <label class="check-inline auto-rest-label" for="auto-rest">
-              <input type="checkbox" id="auto-rest">
-              <span>Auto</span>
-            </label>
+            <div class="rest-row-bottom">
+              <div class="rest-presets" role="group" aria-label="Presets de descanso">
+                <button type="button" class="preset-btn" data-preset="60">60s</button>
+                <button type="button" class="preset-btn is-active" data-preset="90">90s</button>
+                <button type="button" class="preset-btn" data-preset="120">120s</button>
+                <button type="button" class="preset-btn" data-preset="180">180s</button>
+              </div>
+              <label class="check-inline auto-rest-label" for="auto-rest">
+                <input type="checkbox" id="auto-rest">
+                <span>Auto</span>
+              </label>
+            </div>
           </div>
         </div>
 
@@ -595,16 +588,18 @@
               <h3 class="card-title">Energía semanal</h3>
               <span class="muted-text energy-range-label" id="energy-range-label"></span>
             </div>
-            <div class="energy-week-selector" role="tablist" aria-label="Seleccionar semana">
-              <button type="button" class="energy-week-pill is-active" data-energy-week="0" role="tab" aria-selected="true">Esta semana</button>
-              <button type="button" class="energy-week-pill" data-energy-week="1" role="tab" aria-selected="false">Semana pasada</button>
-              <button type="button" class="energy-week-pill" data-energy-week="2" role="tab" aria-selected="false">Hace 2 semanas</button>
-              <button type="button" class="energy-week-pill" data-energy-week="3" role="tab" aria-selected="false">Hace 3 semanas</button>
+            <div class="energy-week-scroll-wrap" id="energy-week-scroll-wrap">
+              <div class="energy-week-selector" role="tablist" aria-label="Seleccionar semana">
+                <button type="button" class="energy-week-pill is-active" data-energy-week="0" role="tab" aria-selected="true">Esta semana</button>
+                <button type="button" class="energy-week-pill" data-energy-week="1" role="tab" aria-selected="false">Semana pasada</button>
+                <button type="button" class="energy-week-pill" data-energy-week="2" role="tab" aria-selected="false">Hace 2 semanas</button>
+                <button type="button" class="energy-week-pill" data-energy-week="3" role="tab" aria-selected="false">Hace 3 semanas</button>
+              </div>
             </div>
-            <span class="energy-section-label">Total semanal</span>
+            <span class="energy-section-label" id="energy-section-label">Resumen semanal</span>
             <div class="energy-kpi-grid">
               <div class="energy-kpi-box">
-                <span class="energy-kpi-label">Consumidas</span>
+                <span class="energy-kpi-label" id="energy-kpi-consumed-label">Consumido hoy</span>
                 <strong class="energy-kpi-val is-consumed" id="energy-kpi-consumed">0 kcal</strong>
               </div>
               <div class="energy-kpi-box">
@@ -667,6 +662,22 @@
 
         <!-- Tarjeta principal: anillo de calorías + 3 barras de macros -->
         <div class="card">
+          <div class="nutrition-card-head">
+            <div class="nutrition-card-head-left">
+              <span class="nutrition-card-eyebrow">Resumen diario</span>
+              <button type="button" class="rir-help-btn" id="btn-macros-help" aria-label="Cómo se calculan mis metas" title="¿Cómo se calculan mis metas?">?</button>
+            </div>
+            <div class="nutrition-goal-actions">
+              <button type="button" class="nutrition-head-action" id="btn-open-calc" aria-label="Calcular meta (IMC)" title="Calcular meta (IMC)">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="10" y2="11"/><line x1="14" y1="11" x2="16" y2="11"/><line x1="8" y1="15" x2="10" y2="15"/><line x1="14" y1="15" x2="16" y2="15"/></svg>
+                <span>IMC</span>
+              </button>
+              <button type="button" class="nutrition-head-action" id="btn-edit-goal" aria-label="Editar meta" title="Editar meta">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                <span>Meta</span>
+              </button>
+            </div>
+          </div>
           <div class="nutrition-hero">
             <div class="ring-wrap ring-wrap-lg">
               <svg class="ring-svg" viewBox="0 0 140 140" width="128" height="128" aria-hidden="true">
@@ -681,7 +692,6 @@
             <div class="nutrition-meta">
               <div class="kcal-head-row">
                 <span class="kcal-pct-label" id="kcal-percent">0% de la meta</span>
-                <button type="button" class="rir-help-btn" id="btn-macros-help" aria-label="Cómo se calculan mis metas" title="¿Cómo se calculan mis metas?">?</button>
               </div>
               <p class="kcal-status" id="kcal-status-text">Faltan 2400 kcal</p>
               <div class="macros-stack">
@@ -711,13 +721,6 @@
                 </div>
               </div>
             </div>
-          </div>
-
-          <div class="nutrition-top-macros" id="nutrition-top-macros"></div>
-
-          <div class="two-col-grid" style="margin-top:12px;">
-            <button type="button" class="btn btn-primary btn-sm" id="btn-open-calc">Calcular meta (IMC)</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-edit-goal">Editar meta</button>
           </div>
         </div>
 
@@ -1052,7 +1055,8 @@
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
-      <div class="modal-body profile-modal-body">
+      <div class="modal-body profile-modal-body modal-body-sticky">
+        <div class="modal-scroll-area profile-scroll-area">
         <!-- Encabezado resumen compacto (v3.9.7) -->
         <div class="profile-summary-card" id="profile-summary-card">
           <div class="profile-summary-avatar" id="profile-summary-avatar"></div>
@@ -1310,9 +1314,15 @@
               </div>
               <p class="settings-hint">FITWIN · Almacenamiento local offline. Los pesos se guardan internamente en kg y se convierten automáticamente entre kg y lb.</p>
               <div class="app-version-footer" aria-label="Versión de la aplicación">
-                <span class="app-version-badge">FITWIN v3.9.12</span>
+                <span class="app-version-badge">FITWIN v3.9.13</span>
               </div>
             </div>
+          </div>
+        </div>
+        </div>
+        <div class="modal-sticky-footer">
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary btn-block" data-close-dialog>Cerrar</button>
           </div>
         </div>
       </div>
@@ -1659,7 +1669,8 @@
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
-      <form id="form-calculator" class="modal-body" novalidate>
+      <form id="form-calculator" class="modal-body modal-body-sticky" novalidate>
+        <div class="modal-scroll-area">
         <div class="form-field">
           <div class="label-with-switch">
             <label class="field-label" for="calc-weight" id="calc-weight-label">Peso (kg)</label>
@@ -1735,10 +1746,13 @@
         <div class="calc-results" id="calc-results">
           <p class="muted-text">Ingresa peso, altura y edad para calcular tu IMC y meta sugerida.</p>
         </div>
+        </div>
 
-        <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" data-close-dialog>Cerrar</button>
-          <button type="submit" class="btn btn-primary">Aplicar a mi meta</button>
+        <div class="modal-sticky-footer">
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-close-dialog>Cerrar</button>
+            <button type="submit" class="btn btn-primary">Aplicar a mi meta</button>
+          </div>
         </div>
       </form>
     </div>
@@ -2218,7 +2232,8 @@
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
-      <div class="modal-body">
+      <div class="modal-body modal-body-sticky">
+        <div class="modal-scroll-area">
         <input type="hidden" id="recipe-edit-id">
         <div class="form-field">
           <label class="field-label" for="recipe-name">Nombre del plato</label>
@@ -2255,10 +2270,13 @@
           <input type="checkbox" id="recipe-save-check" checked>
           <span>Guardar en Mis recetas</span>
         </label>
+        </div>
 
-        <div class="recipe-modal-footer">
-          <button type="button" class="btn btn-secondary" id="btn-recipe-save-only">Solo guardar receta</button>
-          <button type="button" class="btn btn-primary" id="btn-recipe-save-add">Guardar y añadir al día</button>
+        <div class="modal-sticky-footer">
+          <div class="recipe-modal-footer">
+            <button type="button" class="btn btn-secondary" id="btn-recipe-save-only">Solo guardar receta</button>
+            <button type="button" class="btn btn-primary" id="btn-recipe-save-add">Guardar y añadir al día</button>
+          </div>
         </div>
       </div>
     </div>

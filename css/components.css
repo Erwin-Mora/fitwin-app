@@ -526,6 +526,8 @@ dialog.modal {
 }
 
 .modal-body {
+  flex: 1;
+  min-height: 0;
   padding: 14px 15px;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -534,6 +536,42 @@ dialog.modal {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.modal-body-sticky {
+  padding: 0;
+  gap: 0;
+}
+
+.modal-scroll-area {
+  padding: 14px 15px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.profile-scroll-area {
+  gap: 10px;
+}
+
+.modal-sticky-footer {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  z-index: 5;
+  background: var(--card);
+  border-top: 1px solid var(--border-strong);
+  padding: 11px 15px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.modal-sticky-footer .modal-footer,
+.modal-sticky-footer .recipe-modal-footer {
+  margin-top: 0;
 }
 
 .modal-text {
@@ -1078,11 +1116,7 @@ dialog:focus-visible {
 }
 
 .btn-fav-meal.is-favorited {
-  color: #C8F53B;
-}
-
-[data-theme="light"] .btn-fav-meal.is-favorited {
-  color: #65A30D;
+  color: var(--accent-fg);
 }
 
 .energy-section-label {
@@ -1553,9 +1587,22 @@ dialog:focus-visible {
 .acc-copy span {
   font-size: 0.72rem;
   color: var(--text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.3;
+}
+
+#modal-profile .custom-select-trigger {
+  height: auto;
+}
+
+#modal-profile .custom-select-trigger .cs-trigger-label,
+.sheet-option-text {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.3;
 }
 
 .acc-chevron {
@@ -2118,6 +2165,9 @@ dialog:focus-visible {
   justify-content: space-between;
   gap: 8px;
   min-height: 44px;
+  height: auto;
+  padding: 8px 10px;
+  font-size: 0.84rem;
   flex: 1;
   min-width: 0;
   cursor: pointer;
@@ -2129,13 +2179,14 @@ dialog:focus-visible {
   align-items: center;
   gap: 7px;
   min-width: 0;
-  overflow: hidden;
+  flex: 1;
 }
 
 .routine-picker-trigger-main .cs-trigger-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.2;
+  overflow: visible;
+  text-overflow: clip;
 }
 
 .routine-picker-body {

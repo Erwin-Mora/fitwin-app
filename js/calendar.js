@@ -193,7 +193,7 @@ export function renderCalendarDayDetail(iso) {
     <div class="day-detail-header">
       <div>
         <h3 class="day-detail-title">${escapeHtml(formatDateLong(iso))}</h3>
-        <p class="muted-text">${daySessions.length} sesiones${dayCardio.length ? ` · ${dayCardio.length} cardio` : ''} · ${dayMeals.length} comidas</p>
+        <p class="muted-text">${daySessions.length} ${daySessions.length === 1 ? 'sesión' : 'sesiones'}${dayCardio.length ? ` · ${dayCardio.length} cardio` : ''} · ${dayMeals.length} ${dayMeals.length === 1 ? 'comida' : 'comidas'}</p>
       </div>
       <div class="inline-actions">
         <button type="button" class="btn btn-secondary btn-sm" data-jump="entrenar" data-date="${iso}">+ Entreno</button>

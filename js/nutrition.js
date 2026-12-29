@@ -1016,28 +1016,19 @@ export function renderNutritionView() {
   document.getElementById('bar-fat').style.width = `${goal.fat > 0 ? clamp((totals.fat / goal.fat) * 100, 0, 100) : 0}%`;
 
   const ranges = getNutritionGoalRanges(goal);
+  const formatMacroSub = (consumed, target, range) => {
+    const rem = Math.round(target - consumed);
+    const remTxt = rem > 0 ? `Faltan ${rem} g` : (rem === 0 ? 'Meta cumplida' : `+${Math.abs(rem)} g`);
+    return `${remTxt} · Rango ${range[0]}–${range[1]} g`;
+  };
   const pRangeEl = document.getElementById('macro-protein-range');
   const cRangeEl = document.getElementById('macro-carbs-range');
   const fRangeEl = document.getElementById('macro-fat-range');
-  if (pRangeEl) pRangeEl.textContent = `Rango: ${ranges.protein[0]}–${ranges.protein[1]} g`;
-  if (cRangeEl) cRangeEl.textContent = `Rango: ${ranges.carbs[0]}–${ranges.carbs[1]} g`;
-  if (fRangeEl) fRangeEl.textContent = `Rango: ${ranges.fat[0]}–${ranges.fat[1]} g`;
+  if (pRangeEl) pRangeEl.textContent = formatMacroSub(totals.protein, goal.protein, ranges.protein);
+  if (cRangeEl) cRangeEl.textContent = formatMacroSub(totals.carbs, goal.carbs, ranges.carbs);
+  if (fRangeEl) fRangeEl.textContent = formatMacroSub(totals.fat, goal.fat, ranges.fat);
 
   syncStaticSlotChipContainers();
-
-  // 4 bloques visuales claros SOLO en el resumen superior de Nutrición
-  const topMacrosEl = document.getElementById('nutrition-top-macros');
-  if (topMacrosEl) {
-    topMacrosEl.innerHTML = renderMacroChipsHtml({
-      kcal: totals.kcal,
-      protein: totals.protein,
-      carbs: totals.carbs,
-      fat: totals.fat,
-      kcalText: `${fmtNum(totals.kcal, 0)} kcal`,
-      decimals: 0,
-      compact: false
-    });
-  }
 
   renderFoodResults(document.getElementById('food-search').value);
   if (!selectedFoodId || !findFoodById(selectedFoodId)) {
@@ -1653,7 +1644,7 @@ export function isMealFavorite(meal) {
 
 export function starIconSvg(filled, size = 16) {
   if (!filled) return icon('star', size);
-  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="#C8F53B" stroke="#C8F53B" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS.star}</svg>`;
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="var(--accent-fg)" stroke="var(--accent-fg)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS.star}</svg>`;
 }
 
 export function addFavoriteIfUnique(meal) {
@@ -1793,10 +1784,10 @@ export function calcSmartNutritionPlan({ weightKg, heightCm, age, sex = 'h', dai
   const hM = heightCm / 100;
   const imc = weightKg / (hM * hM);
   let cat = 'Obesidad';
-  let color = '#F87171';
-  if (imc < 18.5) { cat = 'Bajo peso'; color = '#38BDF8'; }
-  else if (imc < 25) { cat = 'Normal'; color = '#C8F53B'; }
-  else if (imc < 30) { cat = 'Sobrepeso'; color = '#FBBF24'; }
+  let color = 'var(--danger)';
+  if (imc < 18.5) { cat = 'Bajo peso'; color = 'var(--blue)'; }
+  else if (imc < 25) { cat = 'Normal'; color = 'var(--accent-fg)'; }
+  else if (imc < 30) { cat = 'Sobrepeso'; color = 'var(--amber)'; }
 
   const bmr = 10 * weightKg + 6.25 * heightCm - 5 * age + (sex === 'm' ? -161 : 5);
   const baseFactors = { sedentaria: 1.20, ligera: 1.32, activa: 1.45 };

@@ -97,7 +97,7 @@ export function renderHomeWeekBars(todayISO) {
   const maxScore = Math.max(4, ...scores.map((x) => x.total));
   const weekTotalEntries = scores.reduce((a, x) => a + x.sesSets + x.mealsCount, 0);
   const totEl = document.getElementById('home-week-total');
-  if (totEl) totEl.textContent = `${weekTotalEntries} registros`;
+  if (totEl) totEl.textContent = `${weekTotalEntries} ${weekTotalEntries === 1 ? 'registro' : 'registros'}`;
   const barsEl = document.getElementById('home-week-bars');
   if (!barsEl) return;
 
@@ -116,6 +116,42 @@ export function renderHomeWeekBars(todayISO) {
     `;
   }).join('');
 }
+function computeCleanYAxis(values, segments = 3) {
+  const nums = (Array.isArray(values) ? values : []).filter((v) => Number.isFinite(v));
+  const rawMin = nums.length ? Math.min(...nums) : 0;
+  const rawMax = nums.length ? Math.max(...nums) : 10;
+  let lo = rawMin;
+  let hi = rawMax;
+  if (lo === hi) {
+    const spread = Math.max(5, Math.ceil(hi * 0.15));
+    lo = Math.max(0, lo - spread);
+    hi += spread;
+  } else {
+    const pad = (hi - lo) * 0.12;
+    lo = Math.max(0, lo - pad);
+    hi += pad;
+  }
+  const rawStep = Math.max(1, (hi - lo) / segments);
+  const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+  const norm = rawStep / mag;
+  let niceBase = 10;
+  if (norm <= 1) niceBase = 1;
+  else if (norm <= 2) niceBase = 2;
+  else if (norm <= 2.5) niceBase = 2.5;
+  else if (norm <= 5) niceBase = 5;
+  const step = Math.max(1, Math.round(niceBase * mag));
+  let minVal = Math.floor(lo / step) * step;
+  if (minVal < 0) minVal = 0;
+  while (minVal + step * segments < rawMax) {
+    if (minVal > 0) minVal = Math.max(0, minVal - step);
+    else break;
+  }
+  const finalStep = Math.max(step, Math.ceil((rawMax - minVal) / (segments * step)) * step);
+  const maxVal = minVal + finalStep * segments;
+  const ticks = Array.from({ length: segments + 1 }, (_, i) => minVal + i * finalStep);
+  return { minVal, maxVal, ticks };
+}
+
 export function renderProgressChart(points, isUnilateralMode = false) {
   const chartEl = document.getElementById('chart');
   const kpiEl = document.getElementById('chart-kpi');
@@ -228,32 +264,19 @@ export function renderProgressChart(points, isUnilateralMode = false) {
     if (showLeft) activeVals.push(...leftVals);
     if (showRight) activeVals.push(...rightVals);
 
-    let minVal = Math.min(...activeVals);
-    let maxVal = Math.max(...activeVals);
-    if (minVal === maxVal) {
-      const spread = Math.max(2, maxVal * 0.16);
-      minVal = Math.max(0, minVal - spread);
-      maxVal += spread;
-    } else {
-      const pad = (maxVal - minVal) * 0.2;
-      minVal = Math.max(0, minVal - pad);
-      maxVal += pad;
-    }
-
+    const { minVal, maxVal, ticks } = computeCleanYAxis(activeVals, 3);
     const range = maxVal - minVal || 1;
     const xAt = (i) => (points.length === 1 ? padL + plotW / 2 : padL + (i / (points.length - 1)) * plotW);
     const yAt = (v) => padT + plotH - ((v - minVal) / range) * plotH;
 
     let gridSvg = '';
-    for (let i = 0; i <= 3; i++) {
-      const t = i / 3;
-      const v = minVal + t * range;
-      const y = padT + plotH - t * plotH;
+    ticks.forEach((v, i) => {
+      const y = yAt(v);
       gridSvg += `
         <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="var(--border)" stroke-dasharray="${i === 0 ? '' : '3 3'}" stroke-width="1"></line>
-        <text x="${padL - 9}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="9.5" fill="var(--text-muted)">${fmtNum(v, v >= 100 ? 0 : 1)}</text>
+        <text x="${padL - 9}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="9.5" fill="var(--text-muted)">${fmtNum(v, 0)}</text>
       `;
-    }
+    });
 
     const coords = points.map((p, i) => ({
       x: xAt(i),
@@ -481,32 +504,19 @@ export function renderProgressChart(points, isUnilateralMode = false) {
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
 
-  let minVal = Math.min(...vals);
-  let maxVal = Math.max(...vals);
-  if (minVal === maxVal) {
-    const spread = Math.max(2, maxVal * 0.16);
-    minVal = Math.max(0, minVal - spread);
-    maxVal += spread;
-  } else {
-    const pad = (maxVal - minVal) * 0.18;
-    minVal = Math.max(0, minVal - pad);
-    maxVal += pad;
-  }
-
+  const { minVal, maxVal, ticks } = computeCleanYAxis(vals, 3);
   const range = maxVal - minVal || 1;
   const xAt = (i) => (points.length === 1 ? padL + plotW / 2 : padL + (i / (points.length - 1)) * plotW);
   const yAt = (v) => padT + plotH - ((v - minVal) / range) * plotH;
 
   let gridSvg = '';
-  for (let i = 0; i <= 3; i++) {
-    const t = i / 3;
-    const v = minVal + t * range;
-    const y = padT + plotH - t * plotH;
+  ticks.forEach((v, i) => {
+    const y = yAt(v);
     gridSvg += `
       <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="var(--border)" stroke-dasharray="${i === 0 ? '' : '3 3'}" stroke-width="1"></line>
-      <text x="${padL - 9}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="9.5" fill="var(--text-muted)">${fmtNum(v, v >= 100 ? 0 : 1)}</text>
+      <text x="${padL - 9}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-size="9.5" fill="var(--text-muted)">${fmtNum(v, 0)}</text>
     `;
-  }
+  });
 
   const coords = points.map((p, i) => ({ x: xAt(i), y: yAt(vals[i]), v: vals[i], p }));
   const linePath = coords.map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(' ');
@@ -793,7 +803,25 @@ export function renderWeeklyEnergyCard() {
   const totalBurned = days.reduce((a, d) => a + d.burned, 0);
   const balance = totalConsumed - totalBurned;
 
-  document.getElementById('energy-kpi-consumed').textContent = `${fmtNum(totalConsumed, 0)} kcal`;
+  // Días con registro para promedios semanales
+  const activeDays = days.filter((d) => !d.isEmpty && !d.isFuture);
+  const activeCount = activeDays.length;
+  const avgConsumed = activeCount > 0 ? Math.round(totalConsumed / activeCount) : null;
+  const avgBurned = activeCount > 0 ? Math.round(totalBurned / activeCount) : null;
+  const goalMetDays = activeDays.filter((d) => isKcalGoalMet(d.iso)).length;
+
+  const isCurrentWeek = energyWeekOffset === 0;
+  const consumedLblEl = document.getElementById('energy-kpi-consumed-label');
+  const consumedValEl = document.getElementById('energy-kpi-consumed');
+  if (isCurrentWeek) {
+    const todayItem = days.find((d) => d.iso === todayISO);
+    const todayConsumed = todayItem ? todayItem.consumed : Math.round(computeDayNutritionTotals(todayISO).kcal);
+    if (consumedLblEl) consumedLblEl.textContent = 'Consumido hoy';
+    if (consumedValEl) consumedValEl.textContent = `${fmtNum(todayConsumed, 0)} kcal`;
+  } else {
+    if (consumedLblEl) consumedLblEl.textContent = 'Promedio diario';
+    if (consumedValEl) consumedValEl.textContent = `${fmtNum(avgConsumed ?? 0, 0)} kcal`;
+  }
   document.getElementById('energy-kpi-burned').textContent = `${fmtNum(totalBurned, 0)} kcal`;
   const balEl = document.getElementById('energy-kpi-balance');
   balEl.textContent = `${balance > 0 ? '+' : ''}${fmtNum(balance, 0)} kcal`;
@@ -864,12 +892,6 @@ export function renderWeeklyEnergyCard() {
   renderEnergyTooltip(days);
 
   // Actualizar tarjeta Resumen semanal (solo sobre días con registro)
-  const activeDays = days.filter((d) => !d.isEmpty && !d.isFuture);
-  const activeCount = activeDays.length;
-  const avgConsumed = activeCount > 0 ? Math.round(totalConsumed / activeCount) : null;
-  const avgBurned = activeCount > 0 ? Math.round(totalBurned / activeCount) : null;
-  const goalMetDays = activeDays.filter((d) => isKcalGoalMet(d.iso)).length;
-
   const sumDaysEl = document.getElementById('energy-summary-days');
   const avgConsEl = document.getElementById('energy-avg-consumed');
   const avgBurnEl = document.getElementById('energy-avg-burned');

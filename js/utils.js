@@ -347,10 +347,10 @@ export function calcImcInfo(weightKg, heightCm) {
   const hM = heightCm / 100;
   const imc = weightKg / (hM * hM);
   let cat = 'Normal';
-  let color = '#C8F53B';
-  if (imc < 18.5) { cat = 'Bajo peso'; color = '#38BDF8'; }
-  else if (imc >= 25 && imc < 30) { cat = 'Sobrepeso'; color = '#FBBF24'; }
-  else if (imc >= 30) { cat = 'Obesidad'; color = '#F87171'; }
+  let color = 'var(--accent-fg)';
+  if (imc < 18.5) { cat = 'Bajo peso'; color = 'var(--blue)'; }
+  else if (imc >= 25 && imc < 30) { cat = 'Sobrepeso'; color = 'var(--amber)'; }
+  else if (imc >= 30) { cat = 'Obesidad'; color = 'var(--danger)'; }
   return { imc, cat, color };
 }
 
