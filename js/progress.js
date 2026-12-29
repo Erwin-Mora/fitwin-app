@@ -282,9 +282,6 @@ export function open1RMHelpModal() {
     <p class="modal-text">El <strong>1RM estimado</strong> es el peso máximo aproximado que podrías levantar en <strong>1 sola repetición</strong> con buena técnica.</p>
     ${exampleHtml}
     <p class="modal-text"><strong>¿Para qué sirve?</strong> Para medir si realmente estás ganando fuerza semana a semana (ya sea subiendo peso o repeticiones) sin arriesgarte a intentar tu máximo real.</p>
-    <div class="modal-footer">
-      <button type="button" class="btn btn-primary btn-sm" data-close-dialog>Entendido</button>
-    </div>
   `;
   openDialog('modal-1rm-help');
 }
@@ -978,6 +975,9 @@ export function bindProgressEvents() {
   document.getElementById('metric-volume').addEventListener('click', () => { setProgressMetric('volume'); renderProgressView(); });
   document.getElementById('pr-card').addEventListener('click', (e) => {
     if (e.target.closest('#btn-1rm-help')) open1RMHelpModal();
+  });
+  document.getElementById('btn-1rm-help-ok')?.addEventListener('click', () => {
+    closeDialog(document.getElementById('modal-1rm-help'));
   });
   document.getElementById('history-month-filter')?.addEventListener('change', (e) => {
     historyMonthFilter = e.target.value || 'recent';

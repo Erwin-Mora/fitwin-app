@@ -1,4 +1,4 @@
-/* FITWIN v3.9.0 - js/main.js (Capa 6: arranque, splash, navegación y conexión de módulos) */
+/* FITWIN v3.9.7 - js/main.js (Capa 6: arranque, splash, navegación y conexión de módulos) */
 import { DAILY_QUOTES, LAST_QUOTE_IDX_KEY, TIMER_SOUNDS } from './constants.js';
 import {
   saveCustomTimerAudio, getCustomTimerAudio, deleteCustomTimerAudio
@@ -6,7 +6,7 @@ import {
 import {
   utilsHooks, showToast, setupDialogs, setupNumericGuards,
   syncAllCustomSelects, openCustomSelectSheet, bindCustomSelectEvents,
-  unitLabel, formatWeight
+  unitLabel, formatWeight, getAvatarMarkup, fmtNum
 } from './utils.js';
 import {
   state, restTimer, activeTab, activeNutritionTab, activeProgressTab, activeCalendarSubTab,
@@ -20,7 +20,7 @@ import { renderHomeView, syncDraftDateToTodayIfClean, refreshTimeSensitiveUI, bi
 import {
   renderTrainView, setTrainMode, renderCardioPanel, updateTimerUI, setTimerPreset,
   pauseRestTimer, startRestTimer, stopTimerInterval, syncRestTimerFromClock, playTimerSound,
-  updateTrainSummaryBars, startGlobalThumbAnimator, stopTechAnimInterval,
+  sendTimerNotification, updateTrainSummaryBars, startGlobalThumbAnimator, stopTechAnimInterval,
   openRoutineGuideModal, openEditCardioModal, openTechniqueModal, bindWorkoutEvents
 } from './workout.js';
 import {
@@ -54,6 +54,7 @@ function setGlobalUnit(newUnit) {
     const pw = document.getElementById('prof-weight');
     if (state.profile.weightKg) pw.value = formatWeight(state.profile.weightKg, false);
     renderProfileImcBadge();
+    renderProfileSummaryCard();
   }
   if (!document.getElementById('onboarding-overlay').hidden) {
     renderOnboardingImc();
@@ -90,12 +91,75 @@ function syncWorkoutViews() {
   updateTimerUI();
 }
 
+function renderProfileSummaryCard() {
+  const avatarEl = document.getElementById('profile-summary-avatar');
+  const nameEl = document.getElementById('profile-summary-name');
+  const metaEl = document.getElementById('profile-summary-meta');
+  if (avatarEl) avatarEl.innerHTML = getAvatarMarkup();
+  if (nameEl) nameEl.textContent = (state.profile?.name || '').trim() || 'Atleta FITWIN';
+  if (metaEl) {
+    const w = Number(state.profile?.weightKg);
+    const hCm = Number(state.profile?.heightCm);
+    if (w > 0 && hCm > 0) {
+      const hM = hCm / 100;
+      const imc = w / (hM * hM);
+      let cat = 'Obesidad';
+      if (imc < 18.5) cat = 'Bajo peso';
+      else if (imc < 25) cat = 'Normal';
+      else if (imc < 30) cat = 'Sobrepeso';
+      metaEl.textContent = `IMC ${fmtNum(imc, 1)} · ${cat}`;
+    } else {
+      metaEl.textContent = 'Completa altura y peso para ver tu IMC';
+    }
+  }
+}
+
+function setProfileAccordion(openKey = null) {
+  document.querySelectorAll('#profile-accordion .acc-item').forEach((item) => {
+    const key = item.dataset.accKey;
+    const isOpen = Boolean(openKey) && key === openKey;
+    const trigger = item.querySelector('.acc-trigger');
+    const panel = item.querySelector('.acc-panel');
+    item.classList.toggle('is-open', isOpen);
+    if (trigger) trigger.setAttribute('aria-expanded', String(isOpen));
+    if (panel) panel.hidden = !isOpen;
+  });
+}
+
+function updateTimerNotifyStatusUI() {
+  const badge = document.getElementById('timer-notify-status');
+  const notifyCheck = document.getElementById('pref-timer-notify');
+  if (!badge) return;
+  badge.classList.remove('is-active', 'is-denied');
+  if (typeof Notification === 'undefined') {
+    badge.textContent = 'No disponible';
+    badge.classList.add('is-denied');
+    if (notifyCheck) notifyCheck.checked = false;
+    return;
+  }
+  const perm = Notification.permission;
+  const enabled = Boolean(state.settings?.timerNotify);
+  if (perm === 'denied') {
+    badge.textContent = 'Bloqueado en navegador';
+    badge.classList.add('is-denied');
+    if (notifyCheck) notifyCheck.checked = false;
+  } else if (enabled && perm === 'granted') {
+    badge.textContent = 'Activo';
+    badge.classList.add('is-active');
+    if (notifyCheck) notifyCheck.checked = true;
+  } else {
+    badge.textContent = 'Pendiente';
+    if (notifyCheck) notifyCheck.checked = enabled && perm === 'default';
+  }
+}
+
 function syncTimerPrefsUI() {
   const sel = document.getElementById('pref-timer-sound');
   const notifyCheck = document.getElementById('pref-timer-notify');
   const customRow = document.getElementById('timer-custom-sound-row');
   const customName = document.getElementById('timer-custom-sound-name');
   if (notifyCheck) notifyCheck.checked = Boolean(state.settings?.timerNotify);
+  updateTimerNotifyStatusUI();
   const hasCustom = Boolean(state.settings?.timerCustomSoundName);
   if (customRow) customRow.hidden = !hasCustom;
   if (customName && hasCustom) customName.textContent = state.settings.timerCustomSoundName;
@@ -273,11 +337,34 @@ function bindGlobalEvents() {
   document.getElementById('btn-profile')?.addEventListener('click', () => {
     openProfileModal();
     syncTimerPrefsUI();
+    renderProfileSummaryCard();
+    setProfileAccordion(null);
+  });
+
+  // Acordeón exclusivo de Perfil y ajustes (v3.9.7)
+  document.getElementById('profile-accordion')?.addEventListener('click', (e) => {
+    const trigger = e.target.closest('[data-acc-toggle]');
+    if (!trigger) return;
+    const key = trigger.dataset.accToggle;
+    const item = trigger.closest('.acc-item');
+    const isAlreadyOpen = item && item.classList.contains('is-open');
+    setProfileAccordion(isAlreadyOpen ? null : key);
+  });
+
+  document.getElementById('profile-avatar-picker')?.addEventListener('click', () => {
+    setTimeout(renderProfileSummaryCard, 0);
+  });
+  document.getElementById('profile-avatar-file')?.addEventListener('change', () => {
+    setTimeout(renderProfileSummaryCard, 250);
+  });
+  document.getElementById('btn-remove-custom-photo')?.addEventListener('click', () => {
+    setTimeout(renderProfileSummaryCard, 0);
   });
 
   // Feedback visual inmediato al guardar perfil (sin tocar js/onboarding.js)
   document.getElementById('form-profile')?.addEventListener('submit', () => {
     setTimeout(() => {
+      renderProfileSummaryCard();
       const btn = document.getElementById('btn-save-profile');
       if (!btn) return;
       btn.classList.add('is-saved');
@@ -321,16 +408,41 @@ function bindGlobalEvents() {
   });
   document.getElementById('pref-timer-notify')?.addEventListener('change', async (e) => {
     const enabled = Boolean(e.target.checked);
-    state.settings.timerNotify = enabled;
-    if (enabled && typeof Notification !== 'undefined' && Notification.permission === 'default') {
-      try {
-        const perm = await Notification.requestPermission();
-        if (perm === 'denied') {
-          showToast('Permiso de notificaciones denegado en el navegador', true);
-        }
-      } catch (_err) { /* ignorar */ }
+    if (!enabled) {
+      state.settings.timerNotify = false;
+      saveState();
+      updateTimerNotifyStatusUI();
+      return;
     }
-    saveState();
+    if (typeof Notification === 'undefined') {
+      e.target.checked = false;
+      state.settings.timerNotify = false;
+      saveState();
+      updateTimerNotifyStatusUI();
+      showToast('Tu navegador no soporta notificaciones', true);
+      return;
+    }
+    let perm = Notification.permission;
+    if (perm === 'default') {
+      try {
+        perm = await Notification.requestPermission();
+      } catch (_err) {
+        perm = 'denied';
+      }
+    }
+    if (perm === 'granted') {
+      state.settings.timerNotify = true;
+      saveState();
+      updateTimerNotifyStatusUI();
+      sendTimerNotification('FITWIN', 'Notificaciones de descanso activadas');
+      showToast('Notificaciones de descanso activadas');
+    } else {
+      e.target.checked = false;
+      state.settings.timerNotify = false;
+      saveState();
+      updateTimerNotifyStatusUI();
+      showToast(perm === 'denied' ? 'Permiso bloqueado en el navegador' : 'Permiso de notificaciones pendiente', true);
+    }
   });
   document.getElementById('timer-sound-file')?.addEventListener('change', (e) => {
     const file = e.target.files?.[0];

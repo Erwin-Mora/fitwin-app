@@ -1,4 +1,4 @@
-/* FITWIN v3.9.0 - js/state.js (Capa 3: estado centralizado, persistencia, migración y selectores compartidos) */
+/* FITWIN v3.9.7 - js/state.js (Capa 3: estado centralizado, persistencia, migración y selectores compartidos) */
 import {
   STORAGE_KEY, BACKUP_V1_KEY, BACKUP_V2_KEY, CORRUPT_BACKUP_KEY, NAV_STATE_KEY,
   HISTORY_PAGE_SIZE, LB_PER_KG, WEEKDAYS_ES, AVATAR_PRESETS, ROUTINES,
@@ -65,16 +65,25 @@ export function getEffectiveRoutine(routineId = null) {
     ? custom.week.map((w, idx) => ({
         day: base.week[idx]?.day || w.day || '',
         label: String(w.label || (w.isRest ? 'Libre' : 'Entreno')),
+        ...(w.sessionTitle ? { sessionTitle: String(w.sessionTitle) } : {}),
         isRest: Boolean(w.isRest)
       }))
     : base.week.map((w) => ({ ...w }));
 
   const rawDays = Array.isArray(custom.days) ? custom.days : base.days;
+  const hasAnySessionTitle = week.some((w) => Boolean(w.sessionTitle));
   const days = rawDays.map((d) => {
     const titleNorm = normalizeText(d.title || '');
     const matchedWeekIdx = [];
     week.forEach((w, idx) => {
-      if (!w.isRest && normalizeText(w.label) === titleNorm) matchedWeekIdx.push(idx);
+      if (w.isRest) return;
+      if (w.sessionTitle) {
+        if (normalizeText(w.sessionTitle) === titleNorm) matchedWeekIdx.push(idx);
+      } else if (normalizeText(w.label) === titleNorm) {
+        matchedWeekIdx.push(idx);
+      } else if (!hasAnySessionTitle && Array.isArray(d.weekIndices) && d.weekIndices.includes(idx)) {
+        matchedWeekIdx.push(idx);
+      }
     });
     return {
       title: String(d.title || 'Sesión'),
@@ -104,7 +113,9 @@ export function getEffectiveRoutine(routineId = null) {
 // -------------------- Construcción limpia de plantilla según rutina --------------------
 export function buildRoutineTemplate(routineId) {
   const r = getEffectiveRoutine(routineId);
-  const sourceDays = r.days.length > 0 ? r.days : ROUTINES.ppl_ul.days;
+  const sourceDays = r.days.length > 0
+    ? r.days.filter((d) => Array.isArray(d.weekIndices) && d.weekIndices.length > 0)
+    : ROUTINES.ppl_ul.days;
   const groupByMuscle = new Map();
   const groups = [];
   const exercises = [];
@@ -155,13 +166,36 @@ export function buildRoutineTemplate(routineId) {
 }
 
 export function replaceTemplateWithRoutine(routineId) {
-  const r = ROUTINES[normalizeRoutineId(routineId)] || ROUTINES.ppl_ul;
+  const r = getEffectiveRoutine(routineId);
   const tpl = buildRoutineTemplate(r.id);
+  const prevById = new Map();
+  const prevByGroupName = new Map();
+  for (const prevEx of (state.exercises || [])) {
+    prevById.set(prevEx.id, prevEx);
+    prevByGroupName.set(`${prevEx.groupId}::${normalizeText(prevEx.name)}`, prevEx);
+  }
+  const mergedExercises = tpl.exercises.map((exObj) => {
+    const prev = prevById.get(exObj.id) || prevByGroupName.get(`${exObj.groupId}::${normalizeText(exObj.name)}`);
+    if (!prev) return exObj;
+    return {
+      ...exObj,
+      ...(prev.unilateral ? { unilateral: true } : {}),
+      ...(prev.technique ? { technique: prev.technique } : {}),
+      ...(prev.videoUrl ? { videoUrl: prev.videoUrl } : {})
+    };
+  });
+  const keepExIds = new Set(mergedExercises.map((e) => e.id));
+  const nextDraftSets = {};
+  for (const [k, v] of Object.entries(state.draft.setsByExercise || {})) {
+    if (keepExIds.has(k)) nextDraftSets[k] = v;
+  }
   // Limpieza total de la plantilla activa; historial, PRs y nutrición se conservan intactos
   state.groups = tpl.groups;
-  state.exercises = tpl.exercises;
-  state.draft.setsByExercise = {};
-  state.draft.activeGroupId = tpl.groups[0]?.id || '';
+  state.exercises = mergedExercises;
+  state.draft.setsByExercise = nextDraftSets;
+  if (!tpl.groups.some((g) => g.id === state.draft.activeGroupId)) {
+    state.draft.activeGroupId = tpl.groups[0]?.id || '';
+  }
   state.settings.activeRoutine = r.id;
   state.settings.restPreset = r.rest;
   if (!state.exercises.some((e) => e.id === selectedProgressExerciseId)) {

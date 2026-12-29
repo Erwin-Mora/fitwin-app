@@ -5,7 +5,7 @@
    Al publicar cambios en GitHub Pages, incrementa CACHE_NAME.
    ========================================================== */
 
-const CACHE_NAME = 'fitwin-cache-v3.9.6';
+const CACHE_NAME = 'fitwin-cache-v3.9.7';
 const ASSETS_CACHE = 'fitwin-assets-v2';
 const EX_IMG_CACHE = 'fitwin-ex-img-v1';
 
@@ -126,7 +126,7 @@ self.addEventListener('fetch', (event) => {
               }
               return response;
             })
-            .catch(() => cached);
+            .catch(() => cached || Response.error());
           return cached || networkFetch;
         })
       )
@@ -147,7 +147,7 @@ self.addEventListener('fetch', (event) => {
               if (response && response.ok) cache.put(request, response.clone());
               return response;
             })
-            .catch(() => cached);
+            .catch(() => cached || Response.error());
         })
       )
     );
@@ -182,7 +182,7 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => cached);
+        .catch(() => cached || Response.error());
       return cached || networkFetch;
     })
   );

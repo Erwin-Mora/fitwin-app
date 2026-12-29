@@ -4412,3 +4412,88 @@
   font-size: 0.68rem;
   color: var(--text-muted);
 }
+
+/* ---------- v3.9.7: Pie fijo y sesiones sin día en Guía de rutina ---------- */
+.rg-modal-body {
+  padding: 0;
+  gap: 0;
+}
+
+#routine-guide-body {
+  padding: 14px 15px 12px;
+}
+
+.rg-sticky-footer {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  z-index: 5;
+  background: #16181A;
+  border-top: 1px solid #262A2E;
+  padding: 11px 15px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+[data-theme="light"] .rg-sticky-footer {
+  background: #FFFFFF;
+  border-top-color: var(--border-strong);
+}
+
+.rg-unassigned-group {
+  margin-top: 4px;
+  border-radius: 12px;
+  border: 1px dashed var(--border-strong);
+  background: rgba(255, 255, 255, 0.02);
+  overflow: hidden;
+}
+
+[data-theme="light"] .rg-unassigned-group {
+  background: rgba(12, 13, 14, 0.02);
+}
+
+.rg-unassigned-summary {
+  list-style: none;
+  padding: 10px 12px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.rg-unassigned-summary::-webkit-details-marker {
+  display: none;
+}
+
+.rg-unassigned-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.rg-unassigned-chevron {
+  transition: transform 0.16s ease;
+  color: var(--text-muted);
+}
+
+.rg-unassigned-group[open] .rg-unassigned-chevron {
+  transform: rotate(180deg);
+}
+
+.rg-unassigned-list {
+  padding: 0 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.routine-day-block.is-unassigned {
+  opacity: 0.76;
+}

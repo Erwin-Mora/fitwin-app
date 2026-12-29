@@ -1,4 +1,4 @@
-/* FITWIN v3.9.0 - js/workout.js (Capa 5: pestaña Entreno — fuerza, unilateral, temporizador, cardio, grupos y técnica) */
+/* FITWIN v3.9.7 - js/workout.js (Capa 5: pestaña Entreno — fuerza, unilateral, temporizador, cardio, grupos y técnica) */
 import {
   ROUTINES, EXERCISE_CATALOG, MUSCLE_LABELS, GROUP_PRESETS,
   CARDIO_ACTIVITIES, CARDIO_INTENSITY_LABELS, TIMER_SOUNDS, icon, normalizeRoutineId
@@ -305,6 +305,41 @@ export function startRestTimer(forceSeconds = null) {
   updateTimerUI();
 }
 
+export async function sendTimerNotification(title = 'Descanso terminado', body = 'Listo para tu siguiente serie en FITWIN') {
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false;
+  const options = {
+    body,
+    icon: './icon-fw-192.png',
+    badge: './icon-fw-192.png',
+    vibrate: [200, 100, 200],
+    tag: 'fitwin-rest-timer',
+    renotify: true
+  };
+  if ('serviceWorker' in navigator) {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) {
+        const readyReg = reg.active
+          ? reg
+          : await Promise.race([
+              navigator.serviceWorker.ready,
+              new Promise((resolve) => setTimeout(() => resolve(reg), 1200))
+            ]);
+        if (readyReg && typeof readyReg.showNotification === 'function') {
+          await readyReg.showNotification(title, options);
+          return true;
+        }
+      }
+    } catch (_err) { /* fallback debajo */ }
+  }
+  try {
+    new Notification(title, { body, icon: './icon-fw-192.png', tag: 'fitwin-rest-timer' });
+    return true;
+  } catch (_err) {
+    return false;
+  }
+}
+
 export function onRestTimerComplete() {
   const card = document.getElementById('rest-card');
   if (card) {
@@ -317,12 +352,7 @@ export function onRestTimerComplete() {
   }
   playTimerSound();
   if (state.settings?.timerNotify && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-    try {
-      new Notification('FITWIN · Descanso terminado', {
-        body: 'Listo para tu siguiente serie.',
-        icon: './icon-fw-192.png'
-      });
-    } catch (_err) { /* ignorar si el navegador no soporta */ }
+    sendTimerNotification('Descanso terminado', 'Listo para tu siguiente serie en FITWIN');
   }
   showToast('Descanso terminado');
 }
@@ -472,16 +502,62 @@ function ensureEditableCustomRoutine(routineId) {
   const base = ROUTINES[id] || ROUTINES.ppl_ul;
   if (!state.customRoutines) state.customRoutines = {};
   if (!state.customRoutines[base.id]) {
-    state.customRoutines[base.id] = {
-      week: base.week.map((w) => ({ ...w })),
-      days: base.days.map((d) => ({
-        title: d.title,
-        weekIndices: Array.isArray(d.weekIndices) ? [...d.weekIndices] : [],
-        items: d.items.map((it) => ({ ...it }))
-      }))
-    };
+    const week = base.week.map((w) => ({ ...w }));
+    const days = base.days.map((d) => ({
+      title: d.title,
+      weekIndices: Array.isArray(d.weekIndices) ? [...d.weekIndices] : [],
+      items: d.items.map((it) => ({ ...it }))
+    }));
+    days.forEach((d) => {
+      d.weekIndices.forEach((wIdx) => {
+        if (week[wIdx] && !week[wIdx].isRest) week[wIdx].sessionTitle = d.title;
+      });
+    });
+    state.customRoutines[base.id] = { week, days };
   }
   return state.customRoutines[base.id];
+}
+
+function renderRoutineDayCardHtml(day, dIdx, isUnassigned = false) {
+  const pickerOpen = rgAddingExDayIdx === dIdx;
+  const qNorm = normalizeText(rgExSearchQuery);
+  const catMatches = pickerOpen
+    ? CATALOG_LIST.filter((c) => !qNorm || normalizeText(c.name).includes(qNorm) || normalizeText(MUSCLE_LABELS[c.muscleKey] || '').includes(qNorm)).slice(0, 12)
+    : [];
+  return `
+    <div class="routine-day-block ${isUnassigned ? 'is-unassigned' : ''}">
+      <h4>
+        <span>${escapeHtml(day.title)}</span>
+        <span class="routine-day-count">${day.items.length} ejercicios</span>
+      </h4>
+      ${day.items.map((it, iIdx) => `
+        <div class="routine-day-item">
+          <span class="routine-item-info">
+            <span>${escapeHtml(it.name)}</span>
+            <span class="routine-item-type">${escapeHtml(MUSCLE_LABELS[it.muscle] || '')}${it.type ? ` · ${escapeHtml(it.type)}` : ''}</span>
+          </span>
+          <span class="routine-item-right">
+            <strong>${it.sets} × ${escapeHtml(it.reps)}</strong>
+            <button type="button" class="icon-btn-tiny danger" data-rg-remove-ex="${dIdx}:${iIdx}" aria-label="Quitar ${escapeHtml(it.name)}" title="Quitar">${icon('trash', 13)}</button>
+          </span>
+        </div>
+      `).join('')}
+      <button type="button" class="text-action-btn" data-rg-add-ex="${dIdx}" style="margin-top:6px;">${pickerOpen ? 'Cerrar buscador' : '+ Añadir ejercicio'}</button>
+      ${pickerOpen ? `
+        <div class="rg-ex-picker">
+          <input type="search" class="input" id="rg-ex-search-input" value="${escapeHtml(rgExSearchQuery)}" placeholder="Buscar ejercicio del catálogo..." autocomplete="off">
+          <div class="rg-ex-picker-list">
+            ${catMatches.length ? catMatches.map((c) => `
+              <button type="button" class="rg-ex-pick-btn" data-rg-pick-ex="${dIdx}" data-rg-pick-id="${escapeHtml(c.id)}">
+                <strong>${escapeHtml(c.name)}</strong>
+                <span>${escapeHtml(MUSCLE_LABELS[c.muscleKey] || '')}</span>
+              </button>
+            `).join('') : '<span class="muted-text" style="font-size:0.74rem;padding:4px;">Sin coincidencias.</span>'}
+          </div>
+        </div>
+      ` : ''}
+    </div>
+  `;
 }
 
 function renderRoutineGuideBody() {
@@ -517,7 +593,8 @@ function renderRoutineGuideBody() {
         </div>
         <div class="rg-day-options">
           ${opts.map((opt) => {
-            const active = (opt.isRest && slot.isRest) || (!opt.isRest && !slot.isRest && normalizeText(slot.label) === normalizeText(opt.label));
+            const curTitle = slot.sessionTitle || slot.label;
+            const active = (opt.isRest && slot.isRest) || (!opt.isRest && !slot.isRest && normalizeText(curTitle) === normalizeText(opt.label));
             return `<button type="button" class="rg-day-opt-btn ${active ? 'is-active' : ''}" data-rg-assign-label="${escapeHtml(opt.label)}" data-rg-assign-rest="${opt.isRest ? '1' : '0'}">${escapeHtml(opt.label)}</button>`;
           }).join('')}
         </div>
@@ -525,49 +602,33 @@ function renderRoutineGuideBody() {
     `;
   }
 
-  const daysHtml = r.days.length
-    ? r.days.map((day, dIdx) => {
-        const pickerOpen = rgAddingExDayIdx === dIdx;
-        const qNorm = normalizeText(rgExSearchQuery);
-        const catMatches = pickerOpen
-          ? CATALOG_LIST.filter((c) => !qNorm || normalizeText(c.name).includes(qNorm) || normalizeText(MUSCLE_LABELS[c.muscleKey] || '').includes(qNorm)).slice(0, 12)
-          : [];
-        return `
-        <div class="routine-day-block">
-          <h4>
-            <span>${escapeHtml(day.title)}</span>
-            <span class="routine-day-count">${day.items.length} ejercicios</span>
-          </h4>
-          ${day.items.map((it, iIdx) => `
-            <div class="routine-day-item">
-              <span class="routine-item-info">
-                <span>${escapeHtml(it.name)}</span>
-                <span class="routine-item-type">${escapeHtml(MUSCLE_LABELS[it.muscle] || '')}${it.type ? ` · ${escapeHtml(it.type)}` : ''}</span>
-              </span>
-              <span class="routine-item-right">
-                <strong>${it.sets} × ${escapeHtml(it.reps)}</strong>
-                <button type="button" class="icon-btn-tiny danger" data-rg-remove-ex="${dIdx}:${iIdx}" aria-label="Quitar ${escapeHtml(it.name)}" title="Quitar">${icon('trash', 13)}</button>
-              </span>
-            </div>
-          `).join('')}
-          <button type="button" class="text-action-btn" data-rg-add-ex="${dIdx}" style="margin-top:6px;">${pickerOpen ? 'Cerrar buscador' : '+ Añadir ejercicio'}</button>
-          ${pickerOpen ? `
-            <div class="rg-ex-picker">
-              <input type="search" class="input" id="rg-ex-search-input" value="${escapeHtml(rgExSearchQuery)}" placeholder="Buscar ejercicio del catálogo..." autocomplete="off">
-              <div class="rg-ex-picker-list">
-                ${catMatches.length ? catMatches.map((c) => `
-                  <button type="button" class="rg-ex-pick-btn" data-rg-pick-ex="${dIdx}" data-rg-pick-id="${escapeHtml(c.id)}">
-                    <strong>${escapeHtml(c.name)}</strong>
-                    <span>${escapeHtml(MUSCLE_LABELS[c.muscleKey] || '')}</span>
-                  </button>
-                `).join('') : '<span class="muted-text" style="font-size:0.74rem;padding:4px;">Sin coincidencias.</span>'}
-              </div>
-            </div>
-          ` : ''}
+  let daysHtml = '';
+  if (r.days.length) {
+    const entries = r.days.map((day, dIdx) => ({ day, dIdx }));
+    const assigned = entries.filter(({ day }) => Array.isArray(day.weekIndices) && day.weekIndices.length > 0);
+    const unassigned = entries.filter(({ day }) => !Array.isArray(day.weekIndices) || day.weekIndices.length === 0);
+    const assignedHtml = assigned.length
+      ? assigned.map(({ day, dIdx }) => renderRoutineDayCardHtml(day, dIdx, false)).join('')
+      : '<p class="muted-text" style="font-size:0.8rem;">Todos los días están marcados como Libre.</p>';
+    const keepUnassignedOpen = unassigned.some(({ dIdx }) => dIdx === rgAddingExDayIdx);
+    const unassignedHtml = unassigned.length ? `
+      <details class="rg-unassigned-group" ${keepUnassignedOpen ? 'open' : ''}>
+        <summary class="rg-unassigned-summary">
+          <span>Sin día asignado (no incluida en tu plan)</span>
+          <span class="rg-unassigned-right">
+            <span class="routine-day-count">${unassigned.length}</span>
+            <svg class="rg-unassigned-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </span>
+        </summary>
+        <div class="rg-unassigned-list">
+          ${unassigned.map(({ day, dIdx }) => renderRoutineDayCardHtml(day, dIdx, true)).join('')}
         </div>
-      `;
-      }).join('')
-    : '<p class="muted-text">En modo personalizado puedes crear tus propios grupos, series y repeticiones objetivo.</p>';
+      </details>
+    ` : '';
+    daysHtml = assignedHtml + unassignedHtml;
+  } else {
+    daysHtml = '<p class="muted-text">En modo personalizado puedes crear tus propios grupos, series y repeticiones objetivo.</p>';
+  }
 
   const freqText = r.daysPerWeek > 0 ? `${r.daysPerWeek} días/sem · ${r.frequency}` : 'Flexible';
 
@@ -598,26 +659,20 @@ export function openRoutineGuideModal() {
   rgAddingExDayIdx = null;
   rgExSearchQuery = '';
   renderRoutineGuideBody();
-  document.getElementById('routine-load-exercises').checked = false;
+  const r = getEffectiveRoutine(state.settings.activeRoutine);
+  document.getElementById('routine-load-exercises').checked = Boolean(r.isEdited);
   openDialog('modal-routine-guide');
 }
 
 export function applyActiveRoutineObjectives(replaceExercises = false) {
-  const r = ROUTINES[normalizeRoutineId(state.settings.activeRoutine)] || ROUTINES.ppl_ul;
-  if (replaceExercises && r.days.length > 0) {
+  const r = getEffectiveRoutine(state.settings.activeRoutine);
+  if ((replaceExercises || r.isEdited) && r.days.length > 0) {
+    replaceTemplateWithRoutine(r.id);
+    setTimerPreset(r.rest);
+    saveState();
     closeDialog(document.getElementById('modal-routine-guide'));
-    askConfirm(
-      'Reemplazar plantilla',
-      `Cambiar a la rutina ${r.name} reemplazará los ejercicios activos de tu plantilla actual. Tu historial y récords se conservarán. ¿Continuar?`,
-      () => {
-        replaceTemplateWithRoutine(r.id);
-        setTimerPreset(r.rest);
-        saveState();
-        hooks.refreshAll();
-        showToast(`Plantilla de ${r.shortName} cargada`);
-      },
-      'Reemplazar'
-    );
+    hooks.syncWorkoutViews();
+    showToast('Rutina actualizada');
     return;
   }
 
@@ -635,8 +690,8 @@ export function applyActiveRoutineObjectives(replaceExercises = false) {
 
   saveState();
   closeDialog(document.getElementById('modal-routine-guide'));
-  hooks.refreshAll();
-  showToast(`Objetivos de ${r.shortName} aplicados`);
+  hooks.syncWorkoutViews();
+  showToast('Rutina actualizada');
 }
 
 export function setTrainMode(mode) {
@@ -1959,6 +2014,8 @@ export function bindWorkoutEvents() {
         rgEditingDayIdx = null;
         rgAddingExDayIdx = null;
         rgExSearchQuery = '';
+        const loadChk = document.getElementById('routine-load-exercises');
+        if (loadChk) loadChk.checked = true;
         saveState();
         renderRoutineGuideBody();
         hooks.syncWorkoutViews();
@@ -1985,15 +2042,18 @@ export function bindWorkoutEvents() {
         custom.week[rgEditingDayIdx] = {
           ...custom.week[rgEditingDayIdx],
           label: isRest ? 'Libre' : label,
+          sessionTitle: isRest ? '' : label,
           isRest
         };
         custom.days.forEach((d) => {
           const tNorm = normalizeText(d.title);
           d.weekIndices = [];
           custom.week.forEach((w, wIdx) => {
-            if (!w.isRest && normalizeText(w.label) === tNorm) d.weekIndices.push(wIdx);
+            if (!w.isRest && normalizeText(w.sessionTitle || w.label) === tNorm) d.weekIndices.push(wIdx);
           });
         });
+        const loadChk = document.getElementById('routine-load-exercises');
+        if (loadChk) loadChk.checked = true;
         rgEditingDayIdx = null;
         saveState();
         renderRoutineGuideBody();
@@ -2007,6 +2067,8 @@ export function bindWorkoutEvents() {
         const custom = ensureEditableCustomRoutine(rId);
         if (custom.days[dIdx]?.items?.[iIdx]) {
           custom.days[dIdx].items.splice(iIdx, 1);
+          const loadChk = document.getElementById('routine-load-exercises');
+          if (loadChk) loadChk.checked = true;
           saveState();
           renderRoutineGuideBody();
           hooks.syncWorkoutViews();
@@ -2037,6 +2099,8 @@ export function bindWorkoutEvents() {
             reps: base.reps === '6-10 / 8-15' ? '8-12' : (base.reps || '8-12'),
             type: ''
           });
+          const loadChk = document.getElementById('routine-load-exercises');
+          if (loadChk) loadChk.checked = true;
           rgAddingExDayIdx = null;
           rgExSearchQuery = '';
           saveState();
