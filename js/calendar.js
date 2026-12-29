@@ -1,4 +1,4 @@
-/* FITWIN v3.9.0 - js/calendar.js (Capa 5: pestaña Calendario y resumen por día) */
+/* FITWIN v3.9.8 - js/calendar.js (Capa 5: pestaña Calendario y resumen por día) */
 import { MONTHS_ES, CARDIO_ACTIVITIES, CARDIO_INTENSITY_LABELS, icon } from './constants.js';
 import {
   toLocalISODate, formatDateLong, formatDateMedium, formatDateShort, fmtNum, escapeHtml, clamp,
@@ -7,7 +7,8 @@ import {
 import {
   state, calYear, calMonth, selectedCalendarDate, activeCalendarSubTab,
   setCalYear, setCalMonth, setSelectedCalendarDate, setActiveCalendarSubTab,
-  setNutritionDate, saveState, saveNavState, reconcileWorkoutDateStatus, getMealsForDate, computeDayNutritionTotals,
+  setNutritionDate, saveState, saveNavState, reconcileWorkoutDateStatus, getMealsForDate,
+  resolveMealSlot, getMealSlotLabel, computeDayNutritionTotals,
   isKcalGoalMet, isWorkoutCompletedOnDate, computeSavedSetVolumeKg,
   formatSavedSetText, renderSetNotesHtml, hooks
 } from './state.js';
@@ -133,7 +134,10 @@ export function renderCalendarDayDetail(iso) {
       ${dayMeals.map((m) => `
         <div class="day-meal-row">
           <div class="meal-info">
-            <strong style="font-size:0.84rem;display:block;">${escapeHtml(m.name)}</strong>
+            <div class="cal-meal-title-row">
+              <strong style="font-size:0.84rem;">${escapeHtml(m.name)}</strong>
+              <span class="cal-meal-slot-tag">${escapeHtml(getMealSlotLabel(resolveMealSlot(m)))}</span>
+            </div>
             <span class="muted-text" style="font-size:0.72rem;font-variant-numeric:tabular-nums;">${fmtNum(m.kcal, 0)} kcal · Prot. ${fmtNum(m.protein, 0)} g · Carbos ${fmtNum(m.carbs, 0)} g · Grasas ${fmtNum(m.fat, 0)} g</span>
           </div>
           <div class="card-corner-actions">

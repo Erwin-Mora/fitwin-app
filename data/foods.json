@@ -2334,7 +2334,30 @@
                         "bolon",
                         "bolon de verde",
                         "bolon con queso"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Plátano verde majado",
+                               "kcal":  235,
+                               "protein":  2,
+                               "carbs":  50,
+                               "fat":  1.5
+                           },
+                           {
+                               "name":  "Queso fresco",
+                               "kcal":  120,
+                               "protein":  7.2,
+                               "carbs":  1.5,
+                               "fat":  9.5
+                           },
+                           {
+                               "name":  "Mantequilla / aceite",
+                               "kcal":  55,
+                               "protein":  0.3,
+                               "carbs":  0.5,
+                               "fat":  7
+                           }
+                       ]
     },
     {
         "id":  "food_platano_maduro",
@@ -3866,7 +3889,37 @@
                         "encebollado ecuatoriano",
                         "sopa de pescado",
                         "albacora"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Albacora / pescado",
+                               "kcal":  165,
+                               "protein":  23,
+                               "carbs":  0,
+                               "fat":  7
+                           },
+                           {
+                               "name":  "Yuca cocida",
+                               "kcal":  175,
+                               "protein":  1.5,
+                               "carbs":  42,
+                               "fat":  0.5
+                           },
+                           {
+                               "name":  "Cebolla encurtida y caldo",
+                               "kcal":  50,
+                               "protein":  3,
+                               "carbs":  7,
+                               "fat":  1.5
+                           },
+                           {
+                               "name":  "Tostado / limón",
+                               "kcal":  20,
+                               "protein":  0.5,
+                               "carbs":  3,
+                               "fat":  0.5
+                           }
+                       ]
     },
     {
         "id":  "food_ec_bolon_chicharron",
@@ -3882,7 +3935,30 @@
                         "bolon chicharron",
                         "bolon de chicharron",
                         "bolon verde chicharron"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Plátano verde majado",
+                               "kcal":  235,
+                               "protein":  2,
+                               "carbs":  49,
+                               "fat":  1.5
+                           },
+                           {
+                               "name":  "Chicharrón",
+                               "kcal":  185,
+                               "protein":  10.5,
+                               "carbs":  0,
+                               "fat":  16
+                           },
+                           {
+                               "name":  "Mantequilla / refrito",
+                               "kcal":  65,
+                               "protein":  0.5,
+                               "carbs":  2,
+                               "fat":  8
+                           }
+                       ]
     },
     {
         "id":  "food_ec_bolon_mixto",
@@ -3897,7 +3973,37 @@
         "aliases":  [
                         "bolon mixto",
                         "bolon de queso y chicharron"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Plátano verde majado",
+                               "kcal":  230,
+                               "protein":  2,
+                               "carbs":  49,
+                               "fat":  1.5
+                           },
+                           {
+                               "name":  "Queso fresco",
+                               "kcal":  90,
+                               "protein":  5.5,
+                               "carbs":  1,
+                               "fat":  7
+                           },
+                           {
+                               "name":  "Chicharrón",
+                               "kcal":  115,
+                               "protein":  4.8,
+                               "carbs":  0,
+                               "fat":  10.5
+                           },
+                           {
+                               "name":  "Mantequilla / refrito",
+                               "kcal":  35,
+                               "protein":  0.2,
+                               "carbs":  1,
+                               "fat":  5
+                           }
+                       ]
     },
     {
         "id":  "food_ec_tigrillo",
@@ -3913,7 +4019,37 @@
                         "tigrillo",
                         "tigrillo con huevo",
                         "tigrillo zarumeno"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Plátano verde",
+                               "kcal":  220,
+                               "protein":  2,
+                               "carbs":  48,
+                               "fat":  1
+                           },
+                           {
+                               "name":  "Huevo revuelto",
+                               "kcal":  90,
+                               "protein":  6.5,
+                               "carbs":  0.5,
+                               "fat":  7
+                           },
+                           {
+                               "name":  "Queso fresco",
+                               "kcal":  120,
+                               "protein":  7,
+                               "carbs":  1.5,
+                               "fat":  9.5
+                           },
+                           {
+                               "name":  "Refrito y mantequilla",
+                               "kcal":  90,
+                               "protein":  0.5,
+                               "carbs":  4,
+                               "fat":  8.5
+                           }
+                       ]
     },
     {
         "id":  "food_ec_guatita",
@@ -3929,7 +4065,37 @@
                         "guatita",
                         "mondongo",
                         "guatita ecuatoriana"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Mondongo / guata",
+                               "kcal":  185,
+                               "protein":  21,
+                               "carbs":  0,
+                               "fat":  10.5
+                           },
+                           {
+                               "name":  "Arroz blanco",
+                               "kcal":  170,
+                               "protein":  3.5,
+                               "carbs":  37,
+                               "fat":  0.5
+                           },
+                           {
+                               "name":  "Papa cocida",
+                               "kcal":  70,
+                               "protein":  1.5,
+                               "carbs":  16,
+                               "fat":  0.2
+                           },
+                           {
+                               "name":  "Salsa de maní",
+                               "kcal":  135,
+                               "protein":  3,
+                               "carbs":  3,
+                               "fat":  12.8
+                           }
+                       ]
     },
     {
         "id":  "food_ec_seco_pollo",
@@ -3945,7 +4111,37 @@
                         "seco de pollo",
                         "seco pollo",
                         "arroz con seco de pollo"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Pollo guisado",
+                               "kcal":  235,
+                               "protein":  26,
+                               "carbs":  2,
+                               "fat":  13
+                           },
+                           {
+                               "name":  "Arroz amarillo",
+                               "kcal":  195,
+                               "protein":  4,
+                               "carbs":  42,
+                               "fat":  0.6
+                           },
+                           {
+                               "name":  "Plátano maduro",
+                               "kcal":  65,
+                               "protein":  0.7,
+                               "carbs":  16,
+                               "fat":  0.3
+                           },
+                           {
+                               "name":  "Salsa / refrito",
+                               "kcal":  45,
+                               "protein":  3.3,
+                               "carbs":  2,
+                               "fat":  2.1
+                           }
+                       ]
     },
     {
         "id":  "food_ec_seco_carne",
@@ -3962,7 +4158,37 @@
                         "seco de res",
                         "seco carne",
                         "seco de chivo"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Carne de res guisada",
+                               "kcal":  265,
+                               "protein":  25,
+                               "carbs":  2,
+                               "fat":  17
+                           },
+                           {
+                               "name":  "Arroz amarillo",
+                               "kcal":  195,
+                               "protein":  4,
+                               "carbs":  42,
+                               "fat":  0.6
+                           },
+                           {
+                               "name":  "Plátano maduro",
+                               "kcal":  65,
+                               "protein":  0.7,
+                               "carbs":  16,
+                               "fat":  0.3
+                           },
+                           {
+                               "name":  "Salsa / refrito",
+                               "kcal":  55,
+                               "protein":  3.3,
+                               "carbs":  2,
+                               "fat":  3.1
+                           }
+                       ]
     },
     {
         "id":  "food_ec_menestra_carne",
@@ -3978,7 +4204,37 @@
                         "menestra con carne",
                         "arroz con menestra y carne",
                         "carne asada con menestra"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Arroz blanco",
+                               "kcal":  195,
+                               "protein":  4,
+                               "carbs":  42,
+                               "fat":  0.5
+                           },
+                           {
+                               "name":  "Menestra de lenteja/fréjol",
+                               "kcal":  145,
+                               "protein":  9,
+                               "carbs":  24,
+                               "fat":  2.5
+                           },
+                           {
+                               "name":  "Carne asada",
+                               "kcal":  210,
+                               "protein":  22,
+                               "carbs":  0,
+                               "fat":  13
+                           },
+                           {
+                               "name":  "Patacón / maduro",
+                               "kcal":  70,
+                               "protein":  1,
+                               "carbs":  8,
+                               "fat":  3
+                           }
+                       ]
     },
     {
         "id":  "food_ec_menestra_pollo",
@@ -3994,7 +4250,37 @@
                         "menestra con pollo",
                         "arroz con menestra y pollo",
                         "pollo asado con menestra"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Arroz blanco",
+                               "kcal":  195,
+                               "protein":  4,
+                               "carbs":  42,
+                               "fat":  0.5
+                           },
+                           {
+                               "name":  "Menestra de lenteja/fréjol",
+                               "kcal":  145,
+                               "protein":  9,
+                               "carbs":  24,
+                               "fat":  2.5
+                           },
+                           {
+                               "name":  "Pechuga / presa de pollo",
+                               "kcal":  155,
+                               "protein":  24,
+                               "carbs":  0,
+                               "fat":  6
+                           },
+                           {
+                               "name":  "Patacón / maduro",
+                               "kcal":  70,
+                               "protein":  1,
+                               "carbs":  8,
+                               "fat":  3
+                           }
+                       ]
     },
     {
         "id":  "food_ec_ceviche_camaron",
@@ -4010,7 +4296,37 @@
                         "ceviche de camaron",
                         "cebiche de camaron",
                         "ceviche camaron"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Camarón cocido",
+                               "kcal":  145,
+                               "protein":  25,
+                               "carbs":  0.5,
+                               "fat":  2
+                           },
+                           {
+                               "name":  "Jugo de tomate y cebolla",
+                               "kcal":  55,
+                               "protein":  1.5,
+                               "carbs":  11.5,
+                               "fat":  0.5
+                           },
+                           {
+                               "name":  "Chifle / canguil",
+                               "kcal":  65,
+                               "protein":  0.5,
+                               "carbs":  13,
+                               "fat":  1.5
+                           },
+                           {
+                               "name":  "Aceite y limón",
+                               "kcal":  25,
+                               "protein":  0,
+                               "carbs":  6,
+                               "fat":  2
+                           }
+                       ]
     },
     {
         "id":  "food_ec_ceviche_mixto",
@@ -4026,7 +4342,37 @@
                         "ceviche mixto",
                         "cebiche mixto",
                         "ceviche"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Camarón y pescado",
+                               "kcal":  165,
+                               "protein":  29,
+                               "carbs":  0.5,
+                               "fat":  3
+                           },
+                           {
+                               "name":  "Jugo de tomate y cebolla",
+                               "kcal":  55,
+                               "protein":  1.5,
+                               "carbs":  11.5,
+                               "fat":  0.5
+                           },
+                           {
+                               "name":  "Chifle / canguil",
+                               "kcal":  70,
+                               "protein":  0.5,
+                               "carbs":  13,
+                               "fat":  1.5
+                           },
+                           {
+                               "name":  "Aceite y limón",
+                               "kcal":  25,
+                               "protein":  0,
+                               "carbs":  6,
+                               "fat":  2
+                           }
+                       ]
     },
     {
         "id":  "food_ec_sopa_bolitas_verde",
@@ -4042,7 +4388,44 @@
                         "sopa de bolitas",
                         "sopa bolitas de verde",
                         "caldo de bolitas"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Bolitas de verde",
+                               "kcal":  145,
+                               "protein":  2,
+                               "carbs":  30,
+                               "fat":  2
+                           },
+                           {
+                               "name":  "Carne de res",
+                               "kcal":  95,
+                               "protein":  10,
+                               "carbs":  0,
+                               "fat":  5.5
+                           },
+                           {
+                               "name":  "Choclo",
+                               "kcal":  42,
+                               "protein":  1.5,
+                               "carbs":  9,
+                               "fat":  0.5
+                           },
+                           {
+                               "name":  "Papa",
+                               "kcal":  30,
+                               "protein":  0.7,
+                               "carbs":  6,
+                               "fat":  0.1
+                           },
+                           {
+                               "name":  "Caldo y refrito",
+                               "kcal":  28,
+                               "protein":  0.8,
+                               "carbs":  1,
+                               "fat":  2.4
+                           }
+                       ]
     },
     {
         "id":  "food_ec_caldo_bola",
@@ -4058,7 +4441,44 @@
                         "caldo de bola",
                         "caldo de bola de verde",
                         "sopa de bola"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Bola de verde rellena",
+                               "kcal":  220,
+                               "protein":  6,
+                               "carbs":  36,
+                               "fat":  6
+                           },
+                           {
+                               "name":  "Carne de res",
+                               "kcal":  115,
+                               "protein":  12,
+                               "carbs":  0,
+                               "fat":  6.5
+                           },
+                           {
+                               "name":  "Choclo",
+                               "kcal":  42,
+                               "protein":  1.5,
+                               "carbs":  9,
+                               "fat":  0.5
+                           },
+                           {
+                               "name":  "Yuca",
+                               "kcal":  40,
+                               "protein":  0.5,
+                               "carbs":  8,
+                               "fat":  0.2
+                           },
+                           {
+                               "name":  "Caldo con maní",
+                               "kcal":  43,
+                               "protein":  2,
+                               "carbs":  1,
+                               "fat":  3.8
+                           }
+                       ]
     },
     {
         "id":  "food_ec_humita",
@@ -4136,7 +4556,37 @@
                         "chaulafan",
                         "arroz chaufa",
                         "chaulafan mixto"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Arroz salteado",
+                               "kcal":  275,
+                               "protein":  5.5,
+                               "carbs":  60,
+                               "fat":  2
+                           },
+                           {
+                               "name":  "Pollo y cerdo",
+                               "kcal":  145,
+                               "protein":  15,
+                               "carbs":  0,
+                               "fat":  8.5
+                           },
+                           {
+                               "name":  "Huevo y camarón",
+                               "kcal":  85,
+                               "protein":  6,
+                               "carbs":  1,
+                               "fat":  5
+                           },
+                           {
+                               "name":  "Verduras y salsa de soya",
+                               "kcal":  105,
+                               "protein":  1.5,
+                               "carbs":  17,
+                               "fat":  4
+                           }
+                       ]
     },
     {
         "id":  "food_ec_arroz_pollo",
@@ -4151,7 +4601,37 @@
         "aliases":  [
                         "arroz con pollo",
                         "arroz relleno"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Arroz sazonado",
+                               "kcal":  235,
+                               "protein":  5,
+                               "carbs":  51,
+                               "fat":  1
+                           },
+                           {
+                               "name":  "Pollo desmenuzado",
+                               "kcal":  145,
+                               "protein":  19.5,
+                               "carbs":  0,
+                               "fat":  6.5
+                           },
+                           {
+                               "name":  "Verduras y arveja",
+                               "kcal":  55,
+                               "protein":  2,
+                               "carbs":  12,
+                               "fat":  0.5
+                           },
+                           {
+                               "name":  "Refrito y aceite",
+                               "kcal":  75,
+                               "protein":  0.5,
+                               "carbs":  3,
+                               "fat":  6.5
+                           }
+                       ]
     },
     {
         "id":  "food_ec_llapingachos",
@@ -4167,7 +4647,30 @@
                         "llapingacho",
                         "llapingachos",
                         "tortillas de papa"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Tortillas de papa",
+                               "kcal":  230,
+                               "protein":  4.5,
+                               "carbs":  46,
+                               "fat":  2.5
+                           },
+                           {
+                               "name":  "Queso relleno",
+                               "kcal":  95,
+                               "protein":  5.5,
+                               "carbs":  1,
+                               "fat":  7.5
+                           },
+                           {
+                               "name":  "Aceite / manteca",
+                               "kcal":  105,
+                               "protein":  1,
+                               "carbs":  5,
+                               "fat":  10
+                           }
+                       ]
     },
     {
         "id":  "food_ec_hornado",
@@ -4183,7 +4686,37 @@
                         "hornado",
                         "hornado ecuatoriano",
                         "plato de hornado"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Cerdo hornado",
+                               "kcal":  290,
+                               "protein":  27,
+                               "carbs":  0,
+                               "fat":  19.5
+                           },
+                           {
+                               "name":  "Mote cocido",
+                               "kcal":  115,
+                               "protein":  2.8,
+                               "carbs":  25,
+                               "fat":  0.8
+                           },
+                           {
+                               "name":  "Llapingacho",
+                               "kcal":  165,
+                               "protein":  4.2,
+                               "carbs":  21,
+                               "fat":  7.2
+                           },
+                           {
+                               "name":  "Agrio y aguacate",
+                               "kcal":  80,
+                               "protein":  2,
+                               "carbs":  10,
+                               "fat":  3.5
+                           }
+                       ]
     },
     {
         "id":  "food_ec_fritada",
@@ -4199,7 +4732,37 @@
                         "fritada",
                         "fritada ecuatoriana",
                         "fritada de chancho"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Carne de cerdo frita",
+                               "kcal":  330,
+                               "protein":  27,
+                               "carbs":  0,
+                               "fat":  24
+                           },
+                           {
+                               "name":  "Mote cocido",
+                               "kcal":  115,
+                               "protein":  2.8,
+                               "carbs":  25,
+                               "fat":  0.8
+                           },
+                           {
+                               "name":  "Maduro frito",
+                               "kcal":  125,
+                               "protein":  1.2,
+                               "carbs":  22,
+                               "fat":  4.2
+                           },
+                           {
+                               "name":  "Tostado / encurtido",
+                               "kcal":  120,
+                               "protein":  3,
+                               "carbs":  11,
+                               "fat":  6
+                           }
+                       ]
     },
     {
         "id":  "food_ec_majado_verde",
@@ -4215,7 +4778,30 @@
                         "majado de verde",
                         "majado",
                         "majado con huevo"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Plátano verde majado",
+                               "kcal":  220,
+                               "protein":  1.8,
+                               "carbs":  46,
+                               "fat":  1
+                           },
+                           {
+                               "name":  "Queso fresco",
+                               "kcal":  115,
+                               "protein":  7.5,
+                               "carbs":  1.5,
+                               "fat":  9
+                           },
+                           {
+                               "name":  "Refrito y mantequilla",
+                               "kcal":  60,
+                               "protein":  1.2,
+                               "carbs":  1.5,
+                               "fat":  7.5
+                           }
+                       ]
     },
     {
         "id":  "food_ec_encocado_pescado",
@@ -4231,7 +4817,37 @@
                         "encocado",
                         "encocado de pescado",
                         "encocado esmeraldeno"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Pescado",
+                               "kcal":  155,
+                               "protein":  24,
+                               "carbs":  0,
+                               "fat":  6
+                           },
+                           {
+                               "name":  "Arroz blanco",
+                               "kcal":  195,
+                               "protein":  4,
+                               "carbs":  42,
+                               "fat":  0.5
+                           },
+                           {
+                               "name":  "Salsa de coco",
+                               "kcal":  145,
+                               "protein":  2,
+                               "carbs":  6,
+                               "fat":  13.5
+                           },
+                           {
+                               "name":  "Maduro / patacón",
+                               "kcal":  50,
+                               "protein":  1,
+                               "carbs":  6,
+                               "fat":  2.5
+                           }
+                       ]
     },
     {
         "id":  "food_ec_sancocho_pescado",
@@ -4246,7 +4862,37 @@
         "aliases":  [
                         "sancocho de pescado",
                         "sancocho ecuatoriano"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Pescado",
+                               "kcal":  155,
+                               "protein":  22,
+                               "carbs":  0,
+                               "fat":  6
+                           },
+                           {
+                               "name":  "Yuca",
+                               "kcal":  85,
+                               "protein":  0.8,
+                               "carbs":  20,
+                               "fat":  0.2
+                           },
+                           {
+                               "name":  "Plátano verde",
+                               "kcal":  75,
+                               "protein":  0.6,
+                               "carbs":  18,
+                               "fat":  0.3
+                           },
+                           {
+                               "name":  "Choclo y caldo",
+                               "kcal":  45,
+                               "protein":  1.6,
+                               "carbs":  6,
+                               "fat":  3
+                           }
+                       ]
     },
     {
         "id":  "food_ec_morocho",
@@ -4279,7 +4925,37 @@
                         "cazuela",
                         "cazuela manaba",
                         "cazuela de verde"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Pescado",
+                               "kcal":  145,
+                               "protein":  21,
+                               "carbs":  0,
+                               "fat":  6
+                           },
+                           {
+                               "name":  "Masa de plátano verde",
+                               "kcal":  155,
+                               "protein":  1.5,
+                               "carbs":  35,
+                               "fat":  0.5
+                           },
+                           {
+                               "name":  "Salsa de maní",
+                               "kcal":  105,
+                               "protein":  2.8,
+                               "carbs":  3,
+                               "fat":  9.5
+                           },
+                           {
+                               "name":  "Refrito y yuca",
+                               "kcal":  35,
+                               "protein":  0.7,
+                               "carbs":  4,
+                               "fat":  2
+                           }
+                       ]
     },
     {
         "id":  "food_ec_cazuela_camaron",
@@ -4295,7 +4971,37 @@
                         "cazuela de camaron",
                         "cazuela camaron",
                         "cazuela de mariscos"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Camarón",
+                               "kcal":  135,
+                               "protein":  20,
+                               "carbs":  0.5,
+                               "fat":  5
+                           },
+                           {
+                               "name":  "Masa de plátano verde",
+                               "kcal":  155,
+                               "protein":  1.5,
+                               "carbs":  34.5,
+                               "fat":  0.5
+                           },
+                           {
+                               "name":  "Salsa de maní",
+                               "kcal":  105,
+                               "protein":  2.8,
+                               "carbs":  3,
+                               "fat":  10
+                           },
+                           {
+                               "name":  "Refrito y yuca",
+                               "kcal":  35,
+                               "protein":  0.7,
+                               "carbs":  4,
+                               "fat":  2
+                           }
+                       ]
     },
     {
         "id":  "food_ec_caldo_gallina",
@@ -4312,7 +5018,37 @@
                         "caldo de gallina criolla",
                         "sopa de gallina",
                         "caldo de pollo"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Presa de gallina",
+                               "kcal":  210,
+                               "protein":  22,
+                               "carbs":  0,
+                               "fat":  11
+                           },
+                           {
+                               "name":  "Papa cocida",
+                               "kcal":  70,
+                               "protein":  1.5,
+                               "carbs":  16,
+                               "fat":  0.2
+                           },
+                           {
+                               "name":  "Yuca / arroz",
+                               "kcal":  35,
+                               "protein":  1,
+                               "carbs":  9,
+                               "fat":  0.2
+                           },
+                           {
+                               "name":  "Caldo y verduras",
+                               "kcal":  25,
+                               "protein":  1.5,
+                               "carbs":  3,
+                               "fat":  2.1
+                           }
+                       ]
     },
     {
         "id":  "food_ec_bistec_carne",
@@ -4329,7 +5065,30 @@
                         "bistec de carne",
                         "bistec encebollado",
                         "carne en salsa"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Carne de res",
+                               "kcal":  265,
+                               "protein":  29,
+                               "carbs":  0,
+                               "fat":  15.5
+                           },
+                           {
+                               "name":  "Tomate, cebolla y pimiento",
+                               "kcal":  55,
+                               "protein":  2,
+                               "carbs":  12,
+                               "fat":  0.5
+                           },
+                           {
+                               "name":  "Aceite de cocción",
+                               "kcal":  60,
+                               "protein":  1,
+                               "carbs":  2,
+                               "fat":  5
+                           }
+                       ]
     },
     {
         "id":  "food_ec_bistec_pescado",
@@ -4345,7 +5104,30 @@
                         "bistec de pescado",
                         "pescado en salsa",
                         "filete en salsa"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Filete de pescado",
+                               "kcal":  185,
+                               "protein":  26,
+                               "carbs":  0,
+                               "fat":  8.5
+                           },
+                           {
+                               "name":  "Tomate, cebolla y pimiento",
+                               "kcal":  55,
+                               "protein":  2,
+                               "carbs":  11,
+                               "fat":  0.5
+                           },
+                           {
+                               "name":  "Aceite de cocción",
+                               "kcal":  55,
+                               "protein":  1,
+                               "carbs":  2,
+                               "fat":  5
+                           }
+                       ]
     },
     {
         "id":  "food_ec_chuleta_asada",
@@ -4410,7 +5192,30 @@
                         "arroz con huevo",
                         "arroz con huevo frito",
                         "arroz y huevo"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Arroz blanco",
+                               "kcal":  220,
+                               "protein":  4.5,
+                               "carbs":  48,
+                               "fat":  0.5
+                           },
+                           {
+                               "name":  "Huevo frito",
+                               "kcal":  125,
+                               "protein":  8.5,
+                               "carbs":  0.5,
+                               "fat":  9.5
+                           },
+                           {
+                               "name":  "Refrito / aceite extra",
+                               "kcal":  75,
+                               "protein":  1,
+                               "carbs":  7.5,
+                               "fat":  5
+                           }
+                       ]
     },
     {
         "id":  "food_ec_sopa_fideo",
@@ -4459,7 +5264,37 @@
                         "mote pillo",
                         "motepillo",
                         "mote con huevo"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Mote cocido",
+                               "kcal":  195,
+                               "protein":  4.5,
+                               "carbs":  43,
+                               "fat":  1.5
+                           },
+                           {
+                               "name":  "Huevo revuelto",
+                               "kcal":  110,
+                               "protein":  7.5,
+                               "carbs":  0.5,
+                               "fat":  8.5
+                           },
+                           {
+                               "name":  "Refrito con cebolla y leche",
+                               "kcal":  70,
+                               "protein":  1.5,
+                               "carbs":  9.5,
+                               "fat":  3
+                           },
+                           {
+                               "name":  "Queso / mantequilla",
+                               "kcal":  40,
+                               "protein":  1,
+                               "carbs":  1,
+                               "fat":  2.5
+                           }
+                       ]
     },
     {
         "id":  "food_ec_yapingacho",
@@ -4476,7 +5311,37 @@
                         "yapingachos",
                         "llapingacho completo",
                         "plato de llapingacho"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Tortillas de papa",
+                               "kcal":  195,
+                               "protein":  4.5,
+                               "carbs":  32,
+                               "fat":  5.5
+                           },
+                           {
+                               "name":  "Chorizo y carne",
+                               "kcal":  210,
+                               "protein":  14,
+                               "carbs":  2,
+                               "fat":  16
+                           },
+                           {
+                               "name":  "Huevo frito",
+                               "kcal":  95,
+                               "protein":  6.3,
+                               "carbs":  0.4,
+                               "fat":  7.5
+                           },
+                           {
+                               "name":  "Salsa de maní y ensalada",
+                               "kcal":  140,
+                               "protein":  1.2,
+                               "carbs":  23.6,
+                               "fat":  4
+                           }
+                       ]
     },
     {
         "id":  "food_ec_carne_apanada",
@@ -4526,7 +5391,37 @@
                         "tallarines con pollo",
                         "fideo con pollo",
                         "pasta con pollo"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Fideo tallarín",
+                               "kcal":  235,
+                               "protein":  8.5,
+                               "carbs":  48,
+                               "fat":  1.5
+                           },
+                           {
+                               "name":  "Pollo guisado",
+                               "kcal":  155,
+                               "protein":  18,
+                               "carbs":  1,
+                               "fat":  8
+                           },
+                           {
+                               "name":  "Salsa de tomate y refrito",
+                               "kcal":  65,
+                               "protein":  1.5,
+                               "carbs":  12,
+                               "fat":  1.5
+                           },
+                           {
+                               "name":  "Aceite",
+                               "kcal":  55,
+                               "protein":  1,
+                               "carbs":  3,
+                               "fat":  3.5
+                           }
+                       ]
     },
     {
         "id":  "food_ec_sopa_lenteja",
@@ -4558,7 +5453,37 @@
                         "arroz con atun",
                         "arroz y atun",
                         "plato de arroz con atun"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Arroz blanco",
+                               "kcal":  205,
+                               "protein":  4.2,
+                               "carbs":  44,
+                               "fat":  0.5
+                           },
+                           {
+                               "name":  "Atún",
+                               "kcal":  155,
+                               "protein":  22,
+                               "carbs":  0,
+                               "fat":  6.5
+                           },
+                           {
+                               "name":  "Refrito / tomate y cebolla",
+                               "kcal":  40,
+                               "protein":  1.3,
+                               "carbs":  8,
+                               "fat":  0.5
+                           },
+                           {
+                               "name":  "Aceite",
+                               "kcal":  30,
+                               "protein":  0.5,
+                               "carbs":  2,
+                               "fat":  3
+                           }
+                       ]
     },
     {
         "id":  "food_ff_kfc_original",
@@ -5340,7 +6265,30 @@
                         "cuenca",
                         "sierra",
                         "ecuador"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Carne de cuy asado",
+                               "kcal":  370,
+                               "protein":  40,
+                               "carbs":  0,
+                               "fat":  22
+                           },
+                           {
+                               "name":  "Papas con salsa de maní",
+                               "kcal":  175,
+                               "protein":  4,
+                               "carbs":  26,
+                               "fat":  6.5
+                           },
+                           {
+                               "name":  "Mote y encurtido",
+                               "kcal":  75,
+                               "protein":  2,
+                               "carbs":  8,
+                               "fat":  3.5
+                           }
+                       ]
     },
     {
         "id":  "food_ec_locro_papa",
@@ -5359,7 +6307,37 @@
                         "sopa de papa",
                         "sierra",
                         "ecuador"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Papa y leche",
+                               "kcal":  185,
+                               "protein":  4,
+                               "carbs":  34,
+                               "fat":  3.5
+                           },
+                           {
+                               "name":  "Queso fresco",
+                               "kcal":  95,
+                               "protein":  6,
+                               "carbs":  1,
+                               "fat":  7.5
+                           },
+                           {
+                               "name":  "Aguacate",
+                               "kcal":  65,
+                               "protein":  1,
+                               "carbs":  4,
+                               "fat":  5.5
+                           },
+                           {
+                               "name":  "Refrito / achiote",
+                               "kcal":  45,
+                               "protein":  1,
+                               "carbs":  5,
+                               "fat":  1.5
+                           }
+                       ]
     },
     {
         "id":  "food_ec_yahuarlocro",
@@ -5377,7 +6355,37 @@
                         "locro de librillo",
                         "sierra",
                         "ecuador"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Papa y menudencia",
+                               "kcal":  235,
+                               "protein":  16,
+                               "carbs":  31,
+                               "fat":  6
+                           },
+                           {
+                               "name":  "Aguacate",
+                               "kcal":  75,
+                               "protein":  1,
+                               "carbs":  4,
+                               "fat":  6.5
+                           },
+                           {
+                               "name":  "Sangre frita",
+                               "kcal":  95,
+                               "protein":  5.5,
+                               "carbs":  1,
+                               "fat":  7
+                           },
+                           {
+                               "name":  "Cebolla y tomate",
+                               "kcal":  55,
+                               "protein":  1.5,
+                               "carbs":  6,
+                               "fat":  2.5
+                           }
+                       ]
     },
     {
         "id":  "food_ec_seco_chivo",
@@ -5395,7 +6403,37 @@
                         "seco",
                         "sierra",
                         "ecuador"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Chivo guisado",
+                               "kcal":  285,
+                               "protein":  29,
+                               "carbs":  2,
+                               "fat":  18
+                           },
+                           {
+                               "name":  "Arroz amarillo",
+                               "kcal":  195,
+                               "protein":  4,
+                               "carbs":  42,
+                               "fat":  0.6
+                           },
+                           {
+                               "name":  "Plátano maduro",
+                               "kcal":  65,
+                               "protein":  0.7,
+                               "carbs":  16,
+                               "fat":  0.3
+                           },
+                           {
+                               "name":  "Salsa de cerveza/naranjilla",
+                               "kcal":  65,
+                               "protein":  4.3,
+                               "carbs":  2,
+                               "fat":  3.1
+                           }
+                       ]
     },
     {
         "id":  "food_ec_repe_lojano",
@@ -5413,7 +6451,30 @@
                         "loja",
                         "sopa lojana",
                         "ecuador"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Guineo verde",
+                               "kcal":  185,
+                               "protein":  2,
+                               "carbs":  42,
+                               "fat":  0.5
+                           },
+                           {
+                               "name":  "Quesillo / queso",
+                               "kcal":  95,
+                               "protein":  6.5,
+                               "carbs":  1.5,
+                               "fat":  7.5
+                           },
+                           {
+                               "name":  "Leche y refrito",
+                               "kcal":  90,
+                               "protein":  2.5,
+                               "carbs":  8.5,
+                               "fat":  5
+                           }
+                       ]
     },
     {
         "id":  "food_ec_cecina_lojana",
@@ -5431,7 +6492,37 @@
                         "loja",
                         "cerdo seco",
                         "ecuador"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Cecina de cerdo",
+                               "kcal":  295,
+                               "protein":  30,
+                               "carbs":  0,
+                               "fat":  19
+                           },
+                           {
+                               "name":  "Yuca cocida",
+                               "kcal":  115,
+                               "protein":  1,
+                               "carbs":  27,
+                               "fat":  0.3
+                           },
+                           {
+                               "name":  "Mote cocido",
+                               "kcal":  85,
+                               "protein":  2,
+                               "carbs":  18,
+                               "fat":  0.7
+                           },
+                           {
+                               "name":  "Encurtido y aceite",
+                               "kcal":  85,
+                               "protein":  3,
+                               "carbs":  3,
+                               "fat":  6
+                           }
+                       ]
     },
     {
         "id":  "food_ec_motepata",
@@ -5450,7 +6541,37 @@
                         "azuay",
                         "carnaval",
                         "ecuador"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Mote cocido",
+                               "kcal":  185,
+                               "protein":  4.5,
+                               "carbs":  41,
+                               "fat":  1.5
+                           },
+                           {
+                               "name":  "Carne de cerdo/res",
+                               "kcal":  155,
+                               "protein":  13.5,
+                               "carbs":  0,
+                               "fat":  11
+                           },
+                           {
+                               "name":  "Pepa de sambo",
+                               "kcal":  105,
+                               "protein":  3,
+                               "carbs":  5,
+                               "fat":  6.5
+                           },
+                           {
+                               "name":  "Refrito y leche",
+                               "kcal":  45,
+                               "protein":  1,
+                               "carbs":  6,
+                               "fat":  2
+                           }
+                       ]
     },
     {
         "id":  "food_ec_mote_sucio",
@@ -5654,7 +6775,37 @@
                         "sopa de mani",
                         "costa",
                         "ecuador"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Pescado",
+                               "kcal":  150,
+                               "protein":  22,
+                               "carbs":  0,
+                               "fat":  6.5
+                           },
+                           {
+                               "name":  "Yuca, choclo y verde",
+                               "kcal":  165,
+                               "protein":  2.5,
+                               "carbs":  36,
+                               "fat":  1
+                           },
+                           {
+                               "name":  "Caldo con maní",
+                               "kcal":  125,
+                               "protein":  2.5,
+                               "carbs":  4,
+                               "fat":  11.5
+                           },
+                           {
+                               "name":  "Maduro / verduras",
+                               "kcal":  40,
+                               "protein":  1,
+                               "carbs":  4,
+                               "fat":  2
+                           }
+                       ]
     },
     {
         "id":  "food_ec_viche_camaron",
@@ -5672,7 +6823,37 @@
                         "manabi",
                         "costa",
                         "ecuador"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Camarón",
+                               "kcal":  135,
+                               "protein":  20,
+                               "carbs":  0.5,
+                               "fat":  5
+                           },
+                           {
+                               "name":  "Yuca, choclo y verde",
+                               "kcal":  160,
+                               "protein":  2.5,
+                               "carbs":  34.5,
+                               "fat":  1
+                           },
+                           {
+                               "name":  "Caldo con maní",
+                               "kcal":  125,
+                               "protein":  2.5,
+                               "carbs":  4,
+                               "fat":  12
+                           },
+                           {
+                               "name":  "Maduro / verduras",
+                               "kcal":  40,
+                               "protein":  1,
+                               "carbs":  4,
+                               "fat":  2
+                           }
+                       ]
     },
     {
         "id":  "food_ec_tonga_manabita",
@@ -5709,7 +6890,37 @@
                         "esmeraldas",
                         "costa",
                         "ecuador"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Camarón",
+                               "kcal":  145,
+                               "protein":  23,
+                               "carbs":  0.5,
+                               "fat":  5
+                           },
+                           {
+                               "name":  "Arroz blanco",
+                               "kcal":  195,
+                               "protein":  4,
+                               "carbs":  42,
+                               "fat":  0.5
+                           },
+                           {
+                               "name":  "Salsa de coco",
+                               "kcal":  165,
+                               "protein":  2,
+                               "carbs":  5.5,
+                               "fat":  15.5
+                           },
+                           {
+                               "name":  "Maduro / patacón",
+                               "kcal":  55,
+                               "protein":  1,
+                               "carbs":  6,
+                               "fat":  3
+                           }
+                       ]
     },
     {
         "id":  "food_ec_ceviche_pescado",
@@ -5727,7 +6938,30 @@
                         "corvina",
                         "costa",
                         "ecuador"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Pescado curtido",
+                               "kcal":  140,
+                               "protein":  26,
+                               "carbs":  0.5,
+                               "fat":  3
+                           },
+                           {
+                               "name":  "Cebolla, tomate y limón",
+                               "kcal":  45,
+                               "protein":  1.5,
+                               "carbs":  8.5,
+                               "fat":  0.5
+                           },
+                           {
+                               "name":  "Chifle / maíz tostado",
+                               "kcal":  65,
+                               "protein":  0.5,
+                               "carbs":  13,
+                               "fat":  1.5
+                           }
+                       ]
     },
     {
         "id":  "food_ec_ceviche_concha",
@@ -5746,7 +6980,30 @@
                         "esmeraldas",
                         "costa",
                         "ecuador"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Concha negra",
+                               "kcal":  120,
+                               "protein":  22,
+                               "carbs":  4,
+                               "fat":  2
+                           },
+                           {
+                               "name":  "Cebolla, tomate y limón",
+                               "kcal":  45,
+                               "protein":  1.5,
+                               "carbs":  8,
+                               "fat":  0.5
+                           },
+                           {
+                               "name":  "Chifle / tostado",
+                               "kcal":  65,
+                               "protein":  0.5,
+                               "carbs":  12,
+                               "fat":  1.5
+                           }
+                       ]
     },
     {
         "id":  "food_ec_bandera",
@@ -5767,7 +7024,44 @@
                         "guayas",
                         "costa",
                         "ecuador"
-                    ]
+                    ],
+        "components":  [
+                           {
+                               "name":  "Guatita con maní",
+                               "kcal":  190,
+                               "protein":  12,
+                               "carbs":  12,
+                               "fat":  10.5
+                           },
+                           {
+                               "name":  "Ceviche de camarón",
+                               "kcal":  130,
+                               "protein":  12,
+                               "carbs":  11,
+                               "fat":  3.5
+                           },
+                           {
+                               "name":  "Seco de carne/pollo",
+                               "kcal":  185,
+                               "protein":  13,
+                               "carbs":  8,
+                               "fat":  10.5
+                           },
+                           {
+                               "name":  "Arroz blanco",
+                               "kcal":  165,
+                               "protein":  3.5,
+                               "carbs":  35,
+                               "fat":  0.5
+                           },
+                           {
+                               "name":  "Maduro y aguacate",
+                               "kcal":  50,
+                               "protein":  1.5,
+                               "carbs":  8,
+                               "fat":  3
+                           }
+                       ]
     },
     {
         "id":  "food_ec_sango_camaron",

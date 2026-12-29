@@ -1,8 +1,8 @@
-/* FITWIN v3.9.7 - js/state.js (Capa 3: estado centralizado, persistencia, migración y selectores compartidos) */
+/* FITWIN v3.9.8 - js/state.js (Capa 3: estado centralizado, persistencia, migración y selectores compartidos) */
 import {
   STORAGE_KEY, BACKUP_V1_KEY, BACKUP_V2_KEY, CORRUPT_BACKUP_KEY, NAV_STATE_KEY,
   HISTORY_PAGE_SIZE, LB_PER_KG, WEEKDAYS_ES, AVATAR_PRESETS, ROUTINES,
-  FALLBACK_FOOD_DB, CARDIO_ACTIVITIES, MUSCLE_LABELS, TIMER_SOUNDS, normalizeRoutineId
+  FALLBACK_FOOD_DB, CARDIO_ACTIVITIES, MUSCLE_LABELS, TIMER_SOUNDS, MEAL_SLOTS, normalizeRoutineId
 } from './constants.js';
 import {
   uid, normalizeText, slugify, toLocalISODate, parseISODate, parseDecimal,
@@ -266,6 +266,8 @@ export function createDefaultState() {
       age: null,
       sex: 'h',
       activity: 'moderado',
+      dailyActivity: 'sedentaria',
+      gymDays: '3_4',
       goalType: 'volumen',
       onboardingDone: false
     },
@@ -445,6 +447,8 @@ export function sanitizeState(raw) {
     age: Number.isFinite(Number(rp.age)) && Number(rp.age) > 0 ? Math.round(Number(rp.age)) : null,
     sex: rp.sex === 'm' ? 'm' : 'h',
     activity: validAct.includes(rp.activity) ? rp.activity : 'moderado',
+    dailyActivity: ['sedentaria', 'ligera', 'activa'].includes(rp.dailyActivity) ? rp.dailyActivity : 'sedentaria',
+    gymDays: ['0_2', '3_4', '5_6', '7'].includes(rp.gymDays) ? rp.gymDays : '3_4',
     goalType: validGoals.includes(rp.goalType) ? rp.goalType : 'volumen',
     onboardingDone: Boolean(rp.onboardingDone)
   };
@@ -592,13 +596,24 @@ export function sanitizeState(raw) {
   }
 
   const g = raw.nutritionGoal || {};
+  const normRange = (arr) => (
+    Array.isArray(arr) && arr.length === 2 && Number.isFinite(Number(arr[0])) && Number.isFinite(Number(arr[1]))
+      ? [Math.max(0, Math.round(Number(arr[0]))), Math.max(0, Math.round(Number(arr[1])))]
+      : null
+  );
+  const rawRanges = g.ranges && typeof g.ranges === 'object' ? g.ranges : null;
+  const pR = rawRanges ? normRange(rawRanges.protein) : null;
+  const cR = rawRanges ? normRange(rawRanges.carbs) : null;
+  const fR = rawRanges ? normRange(rawRanges.fat) : null;
   const nutritionGoal = {
     kcal: clamp(Math.round(Number(g.kcal) || base.nutritionGoal.kcal), 500, 10000),
     protein: clamp(Math.round(Number(g.protein) >= 0 ? Number(g.protein) : base.nutritionGoal.protein), 0, 600),
     carbs: clamp(Math.round(Number(g.carbs) >= 0 ? Number(g.carbs) : base.nutritionGoal.carbs), 0, 1200),
-    fat: clamp(Math.round(Number(g.fat) >= 0 ? Number(g.fat) : base.nutritionGoal.fat), 0, 400)
+    fat: clamp(Math.round(Number(g.fat) >= 0 ? Number(g.fat) : base.nutritionGoal.fat), 0, 400),
+    ...(pR && cR && fR ? { ranges: { protein: pR, carbs: cR, fat: fR } } : {})
   };
 
+  const validSlots = new Set(MEAL_SLOTS.map((s) => s.id));
   const mealsByDate = {};
   if (raw.mealsByDate && typeof raw.mealsByDate === 'object') {
     for (const [dateKey, list] of Object.entries(raw.mealsByDate)) {
@@ -607,12 +622,14 @@ export function sanitizeState(raw) {
         .filter((m) => m && typeof m.id === 'string' && typeof m.name === 'string')
         .map((m) => ({
           id: m.id,
-          name: m.name.trim().slice(0, 60) || 'Comida',
+          name: m.name.trim().slice(0, 100) || 'Comida',
           kcal: Math.max(0, Number(m.kcal) || 0),
           protein: Math.max(0, Number(m.protein) || 0),
           carbs: Math.max(0, Number(m.carbs) || 0),
           fat: Math.max(0, Number(m.fat) || 0),
           time: String(m.time || ''),
+          ...(validSlots.has(m.mealSlot) ? { mealSlot: m.mealSlot } : {}),
+          ...(typeof m.note === 'string' && m.note.trim() ? { note: m.note.trim().slice(0, 120) } : {}),
           foodId: typeof m.foodId === 'string' ? m.foodId : undefined,
           qty: Number.isFinite(Number(m.qty)) ? Number(m.qty) : undefined,
           qtyUnit: typeof m.qtyUnit === 'string' ? m.qtyUnit : undefined
@@ -751,6 +768,7 @@ export function sanitizeState(raw) {
         ? rVal.week.map((w, idx) => ({
             day: baseR.week[idx]?.day || String(w?.day || ''),
             label: String(w?.label || (w?.isRest ? 'Libre' : 'Entreno')).slice(0, 32),
+            ...(w?.sessionTitle ? { sessionTitle: String(w.sessionTitle).slice(0, 40) } : {}),
             isRest: Boolean(w?.isRest)
           }))
         : baseR.week.map((w) => ({ ...w }));
@@ -1298,6 +1316,59 @@ export function renderSetNotesHtml(sets) {
   )).join('')}</div>`;
 }
 
+
+export function getDefaultMealSlotForTime(timeOrDate = new Date()) {
+  let mins = null;
+  if (typeof timeOrDate === 'string') {
+    const m = /^(\d{1,2}):(\d{2})/.exec(timeOrDate.trim());
+    if (m) mins = Number(m[1]) * 60 + Number(m[2]);
+  } else if (timeOrDate instanceof Date && !Number.isNaN(timeOrDate.getTime())) {
+    mins = timeOrDate.getHours() * 60 + timeOrDate.getMinutes();
+  }
+  if (mins === null) {
+    const now = new Date();
+    mins = now.getHours() * 60 + now.getMinutes();
+  }
+  // 05:00–10:59 Desayuno | 11:00–15:29 Almuerzo | 15:30–18:29 Snacks | 18:30–04:59 Merienda / Cena
+  if (mins >= 300 && mins < 660) return 'desayuno';
+  if (mins >= 660 && mins < 930) return 'almuerzo';
+  if (mins >= 930 && mins < 1110) return 'snacks';
+  return 'merienda';
+}
+
+export function resolveMealSlot(meal) {
+  if (meal && MEAL_SLOTS.some((s) => s.id === meal.mealSlot)) return meal.mealSlot;
+  if (meal && typeof meal.time === 'string' && /^\d{1,2}:\d{2}/.test(meal.time.trim())) {
+    return getDefaultMealSlotForTime(meal.time.trim());
+  }
+  return 'otros';
+}
+
+export function getMealSlotLabel(slotId) {
+  const found = MEAL_SLOTS.find((s) => s.id === slotId);
+  return found ? found.label : 'Otras comidas';
+}
+
+export function getNutritionGoalRanges(goal = state.nutritionGoal) {
+  const g = goal || { protein: 160, carbs: 260, fat: 75 };
+  const r = g.ranges;
+  const ok = (arr) => Array.isArray(arr) && arr.length === 2 && Number.isFinite(Number(arr[0])) && Number.isFinite(Number(arr[1]));
+  if (r && ok(r.protein) && ok(r.carbs) && ok(r.fat)) {
+    return {
+      protein: [Math.round(Number(r.protein[0])), Math.round(Number(r.protein[1]))],
+      carbs: [Math.round(Number(r.carbs[0])), Math.round(Number(r.carbs[1]))],
+      fat: [Math.round(Number(r.fat[0])), Math.round(Number(r.fat[1]))]
+    };
+  }
+  const p = Number(g.protein) || 0;
+  const c = Number(g.carbs) || 0;
+  const f = Number(g.fat) || 0;
+  return {
+    protein: [Math.max(0, Math.round(p * 0.9)), Math.round(p * 1.1)],
+    carbs: [Math.max(0, Math.round(c * 0.89)), Math.round(c * 1.11)],
+    fat: [Math.max(0, Math.round(f * 0.85)), Math.round(f * 1.15)]
+  };
+}
 
 export function getMealsForDate(dateStr) {
   return Array.isArray(state.mealsByDate[dateStr]) ? state.mealsByDate[dateStr] : [];

@@ -1,7 +1,7 @@
-/* FITWIN v3.9.7 - js/constants.js (Capa 0: constantes, catálogos y configuración) */
+/* FITWIN v3.9.8 - js/constants.js (Capa 0: constantes, catálogos y configuración) */
 
 // -------------------- Constantes globales --------------------
-export const APP_VERSION = '3.9.7';
+export const APP_VERSION = '3.9.8';
 export const NAV_STATE_KEY = 'fitwin_nav_state';
 export const LAST_QUOTE_IDX_KEY = 'fitwin_last_quote_idx';
 export const STORAGE_KEY = 'fitwin_data_v1'; // Clave histórica para compatibilidad total
@@ -964,10 +964,20 @@ export const CUSTOM_SELECT_CONFIG = {
   'compare-photo-1': { title: 'Foto 1 (Antes)', search: false },
   'compare-photo-2': { title: 'Foto 2 (Después)', search: false },
   'calc-activity': { title: 'Nivel de actividad', search: false },
+  'calc-daily-activity': { title: 'Actividad diaria fuera del gym', search: false },
+  'calc-gym-days': { title: 'Días de entreno por semana', search: false },
   'cf-base': { title: 'Base de cálculo', search: false },
   'pref-timer-sound': { title: 'Sonido del temporizador', search: false },
   'history-month-filter': { title: 'Filtrar sesiones', search: false }
 };
+
+// -------------------- Momentos de comida del día (v3.9.8) --------------------
+export const MEAL_SLOTS = [
+  { id: 'desayuno', label: 'Desayuno' },
+  { id: 'almuerzo', label: 'Almuerzo' },
+  { id: 'merienda', label: 'Merienda / Cena' },
+  { id: 'snacks', label: 'Snacks' }
+];
 
 // -------------------- 12 tonos sintetizados del temporizador (Web Audio API, 0 KB) --------------------
 export const TIMER_SOUNDS = [
