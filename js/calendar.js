@@ -7,7 +7,7 @@ import {
 import {
   state, calYear, calMonth, selectedCalendarDate, activeCalendarSubTab,
   setCalYear, setCalMonth, setSelectedCalendarDate, setActiveCalendarSubTab,
-  setNutritionDate, saveState, saveNavState, getMealsForDate, computeDayNutritionTotals,
+  setNutritionDate, saveState, saveNavState, reconcileWorkoutDateStatus, getMealsForDate, computeDayNutritionTotals,
   isKcalGoalMet, isWorkoutCompletedOnDate, computeSavedSetVolumeKg,
   formatSavedSetText, renderSetNotesHtml, hooks
 } from './state.js';
@@ -234,11 +234,9 @@ export function bindCalendarEvents() {
       askConfirm('Borrar sesión', 'Se eliminará esta sesión del calendario e historial.', () => {
         const target = state.sessions.find((s) => s.id === id);
         state.sessions = state.sessions.filter((s) => s.id !== id);
-        if (target && !state.sessions.some((s) => s.date === target.date)) {
-          if (state.completedWorkoutDates) delete state.completedWorkoutDates[target.date];
-        }
+        if (target) reconcileWorkoutDateStatus(target.date);
         saveState();
-        hooks.refreshAll();
+        hooks.syncWorkoutViews();
         showToast('Sesión eliminada');
       }, 'Borrar');
       return;

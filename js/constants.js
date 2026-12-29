@@ -1,7 +1,7 @@
-/* FITWIN v3.9.5 - js/constants.js (Capa 0: constantes, catálogos y configuración) */
+/* FITWIN v3.9.6 - js/constants.js (Capa 0: constantes, catálogos y configuración) */
 
 // -------------------- Constantes globales --------------------
-export const APP_VERSION = '3.9.5';
+export const APP_VERSION = '3.9.6';
 export const NAV_STATE_KEY = 'fitwin_nav_state';
 export const LAST_QUOTE_IDX_KEY = 'fitwin_last_quote_idx';
 export const STORAGE_KEY = 'fitwin_data_v1'; // Clave histórica para compatibilidad total
@@ -9,7 +9,7 @@ export const BACKUP_V1_KEY = 'fitwin_backup_v1';
 export const BACKUP_V2_KEY = 'fitwin_backup_v2';
 export const CORRUPT_BACKUP_KEY = 'fitwin_corrupt_backup';
 export const LB_PER_KG = 2.20462;
-export const HISTORY_PAGE_SIZE = 20;
+export const HISTORY_PAGE_SIZE = 6;
 export const FREE_EX_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
 
 // Exactamente 30 frases motivacionales diarias (cambia según día del año)
@@ -964,8 +964,26 @@ export const CUSTOM_SELECT_CONFIG = {
   'compare-photo-1': { title: 'Foto 1 (Antes)', search: false },
   'compare-photo-2': { title: 'Foto 2 (Después)', search: false },
   'calc-activity': { title: 'Nivel de actividad', search: false },
-  'cf-base': { title: 'Base de cálculo', search: false }
+  'cf-base': { title: 'Base de cálculo', search: false },
+  'pref-timer-sound': { title: 'Sonido del temporizador', search: false },
+  'history-month-filter': { title: 'Filtrar sesiones', search: false }
 };
+
+// -------------------- 12 tonos sintetizados del temporizador (Web Audio API, 0 KB) --------------------
+export const TIMER_SOUNDS = [
+  { id: 'classic', label: 'Clásico FITWIN' },
+  { id: 'gym_bell', label: 'Campana Gym' },
+  { id: 'double_beep', label: 'Doble Pitido' },
+  { id: 'soft_gong', label: 'Gong Suave' },
+  { id: 'short_whistle', label: 'Silbato Corto' },
+  { id: 'marimba', label: 'Marimba' },
+  { id: 'digital_pulse', label: 'Pulso Digital' },
+  { id: 'rising_chord', label: 'Acorde Ascendente' },
+  { id: 'soft_alert', label: 'Alerta Suave' },
+  { id: 'sport_chrono', label: 'Crono Deportivo' },
+  { id: 'double_bell', label: 'Campana Doble' },
+  { id: 'minimal_echo', label: 'Eco Minimalista' }
+];
 
 
 // -------------------- Recuperación muscular (v3.8.0) --------------------

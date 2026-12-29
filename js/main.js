@@ -1,12 +1,15 @@
 /* FITWIN v3.9.0 - js/main.js (Capa 6: arranque, splash, navegación y conexión de módulos) */
-import { DAILY_QUOTES, LAST_QUOTE_IDX_KEY } from './constants.js';
+import { DAILY_QUOTES, LAST_QUOTE_IDX_KEY, TIMER_SOUNDS } from './constants.js';
+import {
+  saveCustomTimerAudio, getCustomTimerAudio, deleteCustomTimerAudio
+} from './storage-db.js';
 import {
   utilsHooks, showToast, setupDialogs, setupNumericGuards,
   syncAllCustomSelects, openCustomSelectSheet, bindCustomSelectEvents,
   unitLabel, formatWeight
 } from './utils.js';
 import {
-  state, activeTab, activeNutritionTab, activeProgressTab, activeCalendarSubTab,
+  state, restTimer, activeTab, activeNutritionTab, activeProgressTab, activeCalendarSubTab,
   activeTrainMode, activeCustomSelectId, activeTechniqueExerciseId, sessionQuoteIndex, splashTimeoutId, splashDismissed,
   setActiveTab, setActiveNutritionTab, setActiveProgressTab, setActiveCalendarSubTab,
   setActiveTrainMode, setSessionQuoteIndex, setSplashTimeoutId, setSplashDismissed,
@@ -16,6 +19,7 @@ import {
 import { renderHomeView, syncDraftDateToTodayIfClean, refreshTimeSensitiveUI, bindHomeEvents } from './home.js';
 import {
   renderTrainView, setTrainMode, renderCardioPanel, updateTimerUI, setTimerPreset,
+  pauseRestTimer, startRestTimer, stopTimerInterval, syncRestTimerFromClock, playTimerSound,
   updateTrainSummaryBars, startGlobalThumbAnimator, stopTechAnimInterval,
   openRoutineGuideModal, openEditCardioModal, openTechniqueModal, bindWorkoutEvents
 } from './workout.js';
@@ -76,6 +80,38 @@ function refreshAll() {
   if (activeTab === 'calendario') renderCalendarView();
 }
 
+function syncWorkoutViews() {
+  renderHomeView();
+  updateTrainSummaryBars();
+  if (activeTab === 'entrenar') renderTrainView();
+  if (activeTab === 'progreso') renderProgressView();
+  if (activeTab === 'nutricion') renderNutritionView();
+  if (activeTab === 'calendario') renderCalendarView();
+  updateTimerUI();
+}
+
+function syncTimerPrefsUI() {
+  const sel = document.getElementById('pref-timer-sound');
+  const notifyCheck = document.getElementById('pref-timer-notify');
+  const customRow = document.getElementById('timer-custom-sound-row');
+  const customName = document.getElementById('timer-custom-sound-name');
+  if (notifyCheck) notifyCheck.checked = Boolean(state.settings?.timerNotify);
+  const hasCustom = Boolean(state.settings?.timerCustomSoundName);
+  if (customRow) customRow.hidden = !hasCustom;
+  if (customName && hasCustom) customName.textContent = state.settings.timerCustomSoundName;
+  if (sel) {
+    const opts = TIMER_SOUNDS.map((s) => `<option value="${s.id}">${s.label}</option>`);
+    if (hasCustom) {
+      const label = `Propio: ${state.settings.timerCustomSoundName}`;
+      opts.push(`<option value="custom">${label.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</option>`);
+    }
+    sel.innerHTML = opts.join('');
+    const want = state.settings?.timerSound || 'classic';
+    sel.value = (want === 'custom' && hasCustom) || TIMER_SOUNDS.some((s) => s.id === want) ? want : 'classic';
+    syncAllCustomSelects();
+  }
+}
+
 function refreshMuscleViews() {
   renderHomeView();
   renderTrainView();
@@ -108,6 +144,7 @@ function switchTab(tabName) {
   });
   saveNavState();
   refreshAll();
+  updateTimerUI();
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
@@ -179,6 +216,8 @@ utilsHooks.stopTechAnimInterval = stopTechAnimInterval;
 
 hooks.refreshAll = refreshAll;
 hooks.refreshMuscleViews = refreshMuscleViews;
+hooks.syncWorkoutViews = syncWorkoutViews;
+hooks.syncTimerPrefsUI = syncTimerPrefsUI;
 hooks.switchTab = switchTab;
 hooks.setTrainMode = setTrainMode;
 hooks.setProgressSubTab = setProgressSubTab;
@@ -231,7 +270,110 @@ function bindGlobalEvents() {
     saveState();
   });
 
-  document.getElementById('btn-profile')?.addEventListener('click', openProfileModal);
+  document.getElementById('btn-profile')?.addEventListener('click', () => {
+    openProfileModal();
+    syncTimerPrefsUI();
+  });
+
+  // Feedback visual inmediato al guardar perfil (sin tocar js/onboarding.js)
+  document.getElementById('form-profile')?.addEventListener('submit', () => {
+    setTimeout(() => {
+      const btn = document.getElementById('btn-save-profile');
+      if (!btn) return;
+      btn.classList.add('is-saved');
+      btn.textContent = 'Guardado';
+      clearTimeout(btn._savedTimer);
+      btn._savedTimer = setTimeout(() => {
+        btn.classList.remove('is-saved');
+        btn.textContent = 'Guardar perfil';
+      }, 1600);
+    }, 0);
+  });
+
+  // Mini-barra flotante del temporizador fuera de Entreno
+  document.getElementById('btn-float-timer-open')?.addEventListener('click', () => {
+    setTrainMode('fuerza');
+    switchTab('entrenar');
+  });
+  document.getElementById('btn-float-timer-toggle')?.addEventListener('click', () => {
+    if (restTimer.running) pauseRestTimer();
+    else startRestTimer();
+  });
+  document.getElementById('btn-float-timer-stop')?.addEventListener('click', () => {
+    stopTimerInterval();
+    restTimer.running = false;
+    restTimer.endAt = null;
+    restTimer.remaining = restTimer.preset;
+    restTimer.total = restTimer.preset;
+    updateTimerUI();
+  });
+
+  // Preferencias de sonido y notificación del temporizador en Perfil y Ajustes
+  document.getElementById('pref-timer-sound')?.addEventListener('change', (e) => {
+    state.settings.timerSound = e.target.value || 'classic';
+    saveState();
+  });
+  document.getElementById('btn-test-timer-sound')?.addEventListener('click', () => {
+    playTimerSound(document.getElementById('pref-timer-sound')?.value || state.settings.timerSound);
+  });
+  document.getElementById('btn-test-custom-sound')?.addEventListener('click', () => {
+    playTimerSound('custom');
+  });
+  document.getElementById('pref-timer-notify')?.addEventListener('change', async (e) => {
+    const enabled = Boolean(e.target.checked);
+    state.settings.timerNotify = enabled;
+    if (enabled && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm === 'denied') {
+          showToast('Permiso de notificaciones denegado en el navegador', true);
+        }
+      } catch (_err) { /* ignorar */ }
+    }
+    saveState();
+  });
+  document.getElementById('timer-sound-file')?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 1024 * 1024) {
+      showToast('El audio supera 1 MB. Elige un archivo más ligero.', true);
+      e.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const rec = await saveCustomTimerAudio({
+          name: file.name,
+          mimeType: file.type || 'audio/mpeg',
+          dataUrl: String(reader.result || '')
+        });
+        state.settings.timerCustomSoundName = rec.name;
+        state.settings.timerSound = 'custom';
+        saveState();
+        syncTimerPrefsUI();
+        showToast('Sonido propio guardado');
+      } catch (_err) {
+        showToast('No se pudo guardar el audio en el dispositivo', true);
+      }
+      e.target.value = '';
+    };
+    reader.onerror = () => {
+      showToast('No se pudo leer el archivo de audio', true);
+      e.target.value = '';
+    };
+    reader.readAsDataURL(file);
+  });
+  document.getElementById('btn-remove-custom-sound')?.addEventListener('click', async () => {
+    try {
+      await deleteCustomTimerAudio();
+    } catch (_err) { /* ignorar */ }
+    state.settings.timerCustomSoundName = '';
+    if (state.settings.timerSound === 'custom') state.settings.timerSound = 'classic';
+    saveState();
+    syncTimerPrefsUI();
+    showToast('Sonido propio eliminado');
+  });
 
   document.querySelectorAll('.nav-item').forEach((btn) => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
@@ -279,13 +421,20 @@ function init() {
       switchTab('inicio');
     }
     syncAllCustomSelects();
+    syncTimerPrefsUI();
     loadFoodDatabase();
     loadProgressPhotos();
     registerServiceWorker();
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) refreshTimeSensitiveUI();
+      if (!document.hidden) {
+        refreshTimeSensitiveUI();
+        syncRestTimerFromClock();
+      }
     });
-    window.addEventListener('focus', refreshTimeSensitiveUI);
+    window.addEventListener('focus', () => {
+      refreshTimeSensitiveUI();
+      syncRestTimerFromClock();
+    });
     if (!state.profile.onboardingDone) {
       showOnboarding();
     }

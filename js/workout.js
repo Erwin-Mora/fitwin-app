@@ -1,8 +1,9 @@
 /* FITWIN v3.9.0 - js/workout.js (Capa 5: pestaña Entreno — fuerza, unilateral, temporizador, cardio, grupos y técnica) */
 import {
   ROUTINES, EXERCISE_CATALOG, MUSCLE_LABELS, GROUP_PRESETS,
-  CARDIO_ACTIVITIES, CARDIO_INTENSITY_LABELS, icon, normalizeRoutineId
+  CARDIO_ACTIVITIES, CARDIO_INTENSITY_LABELS, TIMER_SOUNDS, icon, normalizeRoutineId
 } from './constants.js';
+import { getCustomTimerAudio } from './storage-db.js';
 import {
   uid, normalizeText, toLocalISODate, formatDateMedium, formatDateShort,
   formatWeekdayDayMonth, formatMMSS, parseDecimal, fmtNum, escapeHtml, clamp,
@@ -18,6 +19,7 @@ import {
   setActiveTrainMode, setActiveCardioIntensity, setEditCardioIntensity,
   setActiveTechniqueExerciseId, setTrainGroupFilter, setSelectedCalendarDate,
   setLastExerciseMismatchKey, saveState, saveNavState, getGroupById,
+  getEffectiveRoutine, getPlannedWorkoutTargetForDate, reconcileWorkoutDateStatus,
   computeDraftSetVolumeKg, getWorkoutProgressForDate, getTodayRoutineSessionInfo,
   buildRoutineTemplate, replaceTemplateWithRoutine, requestRoutineSwitch, hooks
 } from './state.js';
@@ -78,28 +80,139 @@ export function startTechAnim() {
 
 
 // ==========================================================
-// CRONÓMETRO DE DESCANSO (compacto sticky con -15s / +15s)
+// CRONÓMETRO DE DESCANSO (reloj real Date.now + 12 tonos Web Audio + audio propio)
 // ==========================================================
+let sharedAudioCtx = null;
+let rgEditingDayIdx = null;
+let rgAddingExDayIdx = null;
+let rgExSearchQuery = '';
+
+function getAudioContext() {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+  if (sharedAudioCtx.state === 'suspended') {
+    sharedAudioCtx.resume().catch(() => { /* ignorar */ });
+  }
+  return sharedAudioCtx;
+}
+
+function scheduleTone(ctx, { freq = 784, endFreq = null, delay = 0, dur = 0.18, vol = 0.18, type = 'sine' }) {
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  const t0 = ctx.currentTime + delay;
+  osc.frequency.setValueAtTime(freq, t0);
+  if (endFreq && endFreq !== freq) {
+    osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t0 + dur);
+  }
+  gain.gain.setValueAtTime(0.001, t0);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.002, vol), t0 + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.02);
+}
+
+export function playSynthesizedTone(soundId = 'classic') {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    switch (soundId) {
+      case 'gym_bell':
+        scheduleTone(ctx, { freq: 988, delay: 0, dur: 0.75, vol: 0.22, type: 'triangle' });
+        scheduleTone(ctx, { freq: 1976, delay: 0, dur: 0.55, vol: 0.09, type: 'sine' });
+        break;
+      case 'double_beep':
+        scheduleTone(ctx, { freq: 880, delay: 0, dur: 0.11, vol: 0.18, type: 'square' });
+        scheduleTone(ctx, { freq: 880, delay: 0.16, dur: 0.11, vol: 0.18, type: 'square' });
+        break;
+      case 'soft_gong':
+        scheduleTone(ctx, { freq: 220, endFreq: 212, delay: 0, dur: 1.0, vol: 0.24, type: 'sine' });
+        scheduleTone(ctx, { freq: 330, delay: 0.01, dur: 0.85, vol: 0.1, type: 'triangle' });
+        break;
+      case 'short_whistle':
+        scheduleTone(ctx, { freq: 1950, endFreq: 2250, delay: 0, dur: 0.12, vol: 0.12, type: 'sine' });
+        scheduleTone(ctx, { freq: 2250, endFreq: 1850, delay: 0.12, dur: 0.16, vol: 0.11, type: 'sine' });
+        break;
+      case 'marimba':
+        scheduleTone(ctx, { freq: 523, delay: 0, dur: 0.18, vol: 0.2, type: 'sine' });
+        scheduleTone(ctx, { freq: 659, delay: 0.11, dur: 0.18, vol: 0.2, type: 'sine' });
+        scheduleTone(ctx, { freq: 784, delay: 0.22, dur: 0.26, vol: 0.22, type: 'sine' });
+        break;
+      case 'digital_pulse':
+        [0, 0.1, 0.2].forEach((d) => scheduleTone(ctx, { freq: 1046, delay: d, dur: 0.07, vol: 0.15, type: 'square' }));
+        break;
+      case 'rising_chord':
+        scheduleTone(ctx, { freq: 440, delay: 0, dur: 0.45, vol: 0.14, type: 'triangle' });
+        scheduleTone(ctx, { freq: 554, delay: 0.08, dur: 0.45, vol: 0.14, type: 'triangle' });
+        scheduleTone(ctx, { freq: 659, delay: 0.16, dur: 0.5, vol: 0.16, type: 'triangle' });
+        break;
+      case 'soft_alert':
+        scheduleTone(ctx, { freq: 587, delay: 0, dur: 0.22, vol: 0.16, type: 'sine' });
+        scheduleTone(ctx, { freq: 740, delay: 0.24, dur: 0.28, vol: 0.16, type: 'sine' });
+        break;
+      case 'sport_chrono':
+        scheduleTone(ctx, { freq: 1200, delay: 0, dur: 0.09, vol: 0.16, type: 'sawtooth' });
+        scheduleTone(ctx, { freq: 1200, delay: 0.14, dur: 0.09, vol: 0.16, type: 'sawtooth' });
+        scheduleTone(ctx, { freq: 1600, delay: 0.28, dur: 0.22, vol: 0.18, type: 'sawtooth' });
+        break;
+      case 'double_bell':
+        scheduleTone(ctx, { freq: 1046, delay: 0, dur: 0.42, vol: 0.19, type: 'triangle' });
+        scheduleTone(ctx, { freq: 1046, delay: 0.34, dur: 0.52, vol: 0.19, type: 'triangle' });
+        break;
+      case 'minimal_echo':
+        scheduleTone(ctx, { freq: 698, delay: 0, dur: 0.24, vol: 0.18, type: 'sine' });
+        scheduleTone(ctx, { freq: 698, delay: 0.26, dur: 0.22, vol: 0.09, type: 'sine' });
+        scheduleTone(ctx, { freq: 698, delay: 0.5, dur: 0.2, vol: 0.04, type: 'sine' });
+        break;
+      case 'classic':
+      default:
+        scheduleTone(ctx, { freq: 784, delay: 0, dur: 0.18, vol: 0.18, type: 'sine' });
+        scheduleTone(ctx, { freq: 988, delay: 0.22, dur: 0.2, vol: 0.2, type: 'sine' });
+        break;
+    }
+  } catch (_err) { /* ignorar */ }
+}
+
+export async function playTimerSound(soundIdOverride = null) {
+  const target = soundIdOverride || state.settings?.timerSound || 'classic';
+  if (target === 'custom') {
+    try {
+      const rec = await getCustomTimerAudio();
+      if (rec && rec.dataUrl) {
+        const audio = new Audio(rec.dataUrl);
+        await audio.play();
+        return;
+      }
+    } catch (_err) {
+      // Fallback silencioso a tono clásico si falla reproducción
+    }
+    playSynthesizedTone('classic');
+    return;
+  }
+  playSynthesizedTone(target);
+}
 
 export function playBeep() {
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    [0, 0.22].forEach((delay, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = i === 0 ? 784 : 988;
-      gain.gain.setValueAtTime(0.001, ctx.currentTime + delay);
-      gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + delay + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.18);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(ctx.currentTime + delay);
-      osc.stop(ctx.currentTime + delay + 0.2);
-    });
-  } catch (_err) { /* ignorar */ }
+  playTimerSound();
+}
+
+export function syncRestTimerFromClock() {
+  if (!restTimer.running || !restTimer.endAt) return;
+  const left = (restTimer.endAt - Date.now()) / 1000;
+  if (left <= 0) {
+    restTimer.remaining = 0;
+    restTimer.running = false;
+    restTimer.endAt = null;
+    stopTimerInterval();
+    updateTimerUI();
+    onRestTimerComplete();
+  } else {
+    restTimer.remaining = left;
+    updateTimerUI();
+  }
 }
 
 export function updateTimerUI() {
@@ -109,7 +222,8 @@ export function updateTimerUI() {
   const toggleBtn = document.getElementById('btn-timer-toggle');
   const autoCheck = document.getElementById('auto-rest');
 
-  if (timeEl) timeEl.textContent = formatMMSS(restTimer.remaining);
+  const formatted = formatMMSS(restTimer.remaining);
+  if (timeEl) timeEl.textContent = formatted;
   if (card) card.classList.toggle('is-running', restTimer.running);
   if (toggleBtn) toggleBtn.textContent = restTimer.running ? 'Pausar' : 'Iniciar';
   if (autoCheck) autoCheck.checked = Boolean(state.settings.autoRestTimer);
@@ -120,6 +234,23 @@ export function updateTimerUI() {
   document.querySelectorAll('.preset-btn').forEach((btn) => {
     btn.classList.toggle('is-active', Number(btn.dataset.preset) === restTimer.preset);
   });
+
+  // Mini-barra flotante interna fuera de la pestaña Entreno
+  const floatPill = document.getElementById('floating-rest-pill');
+  const floatTime = document.getElementById('float-timer-time');
+  const floatToggle = document.getElementById('btn-float-timer-toggle');
+  if (floatPill) {
+    const isPartiallyElapsed = restTimer.remaining > 0 && restTimer.remaining < restTimer.total - 0.1;
+    const showPill = activeTab !== 'entrenar' && (restTimer.running || isPartiallyElapsed);
+    floatPill.hidden = !showPill;
+    floatPill.classList.toggle('is-paused', !restTimer.running);
+    if (floatTime) floatTime.textContent = formatted;
+    if (floatToggle) {
+      floatToggle.innerHTML = restTimer.running
+        ? '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>'
+        : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+    }
+  }
 }
 
 export function stopTimerInterval() {
@@ -182,9 +313,17 @@ export function onRestTimerComplete() {
     card.classList.add('is-finished');
   }
   if (navigator.vibrate) {
-    try { navigator.vibrate([120, 80, 120]); } catch (_err) { /* ignorar */ }
+    try { navigator.vibrate([140, 80, 140]); } catch (_err) { /* ignorar */ }
   }
-  playBeep();
+  playTimerSound();
+  if (state.settings?.timerNotify && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    try {
+      new Notification('FITWIN · Descanso terminado', {
+        body: 'Listo para tu siguiente serie.',
+        icon: './icon-fw-192.png'
+      });
+    } catch (_err) { /* ignorar si el navegador no soporta */ }
+  }
   showToast('Descanso terminado');
 }
 
@@ -286,16 +425,32 @@ export function updateTrainSummaryBars() {
 
   const word = completedSets === 1 ? 'serie' : 'series';
   const prog = getWorkoutProgressForDate(dateStr);
-  const stateTxt = prog.status === 'completed'
-    ? ' · Completado'
-    : (prog.status === 'in_progress' ? ` · ${prog.totalSets}/${prog.plannedSets} plan` : '');
-  document.getElementById('train-summary-text').textContent = `${completedSets} ${word} en borrador · ${formatVolume(totalVolKg)}${stateTxt}`;
+  const planTarget = getPlannedWorkoutTargetForDate(dateStr);
+  let summaryText = '';
+  if (prog.status === 'completed' && prog.savedSets > 0) {
+    const savedVol = state.sessions
+      .filter((s) => s.date === dateStr)
+      .reduce((acc, s) => acc + (s.entries || []).reduce((ea, en) => ea + (en.sets || []).reduce((sa, st) => {
+        if (st.unilateral) return sa + ((Number(st.weightLeft) || 0) * (Number(st.repsLeft) || 0)) + ((Number(st.weightRight) || 0) * (Number(st.repsRight) || 0));
+        return sa + ((Number(st.weight) || 0) * (Number(st.reps) || 0));
+      }, 0), 0), 0);
+    summaryText = `Sesión completada · ${prog.savedSets} ${prog.savedSets === 1 ? 'serie' : 'series'} · ${formatVolume(savedVol + totalVolKg)}`;
+  } else if (completedSets > 0) {
+    summaryText = `${completedSets} ${word} marcadas · ${formatVolume(totalVolKg)}`;
+  } else if (prog.savedSets > 0) {
+    summaryText = `En progreso · ${prog.savedSets} / ${prog.plannedSets} series guardadas`;
+  } else {
+    summaryText = planTarget.dayTitle
+      ? `${planTarget.dayTitle} · 0 / ${planTarget.plannedSets} series del plan`
+      : (isToday ? 'Sin series registradas hoy' : 'Sin series registradas en esta fecha');
+  }
+  document.getElementById('train-summary-text').textContent = summaryText;
   document.getElementById('save-bar-sets').textContent = `${completedSets} ${word} marcadas`;
   document.getElementById('save-bar-vol').textContent = `${formatVolume(totalVolKg)} volumen`;
 
   const finishBtn = document.getElementById('btn-finish-workout');
   if (finishBtn) {
-    const isDone = prog.status === 'completed';
+    const isDone = prog.status === 'completed' && prog.savedSets > 0;
     finishBtn.classList.toggle('is-completed', isDone);
     const labelSpan = finishBtn.querySelector('span');
     if (labelSpan) labelSpan.textContent = isDone ? 'Entreno finalizado' : 'Finalizar entreno';
@@ -312,40 +467,112 @@ export function renderRoutineSelector() {
   syncCustomSelect(sel);
 }
 
-export function openRoutineGuideModal() {
-  const r = ROUTINES[normalizeRoutineId(state.settings.activeRoutine)] || ROUTINES.ppl_ul;
+function ensureEditableCustomRoutine(routineId) {
+  const id = normalizeRoutineId(routineId);
+  const base = ROUTINES[id] || ROUTINES.ppl_ul;
+  if (!state.customRoutines) state.customRoutines = {};
+  if (!state.customRoutines[base.id]) {
+    state.customRoutines[base.id] = {
+      week: base.week.map((w) => ({ ...w })),
+      days: base.days.map((d) => ({
+        title: d.title,
+        weekIndices: Array.isArray(d.weekIndices) ? [...d.weekIndices] : [],
+        items: d.items.map((it) => ({ ...it }))
+      }))
+    };
+  }
+  return state.customRoutines[base.id];
+}
+
+function renderRoutineGuideBody() {
+  const r = getEffectiveRoutine(state.settings.activeRoutine);
   document.getElementById('modal-routine-guide-title').textContent = `Guía: ${r.name}`;
 
-  const weekHtml = r.week.map((d) => `
-    <div class="rw-day ${d.isRest ? '' : 'is-work'}">
+  const editedBarHtml = r.isEdited ? `
+    <div class="rg-edited-bar">
+      <span class="rg-edited-badge">Editada</span>
+      <button type="button" class="btn btn-secondary btn-xs" id="btn-restore-routine">Restaurar original</button>
+    </div>
+  ` : '';
+
+  const weekHtml = r.week.map((d, idx) => `
+    <button type="button" class="rw-day is-btn ${d.isRest ? '' : 'is-work'} ${rgEditingDayIdx === idx ? 'is-editing' : ''}" data-rg-day-idx="${idx}" aria-pressed="${rgEditingDayIdx === idx}">
       <strong>${escapeHtml(d.day)}</strong>
       <span>${escapeHtml(d.label)}</span>
-    </div>
+    </button>
   `).join('');
 
+  let dayEditorHtml = '';
+  if (rgEditingDayIdx !== null && r.week[rgEditingDayIdx] && r.days.length > 0) {
+    const slot = r.week[rgEditingDayIdx];
+    const opts = [
+      ...r.days.map((d) => ({ label: d.title, isRest: false })),
+      { label: 'Libre', isRest: true }
+    ];
+    dayEditorHtml = `
+      <div class="rg-day-editor" id="rg-day-editor">
+        <div class="rg-day-editor-head">
+          <span>Asignar ${escapeHtml(slot.day)}</span>
+          <button type="button" class="icon-btn-tiny" data-rg-close-day aria-label="Cerrar selector">${icon('close', 14)}</button>
+        </div>
+        <div class="rg-day-options">
+          ${opts.map((opt) => {
+            const active = (opt.isRest && slot.isRest) || (!opt.isRest && !slot.isRest && normalizeText(slot.label) === normalizeText(opt.label));
+            return `<button type="button" class="rg-day-opt-btn ${active ? 'is-active' : ''}" data-rg-assign-label="${escapeHtml(opt.label)}" data-rg-assign-rest="${opt.isRest ? '1' : '0'}">${escapeHtml(opt.label)}</button>`;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
   const daysHtml = r.days.length
-    ? r.days.map((day) => `
+    ? r.days.map((day, dIdx) => {
+        const pickerOpen = rgAddingExDayIdx === dIdx;
+        const qNorm = normalizeText(rgExSearchQuery);
+        const catMatches = pickerOpen
+          ? CATALOG_LIST.filter((c) => !qNorm || normalizeText(c.name).includes(qNorm) || normalizeText(MUSCLE_LABELS[c.muscleKey] || '').includes(qNorm)).slice(0, 12)
+          : [];
+        return `
         <div class="routine-day-block">
           <h4>
             <span>${escapeHtml(day.title)}</span>
             <span class="routine-day-count">${day.items.length} ejercicios</span>
           </h4>
-          ${day.items.map((it) => `
+          ${day.items.map((it, iIdx) => `
             <div class="routine-day-item">
               <span class="routine-item-info">
                 <span>${escapeHtml(it.name)}</span>
                 <span class="routine-item-type">${escapeHtml(MUSCLE_LABELS[it.muscle] || '')}${it.type ? ` · ${escapeHtml(it.type)}` : ''}</span>
               </span>
-              <strong>${it.sets} × ${escapeHtml(it.reps)}</strong>
+              <span class="routine-item-right">
+                <strong>${it.sets} × ${escapeHtml(it.reps)}</strong>
+                <button type="button" class="icon-btn-tiny danger" data-rg-remove-ex="${dIdx}:${iIdx}" aria-label="Quitar ${escapeHtml(it.name)}" title="Quitar">${icon('trash', 13)}</button>
+              </span>
             </div>
           `).join('')}
+          <button type="button" class="text-action-btn" data-rg-add-ex="${dIdx}" style="margin-top:6px;">${pickerOpen ? 'Cerrar buscador' : '+ Añadir ejercicio'}</button>
+          ${pickerOpen ? `
+            <div class="rg-ex-picker">
+              <input type="search" class="input" id="rg-ex-search-input" value="${escapeHtml(rgExSearchQuery)}" placeholder="Buscar ejercicio del catálogo..." autocomplete="off">
+              <div class="rg-ex-picker-list">
+                ${catMatches.length ? catMatches.map((c) => `
+                  <button type="button" class="rg-ex-pick-btn" data-rg-pick-ex="${dIdx}" data-rg-pick-id="${escapeHtml(c.id)}">
+                    <strong>${escapeHtml(c.name)}</strong>
+                    <span>${escapeHtml(MUSCLE_LABELS[c.muscleKey] || '')}</span>
+                  </button>
+                `).join('') : '<span class="muted-text" style="font-size:0.74rem;padding:4px;">Sin coincidencias.</span>'}
+              </div>
+            </div>
+          ` : ''}
         </div>
-      `).join('')
+      `;
+      }).join('')
     : '<p class="muted-text">En modo personalizado puedes crear tus propios grupos, series y repeticiones objetivo.</p>';
 
   const freqText = r.daysPerWeek > 0 ? `${r.daysPerWeek} días/sem · ${r.frequency}` : 'Flexible';
 
   document.getElementById('routine-guide-body').innerHTML = `
+    ${editedBarHtml}
     <p class="modal-text">${escapeHtml(r.summary)}</p>
     <div class="guide-meta-list">
       <div class="guide-meta-item"><span>Frecuencia</span><strong>${escapeHtml(freqText)}</strong></div>
@@ -355,15 +582,22 @@ export function openRoutineGuideModal() {
     </div>
     ${r.highlightNote ? `<div class="guide-highlight-note">${escapeHtml(r.highlightNote)}</div>` : ''}
     <div>
-      <h3 class="settings-section-title" style="margin-bottom:7px;">Calendario semanal ilustrativo</h3>
+      <h3 class="settings-section-title" style="margin-bottom:7px;">Calendario semanal (toca un día para cambiar)</h3>
       <div class="routine-week-grid">${weekHtml}</div>
+      ${dayEditorHtml}
     </div>
     <div class="stack-sm">
       <h3 class="settings-section-title">Sesiones y ejercicios recomendados</h3>
       ${daysHtml}
     </div>
   `;
+}
 
+export function openRoutineGuideModal() {
+  rgEditingDayIdx = null;
+  rgAddingExDayIdx = null;
+  rgExSearchQuery = '';
+  renderRoutineGuideBody();
   document.getElementById('routine-load-exercises').checked = false;
   openDialog('modal-routine-guide');
 }
@@ -649,11 +883,12 @@ export function renderTrainView() {
           ? `data-prev-uni="1" data-prev-wl="${escapeHtml(String(prev.weightLeft || 0))}" data-prev-rl="${escapeHtml(String(prev.repsLeft || 0))}" data-prev-wr="${escapeHtml(String(prev.weightRight || 0))}" data-prev-rr="${escapeHtml(String(prev.repsRight || 0))}"`
           : `data-prev-weight-kg="${hasPrevBi ? escapeHtml(String(prev.weight)) : ''}" data-prev-reps="${hasPrevBi ? escapeHtml(fmtNum(prev.reps, 0)) : ''}"`;
 
+        const repeatIcon = hasPrev ? '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>' : '';
         return `
           <div class="set-row is-unilateral ${s.done ? 'is-done' : ''}" data-ex-id="${escapeHtml(ex.id)}" data-set-idx="${idx}">
             <div class="uni-set-top">
               <span class="uni-set-label">Serie ${idx + 1}</span>
-              <button type="button" class="prev-btn" data-action="copy-prev" ${prevAttrs} ${hasPrev ? 'title="Toca para copiar el registro previo"' : 'disabled'}>${escapeHtml(prevLabel)}</button>
+              <button type="button" class="prev-btn ${hasPrev ? 'is-tappable' : ''}" data-action="copy-prev" ${prevAttrs} ${hasPrev ? 'title="Toca para copiar el registro previo"' : 'disabled'}>${repeatIcon}<span>${escapeHtml(prevLabel)}</span></button>
             </div>
             <div class="uni-side-grid">
               <span class="uni-side-pill">Izq</span>
@@ -691,12 +926,12 @@ export function renderTrainView() {
             <span class="set-index">${idx + 1}</span>
             <button
               type="button"
-              class="prev-btn"
+              class="prev-btn ${hasPrev ? 'is-tappable' : ''}"
               data-action="copy-prev"
               data-prev-weight-kg="${hasPrev ? escapeHtml(String(prev.weight)) : ''}"
               data-prev-reps="${hasPrev ? escapeHtml(fmtNum(prev.reps, 0)) : ''}"
               ${hasPrev ? 'title="Toca para copiar el registro previo"' : 'disabled'}
-            >${escapeHtml(prevLabel)}</button>
+            >${hasPrev ? '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>' : ''}<span>${escapeHtml(prevLabel)}</span></button>
             <input type="number" inputmode="decimal" step="0.5" min="0" class="set-input" data-field="weight" value="${escapeHtml(displayW)}" placeholder="0" aria-label="Peso en ${unitLabel()}, serie ${idx + 1}">
             <input type="number" inputmode="numeric" step="1" min="0" data-int class="set-input" data-field="reps" value="${escapeHtml(displayR)}" placeholder="0" aria-label="Repeticiones, serie ${idx + 1}">
             <input type="number" inputmode="numeric" step="1" min="0" data-int class="set-input" data-field="rir" value="${escapeHtml(displayRir)}" placeholder="0" aria-label="RIR, serie ${idx + 1}">
@@ -781,10 +1016,17 @@ export function saveCurrentSession(finalize = false) {
 
   for (const [exerciseId, sets] of Object.entries(state.draft.setsByExercise)) {
     if (!Array.isArray(sets)) continue;
-    const doneSets = sets.filter((s) => s.done);
+    const ex = state.exercises.find((e) => e.id === exerciseId);
+    const isUni = Boolean(ex && ex.unilateral);
+    const doneSets = sets.filter((s) => {
+      if (!s.done) return false;
+      if (isUni) {
+        return (Number(s.repsLeft) > 0) || (Number(s.repsRight) > 0);
+      }
+      return Number(s.reps) > 0;
+    });
     if (!doneSets.length) continue;
 
-    const ex = state.exercises.find((e) => e.id === exerciseId);
     const grp = ex ? getGroupById(ex.groupId) : null;
 
     entries.push({
@@ -828,49 +1070,43 @@ export function saveCurrentSession(finalize = false) {
   }
 
   const sessionDate = state.draft.date || toLocalISODate();
-  const existingOnDate = state.sessions.filter((s) => s.date === sessionDate);
 
-  if (!entries.length && !finalize) {
-    showToast('Marca al menos una serie completada para guardar', true);
+  // Validación estricta: ni Guardar avance ni Finalizar entreno permiten guardar 0 series válidas
+  if (!entries.length) {
+    showToast('Marca al menos una serie antes de guardar', true);
     return;
   }
 
-  if (!entries.length && finalize && !existingOnDate.length) {
-    showToast('Completa al menos una serie antes de finalizar el entreno', true);
-    return;
-  }
-
-  if (entries.length) {
-    state.sessions.push({
-      id: uid('ses'),
-      date: sessionDate,
-      createdAt: Date.now(),
-      completed: finalize,
-      entries
-    });
-    savedExIds.forEach((id) => delete state.draft.setsByExercise[id]);
-  }
+  state.sessions.push({
+    id: uid('ses'),
+    date: sessionDate,
+    createdAt: Date.now(),
+    completed: Boolean(finalize),
+    entries
+  });
+  savedExIds.forEach((id) => delete state.draft.setsByExercise[id]);
 
   if (!state.completedWorkoutDates) state.completedWorkoutDates = {};
-  const progAfter = getWorkoutProgressForDate(sessionDate);
-  if (finalize || progAfter.status === 'completed') {
+  if (finalize) {
     state.completedWorkoutDates[sessionDate] = true;
     state.sessions.forEach((s) => {
       if (s.date === sessionDate) s.completed = true;
     });
   }
+  reconcileWorkoutDateStatus(sessionDate);
 
   saveState();
   setSelectedCalendarDate(sessionDate);
   const totalSets = entries.reduce((acc, en) => acc + en.sets.length, 0);
-  hooks.refreshAll();
+  const progAfter = getWorkoutProgressForDate(sessionDate);
+  hooks.syncWorkoutViews();
 
   if (finalize) {
     showToast('Entreno finalizado y guardado');
   } else if (progAfter.status === 'completed') {
-    showToast(`Registro guardado · Entreno completado (${totalSets} series)`);
+    showToast(`Avance guardado · Entreno completado (${totalSets} series)`);
   } else {
-    showToast(`Registro guardado · En progreso (${progAfter.totalSets}/${progAfter.plannedSets} series)`);
+    showToast(`Avance guardado · En progreso (${progAfter.savedSets}/${progAfter.plannedSets} series)`);
   }
 }
 
@@ -1712,6 +1948,119 @@ export function bindWorkoutEvents() {
 
   document.getElementById('btn-save-session').addEventListener('click', () => saveCurrentSession(false));
   document.getElementById('btn-finish-workout').addEventListener('click', () => saveCurrentSession(true));
+
+  // --- Guía de rutina editable (días semanales y ejercicios) ---
+  const rgBody = document.getElementById('routine-guide-body');
+  if (rgBody) {
+    rgBody.addEventListener('click', (e) => {
+      const rId = normalizeRoutineId(state.settings.activeRoutine);
+      if (e.target.closest('#btn-restore-routine')) {
+        if (state.customRoutines) delete state.customRoutines[rId];
+        rgEditingDayIdx = null;
+        rgAddingExDayIdx = null;
+        rgExSearchQuery = '';
+        saveState();
+        renderRoutineGuideBody();
+        hooks.syncWorkoutViews();
+        showToast('Rutina restaurada a la plantilla original');
+        return;
+      }
+      const dayBtn = e.target.closest('[data-rg-day-idx]');
+      if (dayBtn) {
+        const idx = Number(dayBtn.dataset.rgDayIdx);
+        rgEditingDayIdx = rgEditingDayIdx === idx ? null : idx;
+        renderRoutineGuideBody();
+        return;
+      }
+      if (e.target.closest('[data-rg-close-day]')) {
+        rgEditingDayIdx = null;
+        renderRoutineGuideBody();
+        return;
+      }
+      const assignBtn = e.target.closest('[data-rg-assign-label]');
+      if (assignBtn && rgEditingDayIdx !== null) {
+        const custom = ensureEditableCustomRoutine(rId);
+        const isRest = assignBtn.dataset.rgAssignRest === '1';
+        const label = assignBtn.dataset.rgAssignLabel;
+        custom.week[rgEditingDayIdx] = {
+          ...custom.week[rgEditingDayIdx],
+          label: isRest ? 'Libre' : label,
+          isRest
+        };
+        custom.days.forEach((d) => {
+          const tNorm = normalizeText(d.title);
+          d.weekIndices = [];
+          custom.week.forEach((w, wIdx) => {
+            if (!w.isRest && normalizeText(w.label) === tNorm) d.weekIndices.push(wIdx);
+          });
+        });
+        rgEditingDayIdx = null;
+        saveState();
+        renderRoutineGuideBody();
+        hooks.syncWorkoutViews();
+        showToast('Calendario semanal actualizado');
+        return;
+      }
+      const rmBtn = e.target.closest('[data-rg-remove-ex]');
+      if (rmBtn) {
+        const [dIdx, iIdx] = rmBtn.dataset.rgRemoveEx.split(':').map(Number);
+        const custom = ensureEditableCustomRoutine(rId);
+        if (custom.days[dIdx]?.items?.[iIdx]) {
+          custom.days[dIdx].items.splice(iIdx, 1);
+          saveState();
+          renderRoutineGuideBody();
+          hooks.syncWorkoutViews();
+          showToast('Ejercicio quitado de la sesión');
+        }
+        return;
+      }
+      const addToggle = e.target.closest('[data-rg-add-ex]');
+      if (addToggle) {
+        const dIdx = Number(addToggle.dataset.rgAddEx);
+        rgAddingExDayIdx = rgAddingExDayIdx === dIdx ? null : dIdx;
+        rgExSearchQuery = '';
+        renderRoutineGuideBody();
+        return;
+      }
+      const pickBtn = e.target.closest('[data-rg-pick-ex]');
+      if (pickBtn) {
+        const dIdx = Number(pickBtn.dataset.rgPickEx);
+        const cat = CATALOG_BY_ID.get(pickBtn.dataset.rgPickId);
+        if (!cat) return;
+        const custom = ensureEditableCustomRoutine(rId);
+        const base = ROUTINES[rId] || ROUTINES.ppl_ul;
+        if (custom.days[dIdx]) {
+          custom.days[dIdx].items.push({
+            name: cat.name,
+            muscle: cat.muscleKey,
+            sets: base.sets || 3,
+            reps: base.reps === '6-10 / 8-15' ? '8-12' : (base.reps || '8-12'),
+            type: ''
+          });
+          rgAddingExDayIdx = null;
+          rgExSearchQuery = '';
+          saveState();
+          renderRoutineGuideBody();
+          hooks.syncWorkoutViews();
+          showToast('Ejercicio añadido a la sesión');
+        }
+      }
+    });
+    rgBody.addEventListener('input', (e) => {
+      if (e.target.id !== 'rg-ex-search-input') return;
+      rgExSearchQuery = e.target.value;
+      const listEl = rgBody.querySelector('.rg-ex-picker-list');
+      if (!listEl || rgAddingExDayIdx === null) return;
+      const qNorm = normalizeText(rgExSearchQuery);
+      const matches = CATALOG_LIST.filter((c) => !qNorm || normalizeText(c.name).includes(qNorm) || normalizeText(MUSCLE_LABELS[c.muscleKey] || '').includes(qNorm)).slice(0, 12);
+      listEl.innerHTML = matches.length ? matches.map((c) => `
+        <button type="button" class="rg-ex-pick-btn" data-rg-pick-ex="${rgAddingExDayIdx}" data-rg-pick-id="${escapeHtml(c.id)}">
+          <strong>${escapeHtml(c.name)}</strong>
+          <span>${escapeHtml(MUSCLE_LABELS[c.muscleKey] || '')}</span>
+        </button>
+      `).join('') : '<span class="muted-text" style="font-size:0.74rem;padding:4px;">Sin coincidencias.</span>';
+    });
+  }
 
   // --- Modal Técnica ---
   document.getElementById('btn-tech-play-toggle').addEventListener('click', () => {

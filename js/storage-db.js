@@ -1,8 +1,9 @@
-/* FITWIN v3.9.0 - js/storage-db.js (Capa 1: IndexedDB para fotos de progreso) */
+/* FITWIN v3.9.6 - js/storage-db.js (Capa 1: IndexedDB para fotos de progreso y audio propio del temporizador) */
 
-// -------------------- Fotos de progreso (IndexedDB) --------------------
+// -------------------- Fotos de progreso y audio propio (IndexedDB v2) --------------------
 export const PHOTOS_DB_NAME = 'fitwin_photos_db';
 export const PHOTOS_STORE_NAME = 'progress_photos';
+export const AUDIO_STORE_NAME = 'custom_audio';
 export let photosDbPromise = null;
 
 export function openPhotosDB() {
@@ -12,11 +13,14 @@ export function openPhotosDB() {
       reject(new Error('IndexedDB no disponible'));
       return;
     }
-    const req = indexedDB.open(PHOTOS_DB_NAME, 1);
+    const req = indexedDB.open(PHOTOS_DB_NAME, 2);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(PHOTOS_STORE_NAME)) {
         db.createObjectStore(PHOTOS_STORE_NAME, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(AUDIO_STORE_NAME)) {
+        db.createObjectStore(AUDIO_STORE_NAME, { keyPath: 'id' });
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -70,6 +74,44 @@ export async function clearProgressPhotos() {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(PHOTOS_STORE_NAME, 'readwrite');
     tx.objectStore(PHOTOS_STORE_NAME).clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+// -------------------- Audio personalizado del temporizador (IndexedDB) --------------------
+export async function saveCustomTimerAudio({ name, mimeType, dataUrl }) {
+  const db = await openPhotosDB();
+  const record = {
+    id: 'timer_sound',
+    name: String(name || 'Audio personalizado').slice(0, 80),
+    mimeType: String(mimeType || 'audio/mpeg'),
+    dataUrl: String(dataUrl || ''),
+    updatedAt: Date.now()
+  };
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(AUDIO_STORE_NAME, 'readwrite');
+    tx.objectStore(AUDIO_STORE_NAME).put(record);
+    tx.oncomplete = () => resolve(record);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function getCustomTimerAudio() {
+  const db = await openPhotosDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(AUDIO_STORE_NAME, 'readonly');
+    const req = tx.objectStore(AUDIO_STORE_NAME).get('timer_sound');
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function deleteCustomTimerAudio() {
+  const db = await openPhotosDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(AUDIO_STORE_NAME, 'readwrite');
+    tx.objectStore(AUDIO_STORE_NAME).delete('timer_sound');
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });

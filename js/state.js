@@ -2,7 +2,7 @@
 import {
   STORAGE_KEY, BACKUP_V1_KEY, BACKUP_V2_KEY, CORRUPT_BACKUP_KEY, NAV_STATE_KEY,
   HISTORY_PAGE_SIZE, LB_PER_KG, WEEKDAYS_ES, AVATAR_PRESETS, ROUTINES,
-  FALLBACK_FOOD_DB, CARDIO_ACTIVITIES, MUSCLE_LABELS, normalizeRoutineId
+  FALLBACK_FOOD_DB, CARDIO_ACTIVITIES, MUSCLE_LABELS, TIMER_SOUNDS, normalizeRoutineId
 } from './constants.js';
 import {
   uid, normalizeText, slugify, toLocalISODate, parseISODate, parseDecimal,
@@ -46,11 +46,64 @@ export const hooks = {
   loadProgressPhotos: () => {},
   setTimerPreset: () => {},
   updateTimerUI: () => {},
-  refreshMuscleViews: () => {}
+  refreshMuscleViews: () => {},
+  syncWorkoutViews: () => {},
+  syncTimerPrefsUI: () => {}
 };
+let stateReady = false;
+
+// -------------------- Rutina efectiva (base + ajustes del usuario) --------------------
+export function getEffectiveRoutine(routineId = null) {
+  const fallbackId = stateReady ? state?.settings?.activeRoutine : 'ppl_ul';
+  const id = normalizeRoutineId(routineId || fallbackId);
+  const base = ROUTINES[id] || ROUTINES.ppl_ul;
+  const custom = stateReady && state?.customRoutines && state.customRoutines[base.id];
+  if (!custom || typeof custom !== 'object') {
+    return { ...base, isEdited: false };
+  }
+  const week = Array.isArray(custom.week) && custom.week.length === 7
+    ? custom.week.map((w, idx) => ({
+        day: base.week[idx]?.day || w.day || '',
+        label: String(w.label || (w.isRest ? 'Libre' : 'Entreno')),
+        isRest: Boolean(w.isRest)
+      }))
+    : base.week.map((w) => ({ ...w }));
+
+  const rawDays = Array.isArray(custom.days) ? custom.days : base.days;
+  const days = rawDays.map((d) => {
+    const titleNorm = normalizeText(d.title || '');
+    const matchedWeekIdx = [];
+    week.forEach((w, idx) => {
+      if (!w.isRest && normalizeText(w.label) === titleNorm) matchedWeekIdx.push(idx);
+    });
+    return {
+      title: String(d.title || 'Sesión'),
+      weekIndices: matchedWeekIdx,
+      items: Array.isArray(d.items)
+        ? d.items.map((it) => ({
+            name: String(it.name || 'Ejercicio'),
+            muscle: resolveCanonicalMuscleKey(it.muscle || 'fullbody'),
+            sets: Math.max(1, Number(it.sets) || base.sets || 2),
+            reps: String(it.reps || base.reps || '8-12'),
+            type: it.type ? String(it.type) : ''
+          }))
+        : []
+    };
+  });
+
+  const activeDaysCount = week.filter((w) => !w.isRest).length;
+  return {
+    ...base,
+    week,
+    days,
+    daysPerWeek: activeDaysCount,
+    isEdited: true
+  };
+}
+
 // -------------------- Construcción limpia de plantilla según rutina --------------------
 export function buildRoutineTemplate(routineId) {
-  const r = ROUTINES[normalizeRoutineId(routineId)] || ROUTINES.ppl_ul;
+  const r = getEffectiveRoutine(routineId);
   const sourceDays = r.days.length > 0 ? r.days : ROUTINES.ppl_ul.days;
   const groupByMuscle = new Map();
   const groups = [];
@@ -162,7 +215,10 @@ export function createDefaultState() {
       restPreset: ROUTINES[defaultRoutineId].rest,
       activeRoutine: defaultRoutineId,
       weeklyGoal: null,
-      waterGoalMl: 2500
+      waterGoalMl: 2500,
+      timerSound: 'classic',
+      timerCustomSoundName: '',
+      timerNotify: false
     },
     profile: {
       name: '',
@@ -199,7 +255,8 @@ export function createDefaultState() {
       { id: 'fav_yogur', name: 'Yogurt griego con fruta', kcal: 260, protein: 20, carbs: 28, fat: 6 }
     ],
     customFoods: [],
-    customRecipes: []
+    customRecipes: [],
+    customRoutines: {}
   };
 }
 
@@ -323,13 +380,18 @@ export function sanitizeState(raw) {
   const theme = raw.theme === 'light' ? 'light' : 'dark';
   const rawWg = Number(raw.settings?.weeklyGoal);
   const rawWaterGoal = Number(raw.settings?.waterGoalMl);
+  const validSounds = new Set(TIMER_SOUNDS.map((s) => s.id).concat(['custom']));
+  const rawSound = String(raw.settings?.timerSound || 'classic');
   const settings = {
     unit: raw.settings?.unit === 'lb' ? 'lb' : 'kg',
     autoRestTimer: Boolean(raw.settings?.autoRestTimer),
     restPreset: [60, 90, 120, 180].includes(Number(raw.settings?.restPreset)) ? Number(raw.settings.restPreset) : 90,
     activeRoutine: normalizeRoutineId(raw.settings?.activeRoutine),
     weeklyGoal: Number.isInteger(rawWg) && rawWg >= 1 && rawWg <= 7 ? rawWg : null,
-    waterGoalMl: Number.isFinite(rawWaterGoal) && rawWaterGoal >= 500 ? clamp(Math.round(rawWaterGoal), 500, 8000) : 2500
+    waterGoalMl: Number.isFinite(rawWaterGoal) && rawWaterGoal >= 500 ? clamp(Math.round(rawWaterGoal), 500, 8000) : 2500,
+    timerSound: validSounds.has(rawSound) ? rawSound : 'classic',
+    timerCustomSoundName: typeof raw.settings?.timerCustomSoundName === 'string' ? raw.settings.timerCustomSoundName.trim().slice(0, 80) : '',
+    timerNotify: Boolean(raw.settings?.timerNotify)
   };
 
   const rp = raw.profile || {};
@@ -640,6 +702,43 @@ export function sanitizeState(raw) {
     }
   }
 
+  // Limpiar banderas fantasma en completedWorkoutDates si la fecha no tiene series reales
+  for (const dKey of Object.keys(completedWorkoutDates)) {
+    const hasRealSets = sessions.some((s) => s.date === dKey && Array.isArray(s.entries) && s.entries.some((en) => Array.isArray(en.sets) && en.sets.length > 0));
+    if (!hasRealSets) delete completedWorkoutDates[dKey];
+  }
+
+  const customRoutines = {};
+  if (raw.customRoutines && typeof raw.customRoutines === 'object') {
+    for (const [rKey, rVal] of Object.entries(raw.customRoutines)) {
+      if (!ROUTINES[rKey] || !rVal || typeof rVal !== 'object') continue;
+      const baseR = ROUTINES[rKey];
+      const week = Array.isArray(rVal.week) && rVal.week.length === 7
+        ? rVal.week.map((w, idx) => ({
+            day: baseR.week[idx]?.day || String(w?.day || ''),
+            label: String(w?.label || (w?.isRest ? 'Libre' : 'Entreno')).slice(0, 32),
+            isRest: Boolean(w?.isRest)
+          }))
+        : baseR.week.map((w) => ({ ...w }));
+      const days = Array.isArray(rVal.days)
+        ? rVal.days.map((d) => ({
+            title: String(d?.title || 'Sesión').slice(0, 40),
+            weekIndices: Array.isArray(d?.weekIndices) ? d.weekIndices.filter((n) => Number.isInteger(n) && n >= 0 && n <= 6) : [],
+            items: Array.isArray(d?.items)
+              ? d.items.map((it) => ({
+                  name: String(it?.name || 'Ejercicio').slice(0, 60),
+                  muscle: resolveCanonicalMuscleKey(it?.muscle || 'fullbody'),
+                  sets: clamp(Math.round(Number(it?.sets) || baseR.sets || 2), 1, 10),
+                  reps: String(it?.reps || baseR.reps || '8-12').slice(0, 20),
+                  type: it?.type ? String(it.type).slice(0, 24) : ''
+                }))
+              : []
+          }))
+        : baseR.days.map((d) => ({ ...d, items: d.items.map((it) => ({ ...it })) }));
+      customRoutines[rKey] = { week, days };
+    }
+  }
+
   return {
     version: 3,
     theme,
@@ -657,7 +756,8 @@ export function sanitizeState(raw) {
     waterLogByDate,
     favoriteMeals,
     customFoods,
-    customRecipes
+    customRecipes,
+    customRoutines
   };
 }
 
@@ -706,6 +806,7 @@ export function saveState() {
 
 // -------------------- Estado de UI en memoria --------------------
 export let state = loadState();
+stateReady = true;
 export let activeTab = 'inicio';
 export let activeNutritionTab = 'hoy';
 export let nutritionDate = toLocalISODate();
@@ -858,12 +959,32 @@ export function loadNavState() {
 // ==========================================================
 // ESTADO REAL DEL ENTRENO (Sin iniciar / En progreso / Completado)
 // ==========================================================
+export function reconcileWorkoutDateStatus(dateStr) {
+  if (!dateStr) return;
+  state.sessions = state.sessions
+    .map((s) => {
+      if (s.date !== dateStr) return s;
+      const cleanEntries = Array.isArray(s.entries)
+        ? s.entries.filter((en) => Array.isArray(en.sets) && en.sets.length > 0)
+        : [];
+      return cleanEntries.length ? { ...s, entries: cleanEntries } : null;
+    })
+    .filter(Boolean);
+
+  const hasSavedSets = state.sessions.some(
+    (s) => s.date === dateStr && Array.isArray(s.entries) && s.entries.some((en) => Array.isArray(en.sets) && en.sets.length > 0)
+  );
+  if (!hasSavedSets && state.completedWorkoutDates && state.completedWorkoutDates[dateStr]) {
+    delete state.completedWorkoutDates[dateStr];
+  }
+}
+
 export function getPlannedWorkoutTargetForDate(iso) {
-  const r = ROUTINES[normalizeRoutineId(state.settings.activeRoutine)] || ROUTINES.ppl_ul;
+  const r = getEffectiveRoutine(state.settings.activeRoutine);
   const d = parseISODate(iso);
   const monIdx = (d.getDay() + 6) % 7; // 0 = Lun ... 6 = Dom
 
-  // 1) Si hoy coincide con un día planificado de la rutina activa
+  // 1) Si coincide con un día planificado de la rutina activa (personalizada o base)
   if (r.days && r.days.length > 0) {
     const plannedDay = r.days.find((day) => Array.isArray(day.weekIndices) && day.weekIndices.includes(monIdx));
     if (plannedDay && Array.isArray(plannedDay.items) && plannedDay.items.length > 0) {
@@ -892,50 +1013,18 @@ export function getWorkoutProgressForDate(iso) {
   const completedExIds = new Set();
 
   for (const s of daySessions) {
-    for (const en of s.entries) {
+    for (const en of (s.entries || [])) {
       const cnt = Array.isArray(en.sets) ? en.sets.length : 0;
       savedSets += cnt;
       if (cnt > 0) completedExIds.add(en.exerciseId || en.exerciseName);
     }
   }
 
-  let draftDoneSets = 0;
-  if (iso === todayISO && state.draft.date === iso) {
-    for (const [exId, list] of Object.entries(state.draft.setsByExercise)) {
-      if (!Array.isArray(list)) continue;
-      const cnt = list.filter((x) => x.done).length;
-      draftDoneSets += cnt;
-      if (cnt > 0) completedExIds.add(exId);
-    }
-  }
-
-  const totalSets = savedSets + draftDoneSets;
   const completedExercises = completedExIds.size;
   const { plannedSets, plannedExercises } = getPlannedWorkoutTargetForDate(iso);
 
-  const explicitCompleted = Boolean(state.completedWorkoutDates && state.completedWorkoutDates[iso])
-    || daySessions.some((s) => s.completed === true);
-  // Compatibilidad hacia atrás: sesiones históricas guardadas en días pasados sin completed === false cuentan como completadas
-  const isLegacyPastCompleted = iso < todayISO && daySessions.some((s) => s.completed !== false);
-  const setsThreshold = Math.max(1, Math.ceil(plannedSets * 0.8));
-  const exThreshold = Math.max(1, Math.ceil(plannedExercises * 0.8));
-  const reachedThreshold = (totalSets >= setsThreshold) || (completedExercises >= exThreshold && totalSets > 0);
-
-  if (explicitCompleted || isLegacyPastCompleted || reachedThreshold) {
-    return {
-      status: 'completed',
-      label: 'Entreno completado',
-      pillClass: 'is-done',
-      totalSets,
-      savedSets,
-      plannedSets,
-      completedExercises,
-      plannedExercises,
-      ratio: 1
-    };
-  }
-
-  if (totalSets === 0) {
+  // Fuente real única: sin series guardadas, el estado SIEMPRE es idle (0%)
+  if (savedSets === 0) {
     return {
       status: 'idle',
       label: 'Sin iniciar',
@@ -949,16 +1038,36 @@ export function getWorkoutProgressForDate(iso) {
     };
   }
 
+  const explicitCompleted = Boolean(state.completedWorkoutDates && state.completedWorkoutDates[iso])
+    || daySessions.some((s) => s.completed === true);
+  // Compatibilidad hacia atrás: sesiones históricas guardadas en días pasados sin completed === false
+  const isLegacyPastCompleted = iso < todayISO && daySessions.some((s) => s.completed !== false);
+  const reachedPlan = plannedSets > 0 && savedSets >= plannedSets;
+
+  if (explicitCompleted || isLegacyPastCompleted || reachedPlan) {
+    return {
+      status: 'completed',
+      label: 'Entreno completado',
+      pillClass: 'is-done',
+      totalSets: savedSets,
+      savedSets,
+      plannedSets,
+      completedExercises,
+      plannedExercises,
+      ratio: 1
+    };
+  }
+
   return {
     status: 'in_progress',
-    label: `En progreso · ${totalSets} / ${plannedSets} series`,
+    label: `En progreso · ${savedSets} / ${plannedSets} series`,
     pillClass: 'is-progress',
-    totalSets,
+    totalSets: savedSets,
     savedSets,
     plannedSets,
     completedExercises,
     plannedExercises,
-    ratio: clamp(totalSets / Math.max(1, plannedSets), 0.08, 0.79)
+    ratio: clamp(savedSets / Math.max(1, plannedSets), 0.05, 0.95)
   };
 }
 
@@ -971,7 +1080,7 @@ export function getTodayRoutineSessionInfo(now = new Date()) {
   const monIdx = (now.getDay() + 6) % 7;
   const rawWd = WEEKDAYS_ES[now.getDay()] || 'hoy';
   const dayName = rawWd.charAt(0).toUpperCase() + rawWd.slice(1);
-  const routine = ROUTINES[normalizeRoutineId(state.settings.activeRoutine)] || ROUTINES.ppl_ul;
+  const routine = getEffectiveRoutine(state.settings.activeRoutine);
 
   if (routine.id === 'personalizado') {
     return {
@@ -1043,11 +1152,13 @@ export function getTodayRoutineSessionInfo(now = new Date()) {
 
   const matchedGroupIds = matchedGroups.map((g) => g.id);
   const dayTitleNorm = normalizeText(dayPlan.title);
-  const realExCount = state.exercises.filter((ex) => {
-    if (!seenIds.has(ex.groupId)) return false;
-    if (!ex.dayLabel) return true;
-    return ex.dayLabel.split(' · ').some((lbl) => normalizeText(lbl) === dayTitleNorm);
-  }).length;
+  const realExCount = (routine.isEdited && Array.isArray(dayPlan.items))
+    ? dayPlan.items.length
+    : state.exercises.filter((ex) => {
+        if (!seenIds.has(ex.groupId)) return false;
+        if (!ex.dayLabel) return true;
+        return ex.dayLabel.split(' · ').some((lbl) => normalizeText(lbl) === dayTitleNorm);
+      }).length;
 
   return {
     isRest: false,
@@ -1197,7 +1308,7 @@ export function getGroupById(id) {
 }
 
 export function getDefaultWeeklyGoal() {
-  const r = ROUTINES[normalizeRoutineId(state.settings.activeRoutine)] || ROUTINES.ppl_ul;
+  const r = getEffectiveRoutine(state.settings.activeRoutine);
   return r.daysPerWeek > 0 ? r.daysPerWeek : 3;
 }
 

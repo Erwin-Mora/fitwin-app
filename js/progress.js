@@ -1,6 +1,6 @@
 /* FITWIN v3.9.0 - js/progress.js (Capa 5: pestaña Progreso — fuerza, PRs, historial, recuperación muscular y fotos IndexedDB) */
 import {
-  HISTORY_PAGE_SIZE, LARGE_MUSCLES, RECOVERY_MUSCLE_KEYS, MUSCLE_LABELS, WEEKDAYS_SHORT_ES, icon
+  HISTORY_PAGE_SIZE, LARGE_MUSCLES, RECOVERY_MUSCLE_KEYS, MUSCLE_LABELS, WEEKDAYS_SHORT_ES, MONTHS_SHORT_ES, icon
 } from './constants.js';
 import {
   uid, normalizeText, toLocalISODate, parseISODate, formatDateLong, formatDateMedium, formatDateShort,
@@ -16,7 +16,7 @@ import {
   setSelectedProgressExerciseId, setProgressMetric, setProgressSideFilter, setProgressSearchTerm,
   setHistoryLimit, setEditingSessionCopy, setProgressPhotosCache, setPendingPhotoDataUrl,
   setActiveViewerPhotoId, setRecoveryShowAll, setActiveProgressTab, setEnergyWeekOffset,
-  setSelectedEnergyDayIdx, getGroupById,
+  setSelectedEnergyDayIdx, getGroupById, reconcileWorkoutDateStatus,
   saveState, saveNavState, computeSavedSetVolumeKg, computeSavedSetPeak,
   formatUnilateralBreakdown, formatSavedSetText, renderSetNotesHtml, hooks
 } from './state.js';
@@ -252,7 +252,45 @@ export function getExerciseHistoryData(exerciseId, modeOverride = null) {
 }
 
 
+let lastRenderedPrs = null;
+let historyMonthFilter = 'recent';
+
+export function open1RMHelpModal() {
+  const body = document.getElementById('modal-1rm-body');
+  if (!body) return;
+  let exampleHtml = '';
+  if (lastRenderedPrs && lastRenderedPrs.prBestSet && lastRenderedPrs.prBestSet.weight > 0 && lastRenderedPrs.prBestSet.reps > 0) {
+    const bs = lastRenderedPrs.prBestSet;
+    const est = bs.weight * (1 + bs.reps / 30);
+    exampleHtml = `
+      <div class="rm1-example-card">
+        <span class="rm1-example-label">Ejemplo con este ejercicio</span>
+        <strong class="rm1-example-val">${escapeHtml(formatWeight(bs.weight))} × ${fmtNum(bs.reps, 0)} reps ≈ ${escapeHtml(formatWeight(est))}</strong>
+        <span class="muted-text" style="font-size:0.74rem;">Calculado a partir de tu mejor serie registrada.</span>
+      </div>
+    `;
+  } else {
+    exampleHtml = `
+      <div class="rm1-example-card">
+        <span class="rm1-example-label">Ejemplo rápido</span>
+        <strong class="rm1-example-val">${escapeHtml(formatWeight(60))} × 6 reps ≈ ${escapeHtml(formatWeight(72))}</strong>
+        <span class="muted-text" style="font-size:0.74rem;">Si levantas ${escapeHtml(formatWeight(60))} seis veces seguidas, tu máximo aproximado a 1 repetición sería ${escapeHtml(formatWeight(72))}.</span>
+      </div>
+    `;
+  }
+  body.innerHTML = `
+    <p class="modal-text">El <strong>1RM estimado</strong> es el peso máximo aproximado que podrías levantar en <strong>1 sola repetición</strong> con buena técnica.</p>
+    ${exampleHtml}
+    <p class="modal-text"><strong>¿Para qué sirve?</strong> Para medir si realmente estás ganando fuerza semana a semana (ya sea subiendo peso o repeticiones) sin arriesgarte a intentar tu máximo real.</p>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-primary btn-sm" data-close-dialog>Entendido</button>
+    </div>
+  `;
+  openDialog('modal-1rm-help');
+}
+
 export function renderPrCard(prs) {
+  lastRenderedPrs = prs || null;
   const prEl = document.getElementById('pr-card');
   if (!prs) {
     prEl.innerHTML = `
@@ -633,7 +671,34 @@ export function renderHistoryList() {
     for (const en of ses.entries) dayObj.entries.push(en);
   }
 
-  const groupedDays = Array.from(dayMap.values()).sort((a, b) => b.date.localeCompare(a.date));
+  const allGroupedDays = Array.from(dayMap.values()).sort((a, b) => b.date.localeCompare(a.date));
+
+  // Poblar selector dinámico de mes en Sesiones recientes
+  const filterSel = document.getElementById('history-month-filter');
+  if (filterSel) {
+    const monthsSet = new Set(allGroupedDays.map((d) => d.date.slice(0, 7)));
+    const monthsSorted = Array.from(monthsSet).sort((a, b) => b.localeCompare(a));
+    const options = [
+      '<option value="recent">Recientes</option>',
+      ...monthsSorted.map((mk) => {
+        const [yy, mm] = mk.split('-').map(Number);
+        const mLbl = MONTHS_SHORT_ES[(mm || 1) - 1] || '';
+        const cap = mLbl ? `${mLbl.charAt(0).toUpperCase()}${mLbl.slice(1)} ${yy}` : mk;
+        return `<option value="${mk}">${escapeHtml(cap)}</option>`;
+      }),
+      '<option value="all">Todos</option>'
+    ];
+    filterSel.innerHTML = options.join('');
+    if (historyMonthFilter !== 'recent' && historyMonthFilter !== 'all' && !monthsSet.has(historyMonthFilter)) {
+      historyMonthFilter = 'recent';
+    }
+    filterSel.value = historyMonthFilter;
+    syncCustomSelect(filterSel);
+  }
+
+  const groupedDays = (historyMonthFilter !== 'recent' && historyMonthFilter !== 'all')
+    ? allGroupedDays.filter((d) => d.date.slice(0, 7) === historyMonthFilter)
+    : allGroupedDays;
 
   countEl.textContent = String(groupedDays.length);
   if (!groupedDays.length) {
@@ -642,8 +707,8 @@ export function renderHistoryList() {
     return;
   }
 
-  const slice = groupedDays.slice(0, historyLimit);
-  moreBtn.hidden = groupedDays.length <= historyLimit;
+  const slice = historyMonthFilter === 'all' ? groupedDays : groupedDays.slice(0, historyLimit);
+  moreBtn.hidden = historyMonthFilter === 'all' || groupedDays.length <= historyLimit;
 
   let lastMonth = '';
   let html = '';
@@ -912,7 +977,12 @@ export function bindProgressEvents() {
   document.getElementById('metric-weight').addEventListener('click', () => { setProgressMetric('weight'); renderProgressView(); });
   document.getElementById('metric-volume').addEventListener('click', () => { setProgressMetric('volume'); renderProgressView(); });
   document.getElementById('pr-card').addEventListener('click', (e) => {
-    if (e.target.closest('#btn-1rm-help')) showToast('1RM: máximo estimado a 1 repetición (Epley)');
+    if (e.target.closest('#btn-1rm-help')) open1RMHelpModal();
+  });
+  document.getElementById('history-month-filter')?.addEventListener('change', (e) => {
+    historyMonthFilter = e.target.value || 'recent';
+    setHistoryLimit(HISTORY_PAGE_SIZE);
+    renderHistoryList();
   });
 
   // Energía semanal (selector de semana y tooltip al tocar barras)
@@ -1024,9 +1094,9 @@ export function bindProgressEvents() {
       const dayDate = btn.dataset.dayDate;
       askConfirm('Borrar día', `Se eliminarán todos los registros de entrenamiento del ${formatDateMedium(dayDate)}.`, () => {
         state.sessions = state.sessions.filter((s) => s.date !== dayDate);
-        if (state.completedWorkoutDates) delete state.completedWorkoutDates[dayDate];
+        reconcileWorkoutDateStatus(dayDate);
         saveState();
-        hooks.refreshAll();
+        hooks.syncWorkoutViews();
         showToast('Entrenamiento del día eliminado');
       }, 'Borrar');
     } else if (action === 'edit-session') {
@@ -1036,11 +1106,9 @@ export function bindProgressEvents() {
       askConfirm('Borrar sesión', 'Esta sesión se eliminará del historial y calendario.', () => {
         const target = state.sessions.find((s) => s.id === sesId);
         state.sessions = state.sessions.filter((s) => s.id !== sesId);
-        if (target && !state.sessions.some((s) => s.date === target.date)) {
-          if (state.completedWorkoutDates) delete state.completedWorkoutDates[target.date];
-        }
+        if (target) reconcileWorkoutDateStatus(target.date);
         saveState();
-        hooks.refreshAll();
+        hooks.syncWorkoutViews();
         showToast('Sesión eliminada');
       }, 'Borrar');
     }
@@ -1166,9 +1234,11 @@ export function bindProgressEvents() {
     }
 
     setEditingSessionCopy(null);
+    reconcileWorkoutDateStatus(editingSessionCopy.originalDate);
+    reconcileWorkoutDateStatus(newDate);
     saveState();
     closeDialog(document.getElementById('modal-session'));
-    hooks.refreshAll();
+    hooks.syncWorkoutViews();
   });
 
 
