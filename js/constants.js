@@ -1,7 +1,7 @@
-/* FITWIN v3.9.14 - js/constants.js (Capa 0: constantes, catálogos y configuración) */
+/* FITWIN v3.9.15 - js/constants.js (Capa 0: constantes, catálogos y configuración) */
 
 // -------------------- Constantes globales --------------------
-export const APP_VERSION = '3.9.14';
+export const APP_VERSION = '3.9.15';
 export const NAV_STATE_KEY = 'fitwin_nav_state';
 export const LAST_QUOTE_IDX_KEY = 'fitwin_last_quote_idx';
 export const STORAGE_KEY = 'fitwin_data_v1'; // Clave histórica para compatibilidad total
@@ -1000,6 +1000,7 @@ export const CUSTOM_SELECT_CONFIG = {
   'calc-daily-activity': { title: 'Actividad diaria fuera del gym', search: false },
   'calc-gym-days': { title: 'Días de entreno por semana', search: false },
   'cf-base': { title: 'Base de cálculo', search: false },
+  'logger-meal-slot': { title: 'Momento del día', search: false },
   'pref-timer-sound': { title: 'Sonido del temporizador', search: false },
   'history-month-filter': { title: 'Filtrar sesiones', search: false }
 };

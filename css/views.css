@@ -5346,3 +5346,159 @@
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------- v3.9.15: Vista principal de Nutrición limpia y filas de registro ---------- */
+.nutr-register-cta {
+  min-height: 48px;
+  font-size: 0.94rem;
+  font-weight: 700;
+  gap: 8px;
+}
+
+.nutr-meals-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.meal-slot-group-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.meal-slot-quick-add {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--accent-fg);
+  border-radius: 999px;
+  padding: 4px 10px;
+  min-height: 30px;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.meal-slot-quick-add:active {
+  background: var(--accent-soft);
+}
+
+.logger-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.logger-panel-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.logger-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.logger-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 8px 9px 8px 12px;
+  min-height: 60px;
+}
+
+.logger-row-main {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 4px 0;
+  margin: 0;
+  text-align: left;
+  color: var(--text);
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  cursor: pointer;
+}
+
+.logger-row-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.logger-row-sub {
+  font-size: 0.74rem;
+  line-height: 1.3;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.logger-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.logger-add-btn {
+  appearance: none;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  border: 1px solid rgba(200, 245, 59, 0.35);
+  background: var(--accent-soft);
+  color: var(--accent-fg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.1s ease, background 0.14s ease, border-color 0.14s ease;
+}
+
+.logger-add-btn:active {
+  transform: scale(0.94);
+  background: #C8F53B;
+  color: #0C0D0E;
+  border-color: #C8F53B;
+}
+
+[data-theme="light"] .logger-add-btn {
+  border-color: rgba(101, 163, 13, 0.45);
+}
+
+.logger-manual-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.logger-manual-form .btn-primary {
+  min-height: 46px;
+}
+

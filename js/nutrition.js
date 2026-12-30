@@ -1,4 +1,4 @@
-/* FITWIN v3.9.14 - js/nutrition.js (Capa 5: pestaña Nutrición, alimentos, Open Food Facts, favoritos, recetas y calculadora IMC) */
+/* FITWIN v3.9.15 - js/nutrition.js (Capa 5: pestaña Nutrición, vista dedicada Registrar alimento, Open Food Facts, favoritos, recetas y calculadora IMC) */
 import { FALLBACK_FOOD_DB, WEEKDAYS_MON_SHORT, MEAL_SLOTS, ICONS, icon } from './constants.js';
 import {
   uid, normalizeText, toLocalISODate, parseISODate, getMondayWeekDates, formatDateMedium,
@@ -45,6 +45,111 @@ let recipeOriginalName = '';
 let recipeMealEditTarget = null;
 let pendingRecipeConflictPayload = null;
 let editMealRecipeContext = null;
+
+// -------------------- Vista dedicada Registrar alimento (v3.9.15) --------------------
+let foodLoggerTab = 'todos';
+let foodLoggerSlot = getDefaultMealSlotForTime();
+let loggerFeedbackTimer = null;
+
+const LOGGER_PLUS_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+
+function isFoodLoggerOpen() {
+  return Boolean(document.getElementById('modal-food-logger')?.open);
+}
+
+function getActiveDefaultMealSlot() {
+  return isFoodLoggerOpen() ? foodLoggerSlot : getDefaultMealSlotForTime();
+}
+
+function hideLoggerFeedback() {
+  clearTimeout(loggerFeedbackTimer);
+  const el = document.getElementById('food-logger-feedback');
+  if (el) el.hidden = true;
+}
+
+function showLoggerFeedback(text) {
+  if (isFoodLoggerOpen()) {
+    const bar = document.getElementById('food-logger-feedback');
+    const txt = document.getElementById('food-logger-feedback-text');
+    if (bar && txt) {
+      txt.textContent = text;
+      bar.hidden = false;
+      clearTimeout(loggerFeedbackTimer);
+      loggerFeedbackTimer = setTimeout(() => {
+        bar.hidden = true;
+      }, 3200);
+    }
+  }
+  showToast(text);
+}
+
+function syncFoodLoggerSlotUI() {
+  const sel = document.getElementById('logger-meal-slot');
+  if (!sel) return;
+  if (!MEAL_SLOTS.some((s) => s.id === foodLoggerSlot)) {
+    foodLoggerSlot = getDefaultMealSlotForTime();
+  }
+  sel.value = foodLoggerSlot;
+  syncCustomSelect(sel);
+}
+
+function syncFoodSearchClearBtn() {
+  const inp = document.getElementById('food-search');
+  const btn = document.getElementById('btn-food-search-clear');
+  if (btn) btn.hidden = !(inp && inp.value.length > 0);
+}
+
+export function setFoodLoggerTab(tabName) {
+  const valid = ['todos', 'favoritos', 'recetas', 'manual'];
+  foodLoggerTab = valid.includes(tabName) ? tabName : 'todos';
+
+  document.querySelectorAll('[data-logger-tab]').forEach((btn) => {
+    const active = btn.dataset.loggerTab === foodLoggerTab;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+
+  const pTodos = document.getElementById('logger-panel-todos');
+  const pFav = document.getElementById('logger-panel-favoritos');
+  const pRec = document.getElementById('logger-panel-recetas');
+  const pMan = document.getElementById('logger-panel-manual');
+  if (pTodos) pTodos.hidden = foodLoggerTab !== 'todos';
+  if (pFav) pFav.hidden = foodLoggerTab !== 'favoritos';
+  if (pRec) pRec.hidden = foodLoggerTab !== 'recetas';
+  if (pMan) pMan.hidden = foodLoggerTab !== 'manual';
+
+  const searchBar = document.getElementById('food-logger-search-bar');
+  const searchInput = document.getElementById('food-search');
+  if (searchBar) searchBar.hidden = foodLoggerTab === 'manual';
+  if (searchInput) {
+    if (foodLoggerTab === 'favoritos') searchInput.placeholder = 'Buscar en tus favoritos...';
+    else if (foodLoggerTab === 'recetas') searchInput.placeholder = 'Buscar en tus recetas...';
+    else searchInput.placeholder = 'Buscar pollo, arroz, huevo, plátano...';
+  }
+  syncFoodSearchClearBtn();
+
+  const q = searchInput ? searchInput.value : '';
+  if (foodLoggerTab === 'todos') renderFoodResults(q);
+  else if (foodLoggerTab === 'favoritos' || foodLoggerTab === 'recetas') renderFavoritesAndRecipesLists();
+
+  const bodyEl = document.getElementById('food-logger-body');
+  if (bodyEl) bodyEl.scrollTop = 0;
+}
+
+export function openFoodLoggerModal(slotOverride = null, tabOverride = 'todos') {
+  foodLoggerSlot = (slotOverride && MEAL_SLOTS.some((s) => s.id === slotOverride))
+    ? slotOverride
+    : getDefaultMealSlotForTime();
+  const searchInput = document.getElementById('food-search');
+  if (searchInput) searchInput.value = '';
+  const manualForm = document.getElementById('form-logger-manual');
+  if (manualForm) manualForm.reset();
+  hideLoggerFeedback();
+  syncFoodSearchClearBtn();
+  syncFoodLoggerSlotUI();
+  setFoodLoggerTab(tabOverride);
+  openDialog('modal-food-logger');
+}
 
 function getFavGramChips(pg) {
   const safePg = Math.round(Number(pg) || 0);
@@ -397,14 +502,17 @@ export function renderOnlineFoodSection(rawQuery = '') {
     bodyHtml = `<p class="muted-text" style="padding:2px 2px 0;">${escapeHtml(onlineFoodError)}</p>`;
   } else if (matchesCurrentQuery && onlineFoodResults.length > 0) {
     bodyHtml = onlineFoodResults.map((f) => `
-      <div class="food-item-row">
-        <button type="button" class="food-item-btn" data-select-food="${escapeHtml(f.id)}">
-          <span class="food-item-name">
-            ${escapeHtml(f.name)}
+      <div class="logger-row">
+        <button type="button" class="logger-row-main" data-select-food="${escapeHtml(f.id)}">
+          <span class="logger-row-title">
+            <span>${escapeHtml(f.name)}</span>
             <span class="food-online-badge">Online</span>
           </span>
-          <span class="food-item-meta">${fmtNum(f.kcal, 0)}\u00A0kcal · Prot.\u00A0${fmtNum(f.p, 1)}\u00A0g · Carbos\u00A0${fmtNum(f.c, 1)}\u00A0g · Grasas\u00A0${fmtNum(f.f, 1)}\u00A0g / 100\u00A0g</span>
+          <span class="logger-row-sub">100\u00A0g · ${fmtNum(f.kcal, 0)}\u00A0kcal · Prot\u00A0${fmtNum(f.p, 1)}\u00A0g</span>
         </button>
+        <div class="logger-row-actions">
+          <button type="button" class="logger-add-btn" data-select-food="${escapeHtml(f.id)}" aria-label="Seleccionar ${escapeHtml(f.name)}">${LOGGER_PLUS_SVG}</button>
+        </div>
       </div>
     `).join('');
   } else if (matchesCurrentQuery && !onlineFoodLoading) {
@@ -704,10 +812,18 @@ function filterAndRankFoods(foods, rawQuery) {
 
 export function renderFoodResults(query = '') {
   const listEl = document.getElementById('food-results');
-  const filtered = filterAndRankFoods(getAllFoods(), query).slice(0, 12);
+  if (!listEl) return;
+  const allMatches = filterAndRankFoods(getAllFoods(), query);
+  const filtered = allMatches.slice(0, 25);
+  const countEl = document.getElementById('logger-foods-count');
+  if (countEl) {
+    const trimmed = String(query || '').trim();
+    if (!trimmed) countEl.textContent = 'Base de alimentos';
+    else countEl.textContent = `${allMatches.length} ${allMatches.length === 1 ? 'resultado' : 'resultados'}`;
+  }
 
   if (!filtered.length) {
-    listEl.innerHTML = '<p class="muted-text" style="padding:6px 2px;">Sin resultados locales. Usa "+ Alimento propio" o busca en internet.</p>';
+    listEl.innerHTML = '<div class="empty-state"><strong>Sin resultados locales</strong>Usa "+ Alimento propio" o busca en internet abajo.</div>';
     renderOnlineFoodSection(query);
     return;
   }
@@ -715,15 +831,18 @@ export function renderFoodResults(query = '') {
   listEl.innerHTML = filtered.map((f) => {
     const baseText = f.base === '100g' ? `100\u00A0${f.unitLabel}` : `1\u00A0${f.unitLabel}`;
     return `
-      <div class="food-item-row">
-        <button type="button" class="food-item-btn" data-select-food="${escapeHtml(f.id)}">
-          <span class="food-item-name">
-            ${escapeHtml(f.name)}
+      <div class="logger-row">
+        <button type="button" class="logger-row-main" data-select-food="${escapeHtml(f.id)}">
+          <span class="logger-row-title">
+            <span>${escapeHtml(f.name)}</span>
             ${f.isCustom ? '<span class="food-custom-badge">Propio</span>' : ''}
           </span>
-          <span class="food-item-meta">${fmtNum(f.kcal, 0)}\u00A0kcal · Prot.\u00A0${fmtNum(f.p, 1)}\u00A0g · Carbos\u00A0${fmtNum(f.c, 1)}\u00A0g · Grasas\u00A0${fmtNum(f.f, 1)}\u00A0g / ${escapeHtml(baseText)}</span>
+          <span class="logger-row-sub">${escapeHtml(baseText)} · ${fmtNum(f.kcal, 0)}\u00A0kcal · Prot\u00A0${fmtNum(f.p, 1)}\u00A0g</span>
         </button>
-        ${f.isCustom ? `<button type="button" class="icon-btn-tiny danger" data-delete-custom-food="${escapeHtml(f.id)}" aria-label="Eliminar ${escapeHtml(f.name)}">${icon('trash', 15)}</button>` : ''}
+        <div class="logger-row-actions">
+          ${f.isCustom ? `<button type="button" class="icon-btn-tiny danger" data-delete-custom-food="${escapeHtml(f.id)}" aria-label="Eliminar ${escapeHtml(f.name)}">${icon('trash', 15)}</button>` : ''}
+          <button type="button" class="logger-add-btn" data-select-food="${escapeHtml(f.id)}" aria-label="Seleccionar ${escapeHtml(f.name)}">${LOGGER_PLUS_SVG}</button>
+        </div>
       </div>
     `;
   }).join('');
@@ -769,7 +888,7 @@ export function renderSelectedFoodPanel(openSheet = false, preserveQty = false) 
     return;
   }
   if (openSheet) {
-    selectedFoodSlot = getDefaultMealSlotForTime();
+    selectedFoodSlot = getActiveDefaultMealSlot();
     resetFoodCustomization();
   }
   const prevQtyVal = preserveQty ? document.getElementById('food-qty-input')?.value : null;
@@ -969,17 +1088,6 @@ export function updateSelectedFoodPreview() {
 export function setNutritionSubTab(tabName) {
   const valid = ['hoy', 'anadir', 'favoritas'];
   setActiveNutritionTab(valid.includes(tabName) ? tabName : 'hoy');
-  document.querySelectorAll('[data-nutr-tab]').forEach((btn) => {
-    const isAct = btn.dataset.nutrTab === activeNutritionTab;
-    btn.classList.toggle('is-active', isAct);
-    btn.setAttribute('aria-selected', String(isAct));
-  });
-  const pHoy = document.getElementById('nutr-panel-hoy');
-  const pAdd = document.getElementById('nutr-panel-anadir');
-  const pFav = document.getElementById('nutr-panel-favoritas');
-  if (pHoy) pHoy.hidden = activeNutritionTab !== 'hoy';
-  if (pAdd) pAdd.hidden = activeNutritionTab !== 'anadir';
-  if (pFav) pFav.hidden = activeNutritionTab !== 'favoritas';
   saveNavState();
 }
 
@@ -1034,20 +1142,20 @@ export function renderNutritionView() {
 
   syncStaticSlotChipContainers();
 
-  renderFoodResults(document.getElementById('food-search').value);
+  const foodSearchEl = document.getElementById('food-search');
+  renderFoodResults(foodSearchEl ? foodSearchEl.value : '');
   if (!selectedFoodId || !findFoodById(selectedFoodId)) {
     setSelectedFoodId(null);
     renderSelectedFoodPanel();
   }
 
   const meals = getMealsForDate(nutritionDate);
-  document.getElementById('meals-count').textContent = String(meals.length);
-  const hoyTabBtn = document.getElementById('nutr-tab-hoy');
-  if (hoyTabBtn) hoyTabBtn.textContent = meals.length > 0 ? `Hoy (${meals.length})` : 'Hoy';
+  const mealsCountEl = document.getElementById('meals-count');
+  if (mealsCountEl) mealsCountEl.textContent = String(meals.length);
 
   const mealsEl = document.getElementById('meals-list');
   if (!meals.length) {
-    mealsEl.innerHTML = '<div class="empty-state"><strong>Sin comidas registradas</strong>Usa la pestaña "Añadir" o "Favoritas" para sumar una comida.</div>';
+    mealsEl.innerHTML = '<div class="empty-state"><strong>Sin comidas registradas</strong>Toca "Registrar alimento" para sumar tu primera comida del día.</div>';
   } else {
     const slotOrder = ['desayuno', 'almuerzo', 'merienda', 'snacks', 'otros'];
     const grouped = new Map();
@@ -1088,11 +1196,16 @@ export function renderNutritionView() {
             </article>
           `;
         }).join('');
+        const isKnownSlot = MEAL_SLOTS.some((ms) => ms.id === sl);
+        const slotLbl = getMealSlotLabel(sl);
         return `
           <div class="meal-slot-group" data-slot-group-section="${escapeHtml(sl)}">
             <div class="meal-slot-group-head">
-              <h4 class="meal-slot-group-title">${escapeHtml(getMealSlotLabel(sl))}</h4>
-              <span class="meal-slot-group-sub">${fmtNum(subKcal, 0)} kcal · ${fmtNum(subP, 0)} g prot</span>
+              <h4 class="meal-slot-group-title">${escapeHtml(slotLbl)}</h4>
+              <div class="meal-slot-group-right">
+                <span class="meal-slot-group-sub">${fmtNum(subKcal, 0)} kcal · ${fmtNum(subP, 0)} g prot</span>
+                ${isKnownSlot ? `<button type="button" class="meal-slot-quick-add" data-open-logger-slot="${escapeHtml(sl)}" aria-label="Añadir alimento a ${escapeHtml(slotLbl)}">+ Añadir</button>` : ''}
+              </div>
             </div>
             ${cardsHtml}
           </div>
@@ -1101,96 +1214,70 @@ export function renderNutritionView() {
   }
 
   renderFavoritesAndRecipesLists();
-
-  setNutritionSubTab(activeNutritionTab);
 }
 
 export function renderFavoritesAndRecipesLists() {
-  const qNorm = normalizeText(favSearchQuery);
+  const qRaw = document.getElementById('food-search')?.value ?? favSearchQuery;
+  const qNorm = normalizeText(qRaw);
   const allRecipes = Array.isArray(state.customRecipes) ? state.customRecipes : [];
   const allFavs = Array.isArray(state.favoriteMeals) ? state.favoriteMeals : [];
 
   const filteredRecipes = qNorm
-    ? allRecipes.filter((r) => normalizeText(r.name).includes(qNorm) || r.ingredients.some((i) => normalizeText(i.name).includes(qNorm)))
+    ? allRecipes.filter((r) => normalizeText(r.name).includes(qNorm) || (Array.isArray(r.ingredients) && r.ingredients.some((i) => normalizeText(i.name).includes(qNorm))))
     : allRecipes;
   const filteredFavs = qNorm
     ? allFavs.filter((f) => normalizeText(f.name).includes(qNorm))
     : allFavs;
 
-  const recSec = document.getElementById('fav-recipes-section');
-  const favSec = document.getElementById('fav-meals-section');
-  const emptySearchEl = document.getElementById('fav-search-empty');
-
-  if (qNorm) {
-    if (recSec) recSec.hidden = filteredRecipes.length === 0;
-    if (favSec) favSec.hidden = filteredFavs.length === 0;
-    if (emptySearchEl) emptySearchEl.hidden = filteredRecipes.length > 0 || filteredFavs.length > 0;
-  } else {
-    if (recSec) recSec.hidden = false;
-    if (favSec) favSec.hidden = false;
-    if (emptySearchEl) emptySearchEl.hidden = true;
-  }
-
   const recipesEl = document.getElementById('recipes-list');
   if (recipesEl) {
     if (!allRecipes.length) {
-      recipesEl.innerHTML = '<div class="empty-state"><strong>Sin recetas guardadas</strong>Usa "+ Armar plato / receta" para combinar ingredientes y guardarlos.</div>';
+      recipesEl.innerHTML = '<div class="empty-state"><strong>Sin recetas guardadas</strong>Pulsa "Nueva receta" para combinar ingredientes y guardarlos.</div>';
     } else if (!filteredRecipes.length) {
-      recipesEl.innerHTML = '';
+      recipesEl.innerHTML = '<div class="empty-state"><strong>Sin coincidencias</strong>Prueba con otro término en tus recetas.</div>';
     } else {
       recipesEl.innerHTML = filteredRecipes.map((r) => {
-        const ingSummary = r.ingredients.length
-          ? r.ingredients.map((i) => i.name).join(', ')
-          : 'Sin ingredientes';
+        const ingCount = Array.isArray(r.ingredients) ? r.ingredients.length : 0;
         return `
-          <article class="fav-card meal-card-compact">
-            <div class="meal-compact-top">
-              <div class="meal-info">
-                <h4 class="meal-name">${escapeHtml(r.name)}</h4>
-                <span class="recipe-card-ings">${r.ingredients.length} ing. · ${escapeHtml(ingSummary)}</span>
-              </div>
-              <div class="meal-actions">
-                <button type="button" class="btn btn-primary btn-xs" data-action="add-recipe-to-day" data-recipe-id="${escapeHtml(r.id)}">Añadir</button>
-                <button type="button" class="icon-btn-tiny" data-action="edit-recipe" data-recipe-id="${escapeHtml(r.id)}" aria-label="Editar ${escapeHtml(r.name)}">${icon('edit', 15)}</button>
-                <button type="button" class="icon-btn-tiny danger" data-action="delete-recipe" data-recipe-id="${escapeHtml(r.id)}" aria-label="Borrar ${escapeHtml(r.name)}">${icon('trash', 15)}</button>
-              </div>
+          <div class="logger-row">
+            <button type="button" class="logger-row-main" data-action="add-recipe-to-day" data-recipe-id="${escapeHtml(r.id)}">
+              <span class="logger-row-title">${escapeHtml(r.name)}</span>
+              <span class="logger-row-sub">${ingCount}\u00A0ing. · ${fmtNum(r.kcal, 0)}\u00A0kcal · Prot\u00A0${fmtNum(r.protein, 0)}\u00A0g</span>
+            </button>
+            <div class="logger-row-actions">
+              <button type="button" class="icon-btn-tiny" data-action="edit-recipe" data-recipe-id="${escapeHtml(r.id)}" aria-label="Editar ${escapeHtml(r.name)}">${icon('edit', 15)}</button>
+              <button type="button" class="icon-btn-tiny danger" data-action="delete-recipe" data-recipe-id="${escapeHtml(r.id)}" aria-label="Borrar ${escapeHtml(r.name)}">${icon('trash', 15)}</button>
+              <button type="button" class="logger-add-btn" data-action="add-recipe-to-day" data-recipe-id="${escapeHtml(r.id)}" aria-label="Añadir ${escapeHtml(r.name)}">${LOGGER_PLUS_SVG}</button>
             </div>
-            <p class="meal-compact-macros">
-              <strong class="meal-kcal-accent">${fmtNum(r.kcal, 0)}\u00A0kcal</strong>
-              <span aria-hidden="true">·</span>
-              <span>Prot\u00A0${fmtNum(r.protein, 0)}\u00A0g · Carbos\u00A0${fmtNum(r.carbs, 0)}\u00A0g · Grasas\u00A0${fmtNum(r.fat, 0)}\u00A0g</span>
-            </p>
-          </article>
+          </div>
         `;
       }).join('');
     }
   }
 
   const favEl = document.getElementById('favorites-list');
+  if (!favEl) return;
   if (!allFavs.length) {
     favEl.innerHTML = '<div class="empty-state"><strong>Sin comidas favoritas</strong>Guarda tus comidas frecuentes para sumarlas con un toque.</div>';
   } else if (!filteredFavs.length) {
-    favEl.innerHTML = '';
+    favEl.innerHTML = '<div class="empty-state"><strong>Sin coincidencias</strong>Prueba con otro término en tus favoritos.</div>';
   } else {
-    favEl.innerHTML = filteredFavs.map((f) => `
-      <article class="fav-card meal-card-compact">
-        <div class="meal-compact-top">
-          <div class="meal-info">
-            <h4 class="meal-name">${escapeHtml(f.name)}</h4>
-          </div>
-          <div class="meal-actions">
-            <button type="button" class="btn btn-primary btn-xs" data-action="add-fav-to-day" data-fav-id="${escapeHtml(f.id)}">Añadir</button>
+    favEl.innerHTML = filteredFavs.map((f) => {
+      const baseLbl = Number(f.portionGrams) > 0 ? `${fmtNum(f.portionGrams, 0)}\u00A0g` : '1\u00A0porción';
+      return `
+        <div class="logger-row">
+          <button type="button" class="logger-row-main" data-action="add-fav-to-day" data-fav-id="${escapeHtml(f.id)}">
+            <span class="logger-row-title">${escapeHtml(f.name)}</span>
+            <span class="logger-row-sub">${escapeHtml(baseLbl)} · ${fmtNum(f.kcal, 0)}\u00A0kcal · Prot\u00A0${fmtNum(f.protein, 0)}\u00A0g</span>
+          </button>
+          <div class="logger-row-actions">
             <button type="button" class="icon-btn-tiny" data-action="edit-fav" data-fav-id="${escapeHtml(f.id)}" aria-label="Editar ${escapeHtml(f.name)}">${icon('edit', 15)}</button>
             <button type="button" class="icon-btn-tiny danger" data-action="delete-fav" data-fav-id="${escapeHtml(f.id)}" aria-label="Borrar ${escapeHtml(f.name)}">${icon('trash', 15)}</button>
+            <button type="button" class="logger-add-btn" data-action="add-fav-to-day" data-fav-id="${escapeHtml(f.id)}" aria-label="Añadir ${escapeHtml(f.name)}">${LOGGER_PLUS_SVG}</button>
           </div>
         </div>
-        <p class="meal-compact-macros">
-          <strong class="meal-kcal-accent">${fmtNum(f.kcal, 0)}\u00A0kcal</strong>
-          <span aria-hidden="true">·</span>
-          <span>Prot\u00A0${fmtNum(f.protein, 0)}\u00A0g · Carbos\u00A0${fmtNum(f.carbs, 0)}\u00A0g · Grasas\u00A0${fmtNum(f.fat, 0)}\u00A0g</span>
-        </p>
-      </article>
-    `).join('');
+      `;
+    }).join('');
   }
 }
 
@@ -1354,7 +1441,7 @@ export function updateFavAddSummary(syncInput = false) {
 export function openFavAddModal(type, item) {
   if (!item) return;
   pendingFavAdd = { type, item };
-  favAddSlot = getDefaultMealSlotForTime();
+  favAddSlot = getActiveDefaultMealSlot();
   favAddMode = 'portion';
   favAddMult = 1;
   favAddPortionGrams = Number(item.portionGrams) > 0
@@ -1821,7 +1908,7 @@ export function openRecipeModal(recipeToEdit = null) {
     : []);
   setRecipePickerFoodId(null);
   setRecipePickerMode('portion');
-  recipeMealSlot = getDefaultMealSlotForTime();
+  recipeMealSlot = getActiveDefaultMealSlot();
   syncStaticSlotChipContainers();
   document.getElementById('modal-recipe-title').textContent = recipeToEdit ? 'Editar receta' : 'Armar plato / receta';
   document.getElementById('recipe-edit-id').value = recipeEditId;
@@ -1943,7 +2030,8 @@ export function saveRecipeAction(addToDay) {
   resetRecipeModalFlowUI();
   closeDialog(document.getElementById('modal-recipe'));
   hooks.refreshAll();
-  showToast(savedMsg);
+  if (addToDay) showLoggerFeedback(savedMsg);
+  else showToast(savedMsg);
 }
 
 export function addMealToDate(dateStr, meal) {
@@ -2292,7 +2380,58 @@ export function renderCalculatorResults() {
 
 
 export function bindNutritionEvents() {
-  // --- Nutrición ---
+  // --- Nutrición y vista dedicada Registrar alimento (v3.9.15) ---
+  document.getElementById('btn-open-food-logger')?.addEventListener('click', () => openFoodLoggerModal(null, 'todos'));
+  document.getElementById('logger-meal-slot')?.addEventListener('change', (e) => {
+    const val = e.target.value;
+    if (MEAL_SLOTS.some((s) => s.id === val)) foodLoggerSlot = val;
+  });
+  document.querySelectorAll('[data-logger-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => setFoodLoggerTab(btn.dataset.loggerTab));
+  });
+  document.getElementById('btn-food-search-clear')?.addEventListener('click', () => {
+    const searchEl = document.getElementById('food-search');
+    if (searchEl) searchEl.value = '';
+    syncFoodSearchClearBtn();
+    if (foodLoggerTab === 'todos') renderFoodResults('');
+    else if (foodLoggerTab === 'favoritos' || foodLoggerTab === 'recetas') renderFavoritesAndRecipesLists();
+  });
+  document.getElementById('btn-logger-feedback-done')?.addEventListener('click', () => {
+    closeDialog(document.getElementById('modal-food-logger'));
+  });
+  document.getElementById('modal-food-logger')?.addEventListener('close', () => {
+    hideLoggerFeedback();
+  });
+  document.getElementById('btn-open-recipe-logger')?.addEventListener('click', () => openRecipeModal(null));
+  document.getElementById('btn-manual-open-custom-food')?.addEventListener('click', () => {
+    document.getElementById('form-custom-food').reset();
+    document.getElementById('cf-unit-label').value = 'g';
+    customFoodSlot = getActiveDefaultMealSlot();
+    syncStaticSlotChipContainers();
+    syncCustomSelect('cf-base');
+    openDialog('modal-custom-food');
+  });
+  document.getElementById('form-logger-manual')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const nameEl = document.getElementById('manual-meal-name');
+    const kcalEl = document.getElementById('manual-meal-kcal');
+    const name = nameEl ? nameEl.value.trim().slice(0, 100) : '';
+    const kcal = kcalEl ? parseDecimal(kcalEl.value) : NaN;
+    if (!name || !Number.isFinite(kcal) || kcal < 0) {
+      showToast('Ingresa nombre y calorías válidas', true);
+      return;
+    }
+    const protein = Math.max(0, parseDecimal(document.getElementById('manual-meal-protein')?.value) || 0);
+    const carbs = Math.max(0, parseDecimal(document.getElementById('manual-meal-carbs')?.value) || 0);
+    const fat = Math.max(0, parseDecimal(document.getElementById('manual-meal-fat')?.value) || 0);
+    const saveFav = Boolean(document.getElementById('manual-meal-save-fav')?.checked);
+    addMealToDate(nutritionDate, { name, kcal, protein, carbs, fat, mealSlot: foodLoggerSlot });
+    if (saveFav) addFavoriteIfUnique({ name, kcal, protein, carbs, fat });
+    e.target.reset();
+    hooks.refreshAll();
+    showLoggerFeedback(saveFav ? `"${name}" añadida y guardada en favoritos` : `"${name}" añadida al día`);
+  });
+
   document.querySelectorAll('[data-nutr-tab]').forEach((btn) => {
     btn.addEventListener('click', () => setNutritionSubTab(btn.dataset.nutrTab));
   });
@@ -2461,7 +2600,7 @@ export function bindNutritionEvents() {
     pendingFavAdd = null;
     closeDialog(document.getElementById('modal-fav-add'));
     hooks.refreshAll();
-    showToast(`"${addedName}" añadida`);
+    showLoggerFeedback(`"${addedName}" añadida`);
   });
   document.addEventListener('click', (e) => {
     const chip = e.target.closest('dialog [data-slot-group][data-slot-val]');
@@ -2546,10 +2685,16 @@ export function bindNutritionEvents() {
     showToast('Meta diaria actualizada');
   });
 
-  document.getElementById('food-search').addEventListener('input', (e) => renderFoodResults(e.target.value));
-  document.getElementById('food-online-wrap').addEventListener('click', (e) => {
+  document.getElementById('food-search')?.addEventListener('input', (e) => {
+    const val = e.target.value;
+    favSearchQuery = val;
+    syncFoodSearchClearBtn();
+    if (foodLoggerTab === 'todos') renderFoodResults(val);
+    else if (foodLoggerTab === 'favoritos' || foodLoggerTab === 'recetas') renderFavoritesAndRecipesLists();
+  });
+  document.getElementById('food-online-wrap')?.addEventListener('click', (e) => {
     if (e.target.closest('#btn-search-online-food')) {
-      searchOpenFoodFacts(document.getElementById('food-search').value);
+      searchOpenFoodFacts(document.getElementById('food-search')?.value || '');
       return;
     }
     const sel = e.target.closest('[data-select-food]');
@@ -2559,7 +2704,7 @@ export function bindNutritionEvents() {
       renderSelectedFoodPanel(true);
     }
   });
-  document.getElementById('food-results').addEventListener('click', (e) => {
+  document.getElementById('food-results')?.addEventListener('click', (e) => {
     const delBtn = e.target.closest('[data-delete-custom-food]');
     if (delBtn) {
       const fid = delBtn.dataset.deleteCustomFood;
@@ -2569,7 +2714,7 @@ export function bindNutritionEvents() {
         state.customFoods = state.customFoods.filter((f) => f.id !== fid);
         if (selectedFoodId === fid) { setSelectedFoodId(null); renderSelectedFoodPanel(false); }
         saveState();
-        renderFoodResults(document.getElementById('food-search').value);
+        renderFoodResults(document.getElementById('food-search')?.value || '');
         showToast('Alimento eliminado');
       }, 'Eliminar');
       return;
@@ -2756,14 +2901,14 @@ export function bindNutritionEvents() {
       resetFoodCustomization();
       closeDialog(document.getElementById('modal-food-select'));
       hooks.refreshAll();
-      showToast(saveLocal && calc.food.isOnline ? 'Añadido y guardado en tu base local' : 'Alimento añadido');
+      showLoggerFeedback(saveLocal && calc.food.isOnline ? 'Añadido y guardado en tu base local' : `"${calc.food.name}" añadido`);
     }
   });
 
-  document.getElementById('btn-new-custom-food').addEventListener('click', () => {
+  document.getElementById('btn-new-custom-food')?.addEventListener('click', () => {
     document.getElementById('form-custom-food').reset();
     document.getElementById('cf-unit-label').value = 'g';
-    customFoodSlot = getDefaultMealSlotForTime();
+    customFoodSlot = getActiveDefaultMealSlot();
     syncStaticSlotChipContainers();
     syncCustomSelect('cf-base');
     openDialog('modal-custom-food');
@@ -2790,7 +2935,7 @@ export function bindNutritionEvents() {
       addMealToDate(nutritionDate, { name, kcal, protein: pVal, carbs: cVal, fat: fVal, mealSlot: customFoodSlot });
       closeDialog(document.getElementById('modal-custom-food'));
       hooks.refreshAll();
-      showToast('Comida añadida al día');
+      showLoggerFeedback(`"${name}" añadida al día`);
       return;
     }
 
@@ -2803,14 +2948,26 @@ export function bindNutritionEvents() {
     state.customFoods.push(nf);
     saveState();
     closeDialog(document.getElementById('modal-custom-food'));
-    setSelectedFoodId(nf.id);
-    document.getElementById('food-search').value = '';
+    const searchEl = document.getElementById('food-search');
+    if (searchEl) searchEl.value = '';
+    syncFoodSearchClearBtn();
     renderFoodResults('');
-    renderSelectedFoodPanel();
-    showToast('Alimento propio guardado');
+    if (isFoodLoggerOpen()) {
+      setFoodLoggerTab('todos');
+      showLoggerFeedback('Alimento propio guardado');
+    } else {
+      setSelectedFoodId(nf.id);
+      renderSelectedFoodPanel();
+      showToast('Alimento propio guardado');
+    }
   });
 
-  document.getElementById('meals-list').addEventListener('click', (e) => {
+  document.getElementById('meals-list')?.addEventListener('click', (e) => {
+    const quickSlotBtn = e.target.closest('[data-open-logger-slot]');
+    if (quickSlotBtn) {
+      openFoodLoggerModal(quickSlotBtn.dataset.openLoggerSlot, 'todos');
+      return;
+    }
     const btn = e.target.closest('[data-action]');
     if (!btn) return;
     const meals = getMealsForDate(nutritionDate);
@@ -3007,7 +3164,7 @@ export function bindNutritionEvents() {
     resetRecipeModalFlowUI();
     closeDialog(document.getElementById('modal-recipe'));
     hooks.refreshAll();
-    showToast('Registro de hoy actualizado');
+    showLoggerFeedback('Registro de hoy actualizado');
   });
 
   document.getElementById('btn-recipe-add-another')?.addEventListener('click', () => {
@@ -3041,7 +3198,7 @@ export function bindNutritionEvents() {
     resetRecipeModalFlowUI();
     closeDialog(document.getElementById('modal-recipe'));
     hooks.refreshAll();
-    showToast('Añadida como otra comida');
+    showLoggerFeedback('Añadida como otra comida');
   });
 
   document.getElementById('btn-recipe-conflict-cancel')?.addEventListener('click', () => {
@@ -3125,8 +3282,8 @@ export function bindNutritionEvents() {
     });
   }
 
-  document.getElementById('btn-add-favorite').addEventListener('click', () => openMealModal('new-fav', null));
-  document.getElementById('favorites-list').addEventListener('click', (e) => {
+  document.getElementById('btn-add-favorite')?.addEventListener('click', () => openMealModal('new-fav', null));
+  document.getElementById('favorites-list')?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-action]');
     if (!btn) return;
     const fav = state.favoriteMeals.find((f) => f.id === btn.dataset.favId);

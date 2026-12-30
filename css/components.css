@@ -2311,3 +2311,257 @@ dialog:focus-visible {
   min-height: 36px;
 }
 
+/* ---------- Vista dedicada Registrar alimento (v3.9.15) ---------- */
+dialog.modal.food-logger-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.food-logger-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+}
+
+.food-logger-header {
+  flex-shrink: 0;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  padding: max(8px, env(safe-area-inset-top)) 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.food-logger-top-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.logger-close-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.food-logger-title {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.logger-slot-wrap {
+  flex-shrink: 0;
+}
+
+.logger-slot-trigger {
+  width: auto;
+  min-width: 0;
+  max-width: 138px;
+  min-height: 38px;
+  height: 38px;
+  padding: 0 9px 0 11px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  font-size: 0.76rem;
+  font-weight: 700;
+  gap: 4px;
+}
+
+.logger-slot-trigger .cs-trigger-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.food-logger-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 1px;
+}
+
+.food-logger-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.logger-tab-pill {
+  appearance: none;
+  flex: 1 0 auto;
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.logger-tab-pill.is-active {
+  background: #C8F53B;
+  border-color: #C8F53B;
+  color: #0C0D0E;
+}
+
+[data-theme="light"] .logger-tab-pill.is-active {
+  background: #C8F53B;
+  border-color: #84CC16;
+  color: #0C0D0E;
+}
+
+.food-logger-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  padding: 12px 14px 28px;
+}
+
+.food-logger-feedback {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  background: var(--accent-soft);
+  border-top: 1px solid rgba(200, 245, 59, 0.35);
+  color: var(--accent-fg);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+[data-theme="light"] .food-logger-feedback {
+  border-top-color: rgba(101, 163, 13, 0.4);
+}
+
+.food-logger-feedback[hidden] {
+  display: none !important;
+}
+
+.logger-feedback-done {
+  flex-shrink: 0;
+  min-height: 36px;
+  white-space: nowrap;
+}
+
+.food-logger-search-bar {
+  flex-shrink: 0;
+  background: var(--card);
+  border-top: 1px solid var(--border-strong);
+  padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+}
+
+.food-logger-search-bar[hidden] {
+  display: none !important;
+}
+
+.food-logger-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  min-height: 46px;
+  padding: 0 2px 0 12px;
+}
+
+.food-logger-search-box:focus-within {
+  border-color: var(--accent-fg);
+}
+
+.food-logger-search-icon {
+  color: var(--text-muted);
+  flex-shrink: 0;
+  margin-right: 8px;
+}
+
+.food-logger-search-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  height: 44px;
+  border: none;
+  background: transparent;
+  padding: 0 6px 0 0;
+  font-size: 0.92rem;
+  box-shadow: none;
+}
+
+.food-logger-search-input:focus {
+  outline: none;
+  box-shadow: none;
+  border: none;
+}
+
+.food-logger-search-input::-webkit-search-cancel-button,
+.food-logger-search-input::-webkit-search-decoration {
+  display: none;
+}
+
+.food-logger-search-clear {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
+.food-logger-search-clear[hidden] {
+  display: none !important;
+}
+
+@media (min-width: 640px) {
+  dialog.modal.food-logger-dialog {
+    inset: 0;
+    margin: auto;
+    width: min(calc(100% - 32px), 520px);
+    height: min(86dvh, 760px);
+    max-height: 86dvh;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow);
+  }
+}
+
+
