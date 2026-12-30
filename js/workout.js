@@ -1,11 +1,11 @@
-/* FITWIN v3.9.11 - js/workout.js (Capa 5: pestaña Entreno — fuerza, unilateral, temporizador, cardio, grupos y técnica) */
+/* FITWIN v3.9.17 - js/workout.js (Capa 5: pestaña Entreno — fuerza, unilateral, temporizador, cardio, grupos y técnica) */
 import {
   ROUTINES, EXERCISE_CATALOG, MUSCLE_LABELS, GROUP_PRESETS, EXPERIENCE_LEVELS, ROUTINE_RECOMMENDATIONS,
   CARDIO_ACTIVITIES, CARDIO_INTENSITY_LABELS, TIMER_SOUNDS, icon, normalizeRoutineId
 } from './constants.js';
 import { getCustomTimerAudio } from './storage-db.js';
 import {
-  uid, normalizeText, toLocalISODate, formatDateMedium, formatDateShort,
+  uid, normalizeText, toLocalISODate, parseISODate, formatDateMedium, formatDateShort,
   formatWeekdayDayMonth, formatMMSS, parseDecimal, fmtNum, escapeHtml, clamp,
   detectVideoPlatform, resolveCanonicalMuscleKey, getMuscleImage, getMuscleFallbackImage, muscleThumbHtml,
   CATALOG_LIST, CATALOG_BY_ID, CATALOG_BY_NAME, findGroupPresetByName,
@@ -17,7 +17,7 @@ import {
   state, activeTab, activeTrainMode, activeCardioIntensity, editCardioIntensity,
   activeTechniqueExerciseId, trainGroupFilter, lastExerciseMismatchKey, restTimer,
   setActiveTrainMode, setActiveCardioIntensity, setEditCardioIntensity,
-  setActiveTechniqueExerciseId, setTrainGroupFilter, setSelectedCalendarDate,
+  setActiveTechniqueExerciseId, setTrainGroupFilter, setSelectedCalendarDate, setCalYear, setCalMonth,
   setLastExerciseMismatchKey, saveState, saveNavState, getGroupById, renameGroupEverywhere,
   getEffectiveRoutine, getPlannedWorkoutTargetForDate, reconcileWorkoutDateStatus,
   computeDraftSetVolumeKg, getWorkoutProgressForDate, getTodayRoutineSessionInfo,
@@ -1160,15 +1160,15 @@ export function renderTrainView() {
               <span class="uni-set-label">Serie ${idx + 1}</span>
               <button type="button" class="prev-btn ${hasPrev ? 'is-tappable' : ''}" data-action="copy-prev" ${prevAttrs} ${hasPrev ? 'title="Toca para copiar el registro previo"' : 'disabled'}>${repeatIcon}<span>${escapeHtml(prevLabel)}</span></button>
             </div>
-            <div class="uni-side-grid">
-              <span class="uni-side-pill">Izq</span>
+            <div class="uni-side-grid uni-side-left">
+              <span class="uni-side-pill is-left">Izq</span>
               <input type="number" inputmode="decimal" step="0.5" min="0" class="set-input" data-field="weightLeft" value="${escapeHtml(dWL)}" placeholder="0" aria-label="Peso izquierdo en ${unitLabel()}, serie ${idx + 1}">
               <input type="number" inputmode="numeric" step="1" min="0" data-int class="set-input" data-field="repsLeft" value="${escapeHtml(dRL)}" placeholder="0" aria-label="Reps izquierda, serie ${idx + 1}">
               <input type="number" inputmode="numeric" step="1" min="0" data-int class="set-input" data-field="rirLeft" value="${escapeHtml(dRirL)}" placeholder="0" aria-label="RIR izquierdo, serie ${idx + 1}">
               <button type="button" class="uni-copy-btn" data-action="copy-l-to-r" title="Copiar lado izquierdo al derecho" aria-label="Copiar Izq a Der">=</button>
             </div>
-            <div class="uni-side-grid">
-              <span class="uni-side-pill">Der</span>
+            <div class="uni-side-grid uni-side-right">
+              <span class="uni-side-pill is-right">Der</span>
               <input type="number" inputmode="decimal" step="0.5" min="0" class="set-input" data-field="weightRight" value="${escapeHtml(dWR)}" placeholder="0" aria-label="Peso derecho en ${unitLabel()}, serie ${idx + 1}">
               <input type="number" inputmode="numeric" step="1" min="0" data-int class="set-input" data-field="repsRight" value="${escapeHtml(dRR)}" placeholder="0" aria-label="Reps derecha, serie ${idx + 1}">
               <input type="number" inputmode="numeric" step="1" min="0" data-int class="set-input" data-field="rirRight" value="${escapeHtml(dRirR)}" placeholder="0" aria-label="RIR derecho, serie ${idx + 1}">
@@ -1408,6 +1408,9 @@ export function saveCurrentSession(finalize = false, forceFinalize = false) {
   reconcileWorkoutDateStatus(sessionDate);
 
   saveState();
+  const sesDateObj = parseISODate(sessionDate);
+  setCalYear(sesDateObj.getFullYear());
+  setCalMonth(sesDateObj.getMonth());
   setSelectedCalendarDate(sessionDate);
   const progAfter = getWorkoutProgressForDate(sessionDate);
   hooks.syncWorkoutViews();
@@ -1919,9 +1922,15 @@ export function bindWorkoutEvents() {
     openDatePickerModal(
       state.draft.date || toLocalISODate(),
       (iso) => {
+        const d = parseISODate(iso);
         state.draft.date = iso;
+        setCalYear(d.getFullYear());
+        setCalMonth(d.getMonth());
+        setSelectedCalendarDate(iso);
         saveState();
         renderTrainView();
+        renderCardioPanel();
+        hooks.renderCalendarView();
       },
       'Fecha de entrenamiento'
     );
@@ -1929,9 +1938,16 @@ export function bindWorkoutEvents() {
 
   document.getElementById('btn-train-back-today').addEventListener('click', () => {
     const todayISO = toLocalISODate();
+    const d = parseISODate(todayISO);
     state.draft.date = todayISO;
+    setCalYear(d.getFullYear());
+    setCalMonth(d.getMonth());
+    setSelectedCalendarDate(todayISO);
     saveState();
     renderTrainView();
+    renderCardioPanel();
+    hooks.renderCalendarView();
+    hooks.renderHomeView();
     showToast('Volviste a hoy');
   });
 

@@ -1,4 +1,4 @@
-/* FITWIN v3.9.16 - js/nutrition.js (Capa 5: pestaña Nutrición, vista dedicada Registrar alimento, Open Food Facts, favoritos, recetas y calculadora IMC) */
+/* FITWIN v3.9.17 - js/nutrition.js (Capa 5: pestaña Nutrición, vista dedicada Registrar alimento, mini anillos macros, Open Food Facts, favoritos, recetas y calculadora IMC) */
 import { FALLBACK_FOOD_DB, WEEKDAYS_MON_SHORT, MEAL_SLOTS, ICONS, icon } from './constants.js';
 import {
   uid, normalizeText, toLocalISODate, parseISODate, getMondayWeekDates, formatDateMedium,
@@ -12,6 +12,7 @@ import {
   recipeEditId, recipeDraftIngredients, recipePickerFoodId, recipePickerMode, mealAutoFoodId,
   calcGoalType, loadedFoodDb, onlineFoodResults, onlineFoodQuery, onlineFoodLoading, onlineFoodError,
   setActiveNutritionTab, setNutritionDate, setSelectedFoodId, setSelectedFoodMode,
+  setSelectedCalendarDate, setCalYear, setCalMonth,
   setRecipeEditId, setRecipeDraftIngredients, setRecipePickerFoodId, setRecipePickerMode,
   setMealAutoFoodId, setCalcGoalType, setLoadedFoodDb, setOnlineFoodResults,
   setOnlineFoodQuery, setOnlineFoodLoading, setOnlineFoodError,
@@ -1123,22 +1124,38 @@ export function renderNutritionView() {
   document.getElementById('macro-carbs-val').textContent = `${fmtNum(totals.carbs, 0)} / ${goal.carbs} g`;
   document.getElementById('macro-fat-val').textContent = `${fmtNum(totals.fat, 0)} / ${goal.fat} g`;
 
-  document.getElementById('bar-protein').style.width = `${goal.protein > 0 ? clamp((totals.protein / goal.protein) * 100, 0, 100) : 0}%`;
-  document.getElementById('bar-carbs').style.width = `${goal.carbs > 0 ? clamp((totals.carbs / goal.carbs) * 100, 0, 100) : 0}%`;
-  document.getElementById('bar-fat').style.width = `${goal.fat > 0 ? clamp((totals.fat / goal.fat) * 100, 0, 100) : 0}%`;
+  const miniCirc = 2 * Math.PI * 25; // 157.08
+  const updateMacroRing = (ringId, pctId, consumed, target) => {
+    const pct = target > 0 ? Math.round((consumed / target) * 100) : 0;
+    const ringEl = document.getElementById(ringId);
+    if (ringEl) ringEl.style.strokeDashoffset = String(miniCirc * (1 - clamp(pct, 0, 100) / 100));
+    const pctEl = document.getElementById(pctId);
+    if (pctEl) pctEl.textContent = `${clamp(pct, 0, 999)}%`;
+  };
+  updateMacroRing('ring-protein', 'ring-protein-pct', totals.protein, goal.protein);
+  updateMacroRing('ring-carbs', 'ring-carbs-pct', totals.carbs, goal.carbs);
+  updateMacroRing('ring-fat', 'ring-fat-pct', totals.fat, goal.fat);
 
-  const ranges = getNutritionGoalRanges(goal);
-  const formatMacroSub = (consumed, target, range) => {
+  // Fallback null-safe por compatibilidad si existieran barras
+  const barP = document.getElementById('bar-protein');
+  const barC = document.getElementById('bar-carbs');
+  const barF = document.getElementById('bar-fat');
+  if (barP) barP.style.width = `${goal.protein > 0 ? clamp((totals.protein / goal.protein) * 100, 0, 100) : 0}%`;
+  if (barC) barC.style.width = `${goal.carbs > 0 ? clamp((totals.carbs / goal.carbs) * 100, 0, 100) : 0}%`;
+  if (barF) barF.style.width = `${goal.fat > 0 ? clamp((totals.fat / goal.fat) * 100, 0, 100) : 0}%`;
+
+  const formatMacroSub = (consumed, target) => {
     const rem = Math.round(target - consumed);
-    const remTxt = rem > 0 ? `Faltan ${rem} g` : (rem === 0 ? 'Meta cumplida' : `+${Math.abs(rem)} g`);
-    return `${remTxt} · Rango ${range[0]}–${range[1]} g`;
+    if (rem > 0) return `Faltan ${rem} g`;
+    if (rem === 0) return 'Meta';
+    return `+${Math.abs(rem)} g`;
   };
   const pRangeEl = document.getElementById('macro-protein-range');
   const cRangeEl = document.getElementById('macro-carbs-range');
   const fRangeEl = document.getElementById('macro-fat-range');
-  if (pRangeEl) pRangeEl.textContent = formatMacroSub(totals.protein, goal.protein, ranges.protein);
-  if (cRangeEl) cRangeEl.textContent = formatMacroSub(totals.carbs, goal.carbs, ranges.carbs);
-  if (fRangeEl) fRangeEl.textContent = formatMacroSub(totals.fat, goal.fat, ranges.fat);
+  if (pRangeEl) pRangeEl.textContent = formatMacroSub(totals.protein, goal.protein);
+  if (cRangeEl) cRangeEl.textContent = formatMacroSub(totals.carbs, goal.carbs);
+  if (fRangeEl) fRangeEl.textContent = formatMacroSub(totals.fat, goal.fat);
 
   syncStaticSlotChipContainers();
 
@@ -2439,8 +2456,13 @@ export function bindNutritionEvents() {
     openDatePickerModal(
       nutritionDate || toLocalISODate(),
       (iso) => {
+        const d = parseISODate(iso);
         setNutritionDate(iso);
+        setCalYear(d.getFullYear());
+        setCalMonth(d.getMonth());
+        setSelectedCalendarDate(iso);
         renderNutritionView();
+        hooks.renderCalendarView();
       },
       'Fecha de nutrición'
     );
@@ -2448,8 +2470,14 @@ export function bindNutritionEvents() {
   document.getElementById('nutrition-week-strip').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-nutr-day]');
     if (!btn) return;
-    setNutritionDate(btn.dataset.nutrDay);
+    const iso = btn.dataset.nutrDay;
+    const d = parseISODate(iso);
+    setNutritionDate(iso);
+    setCalYear(d.getFullYear());
+    setCalMonth(d.getMonth());
+    setSelectedCalendarDate(iso);
     renderNutritionView();
+    hooks.renderCalendarView();
   });
 
   document.getElementById('btn-macros-help')?.addEventListener('click', () => openDialog('modal-macros-help'));

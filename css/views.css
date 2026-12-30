@@ -1392,19 +1392,36 @@
 }
 
 .history-details {
-  margin-top: 9px;
+  margin-top: 8px;
   border-top: 1px solid var(--border);
-  padding-top: 7px;
+  padding-top: 2px;
 }
 
-.history-details summary {
+.history-details summary,
+.history-detail-trigger {
+  list-style: none;
   font-size: 0.78rem;
   font-weight: 700;
-  color: var(--text-secondary);
+  color: var(--accent-fg);
   cursor: pointer;
-  min-height: 32px;
+  min-height: 38px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.history-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.history-detail-chevron {
+  color: var(--text-muted);
+  transition: transform 0.18s ease;
+}
+
+.history-details[open] .history-detail-chevron {
+  transform: rotate(180deg);
 }
 
 .history-entries {
@@ -3589,9 +3606,90 @@
 }
 
 .recovery-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+@media (max-width: 340px) {
+  .recovery-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 540px) {
+  .recovery-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.recovery-tile {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px 8px 7px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 5px;
+}
+
+.recovery-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.recovery-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.recovery-dot.is-low {
+  background: #F87171;
+}
+
+.recovery-dot.is-mid {
+  background: #FBBF24;
+}
+
+.recovery-dot.is-ready {
+  background: #C8F53B;
+}
+
+[data-theme="light"] .recovery-dot.is-ready {
+  background: #65A30D;
+}
+
+.recovery-tile-name {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recovery-tile-sub {
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.recovery-tile .recovery-track {
+  width: 100%;
+  flex: none;
+  height: 5px;
+}
+
+.recovery-tile .recovery-pct {
+  font-size: 0.72rem;
 }
 
 .recovery-row {
@@ -3944,6 +4042,50 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.uni-side-pill.is-left {
+  background: rgba(200, 245, 59, 0.14);
+  border-color: rgba(200, 245, 59, 0.45);
+  color: #C8F53B;
+}
+
+.uni-side-pill.is-right {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #38BDF8;
+}
+
+[data-theme="light"] .uni-side-pill.is-left {
+  background: rgba(132, 204, 22, 0.16);
+  border-color: #65A30D;
+  color: #3F6212;
+}
+
+[data-theme="light"] .uni-side-pill.is-right {
+  background: rgba(2, 132, 199, 0.12);
+  border-color: #0284C7;
+  color: #0369A1;
+}
+
+.uni-side-left {
+  border-left: 2px solid #C8F53B;
+  padding-left: 4px;
+  border-radius: 6px;
+}
+
+.uni-side-right {
+  border-left: 2px solid #38BDF8;
+  padding-left: 4px;
+  border-radius: 6px;
+}
+
+[data-theme="light"] .uni-side-left {
+  border-left-color: #65A30D;
+}
+
+[data-theme="light"] .uni-side-right {
+  border-left-color: #0284C7;
 }
 
 .uni-copy-btn {
@@ -5575,4 +5717,264 @@
 .logger-manual-form .btn-primary {
   min-height: 46px;
 }
+
+/* ---------- v3.9.17: Filtros Inicio, Fotos, Módulos, Mini Anillos Macros y Gota ---------- */
+.home-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.home-filter-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.home-filter-pill {
+  appearance: none;
+  flex: 1 0 auto;
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.home-filter-pill.is-active {
+  background: #C8F53B;
+  color: #0C0D0E;
+}
+
+[data-theme="light"] .home-filter-pill.is-active {
+  background: #C8F53B;
+  color: #0C0D0E;
+}
+
+.water-drop-icon {
+  background: rgba(56, 189, 248, 0.14);
+  color: #38BDF8;
+}
+
+[data-theme="light"] .water-drop-icon {
+  background: rgba(2, 132, 199, 0.12);
+  color: #0284C7;
+}
+
+.home-photos-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.home-photos-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.home-photos-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.home-photos-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.2;
+}
+
+.home-photos-count {
+  font-size: 0.74rem;
+}
+
+.home-photos-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.home-photos-actions .btn {
+  min-height: 38px;
+  padding: 0 11px;
+  font-size: 0.76rem;
+}
+
+.home-add-module-btn {
+  appearance: none;
+  width: 100%;
+  min-height: 46px;
+  border-radius: var(--radius);
+  border: 1.5px dashed var(--border-strong);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.home-add-module-btn:active,
+.home-add-module-btn:hover {
+  border-color: var(--accent-fg);
+  color: var(--accent-fg);
+  background: var(--accent-soft);
+}
+
+.home-modules-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.home-module-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.home-module-option input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #C8F53B;
+  flex-shrink: 0;
+}
+
+/* 3 mini anillos SVG de macronutrientes (Nutrición) */
+.macro-rings-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.macro-ring-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.macro-ring-wrap {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.macro-ring-svg {
+  transform: rotate(-90deg);
+  width: 56px;
+  height: 56px;
+}
+
+.macro-ring-track {
+  fill: none;
+  stroke: var(--ring-track);
+  stroke-width: 6;
+}
+
+.macro-ring-fill {
+  fill: none;
+  stroke-width: 6;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.35s ease;
+}
+
+.macro-ring-fill.is-protein {
+  stroke: var(--blue);
+}
+
+.macro-ring-fill.is-carbs {
+  stroke: var(--amber);
+}
+
+.macro-ring-fill.is-fat {
+  stroke: var(--purple);
+}
+
+.macro-ring-pct {
+  position: absolute;
+  font-size: 0.68rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.macro-ring-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  line-height: 1.15;
+}
+
+.macro-ring-val {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.macro-ring-sub {
+  font-size: 0.64rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+/* Compactado sutil de controles en Entreno y Cardio */
+.cardio-form {
+  gap: 10px;
+}
+
+.exercise-card {
+  gap: 8px;
+}
+
+.exercises-toolbar {
+  gap: 8px;
+}
+
 

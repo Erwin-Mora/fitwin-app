@@ -1,7 +1,7 @@
-/* FITWIN v3.9.11 - js/calendar.js (Capa 5: pestaña Calendario y resumen por día) */
+/* FITWIN v3.9.17 - js/calendar.js (Capa 5: pestaña Calendario y resumen por día sincronizado) */
 import { MONTHS_ES, CARDIO_ACTIVITIES, CARDIO_INTENSITY_LABELS, icon } from './constants.js';
 import {
-  toLocalISODate, normalizeText, formatDateLong, formatDateMedium, formatDateShort, fmtNum, escapeHtml, clamp,
+  toLocalISODate, parseISODate, normalizeText, formatDateLong, formatDateMedium, formatDateShort, fmtNum, escapeHtml, clamp,
   renderMacroChipsHtml, renderExerciseSetsDetailHtml, showToast, askConfirm, unitLabel, formatVolume
 } from './utils.js';
 import {
@@ -12,6 +12,15 @@ import {
   isKcalGoalMet, isWorkoutCompletedOnDate, computeSavedSetVolumeKg,
   formatSavedSetText, renderSetNotesHtml, hooks
 } from './state.js';
+export function syncCalendarToDate(iso) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return;
+  const d = parseISODate(iso);
+  setCalYear(d.getFullYear());
+  setCalMonth(d.getMonth());
+  setSelectedCalendarDate(iso);
+  renderCalendarView();
+}
+
 export function renderCalendarView() {
   document.getElementById('cal-month-title').textContent = `${MONTHS_ES[calMonth]} ${calYear}`;
 
@@ -230,27 +239,40 @@ export function renderCalendarDayDetail(iso) {
 export function bindCalendarEvents() {
   // --- Calendario ---
   document.getElementById('btn-cal-prev').addEventListener('click', () => {
-    setCalMonth(calMonth - 1);
-    if (calMonth < 0) { setCalMonth(11); setCalYear(calYear - 1); }
+    let nextMonth = calMonth - 1;
+    let nextYear = calYear;
+    if (nextMonth < 0) { nextMonth = 11; nextYear -= 1; }
+    setCalMonth(nextMonth);
+    setCalYear(nextYear);
+    const today = new Date();
+    const nextIso = (nextYear === today.getFullYear() && nextMonth === today.getMonth())
+      ? toLocalISODate(today)
+      : `${nextYear}-${String(nextMonth + 1).padStart(2, '0')}-01`;
+    setSelectedCalendarDate(nextIso);
     renderCalendarView();
   });
   document.getElementById('btn-cal-next').addEventListener('click', () => {
-    setCalMonth(calMonth + 1);
-    if (calMonth > 11) { setCalMonth(0); setCalYear(calYear + 1); }
+    let nextMonth = calMonth + 1;
+    let nextYear = calYear;
+    if (nextMonth > 11) { nextMonth = 0; nextYear += 1; }
+    setCalMonth(nextMonth);
+    setCalYear(nextYear);
+    const today = new Date();
+    const nextIso = (nextYear === today.getFullYear() && nextMonth === today.getMonth())
+      ? toLocalISODate(today)
+      : `${nextYear}-${String(nextMonth + 1).padStart(2, '0')}-01`;
+    setSelectedCalendarDate(nextIso);
     renderCalendarView();
   });
   document.getElementById('btn-cal-today').addEventListener('click', () => {
-    const now = new Date();
-    setCalYear(now.getFullYear());
-    setCalMonth(now.getMonth());
-    setSelectedCalendarDate(toLocalISODate(now));
-    renderCalendarView();
+    const todayISO = toLocalISODate();
+    hooks.syncDraftDateToTodayIfClean();
+    syncCalendarToDate(todayISO);
   });
   document.getElementById('cal-grid').addEventListener('click', (e) => {
     const cell = e.target.closest('[data-cal-date]');
     if (!cell) return;
-    setSelectedCalendarDate(cell.dataset.calDate);
-    renderCalendarView();
+    syncCalendarToDate(cell.dataset.calDate);
   });
   document.getElementById('cal-day-detail').addEventListener('click', (e) => {
     const calSub = e.target.closest('[data-cal-subtab]');

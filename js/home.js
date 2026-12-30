@@ -1,4 +1,4 @@
-/* FITWIN v3.9.16 - js/home.js (Capa 5: pestaña Inicio — saludo limpio, tira 4 KPIs, hidratación, sesión de hoy, racha y último PR) */
+/* FITWIN v3.9.17 - js/home.js (Capa 5: pestaña Inicio — saludo limpio, tira 4 KPIs, filtro por píldoras, módulos personalizables, hidratación, sesión de hoy, racha, PR y fotos) */
 import { DAILY_QUOTES, ROUTINES, normalizeRoutineId } from './constants.js';
 import {
   normalizeText, toLocalISODate, parseISODate, getMondayWeekDates, formatDateLong, formatDateShort,
@@ -6,7 +6,7 @@ import {
   escapeHtml, clamp, showToast, openDialog, closeDialog, muscleThumbHtml, formatWeight, formatVolume
 } from './utils.js';
 import {
-  state, activeTab, sessionQuoteIndex, lastHomeSessionGroupId, lastHomePrExerciseId,
+  state, activeTab, sessionQuoteIndex, lastHomeSessionGroupId, lastHomePrExerciseId, progressPhotosCache,
   setLastHomeSessionGroupId, setLastHomePrExerciseId, setTrainGroupFilter,
   setActiveProgressTab, setSelectedProgressExerciseId, saveState,
   getDefaultWeeklyGoal, getWeeklyWorkoutGoal,
@@ -14,6 +14,74 @@ import {
   getTodayRoutineSessionInfo, computeSavedSetPeak, resolveGroupName, hooks
 } from './state.js';
 import { renderHomeProgressRing, renderHomeWeekBars } from './charts.js';
+
+let activeHomeFilter = 'todo';
+
+function getHomeModulesConfig() {
+  const m = state.settings?.homeModules || {};
+  return {
+    progress: m.progress !== false,
+    hydration: m.hydration !== false,
+    pr: m.pr !== false,
+    photos: m.photos !== false
+  };
+}
+
+export function applyHomeFilterAndModules() {
+  const mods = getHomeModulesConfig();
+  document.querySelectorAll('#home-filter-bar [data-home-filter]').forEach((btn) => {
+    const isAct = btn.dataset.homeFilter === activeHomeFilter;
+    btn.classList.toggle('is-active', isAct);
+    btn.setAttribute('aria-selected', String(isAct));
+  });
+
+  const sessionCard = document.getElementById('home-session-card');
+  const progressCard = document.getElementById('home-progress-card');
+  const waterCard = document.getElementById('home-water-card');
+  const weekCard = document.getElementById('home-week-activity-card');
+  const prCard = document.getElementById('home-pr-card');
+  const photosCard = document.getElementById('home-photos-card');
+  const customBtn = document.getElementById('btn-home-customize-modules');
+
+  if (activeHomeFilter === 'entreno') {
+    if (sessionCard) sessionCard.hidden = false;
+    if (progressCard) progressCard.hidden = true;
+    if (waterCard) waterCard.hidden = true;
+    if (weekCard) weekCard.hidden = true;
+    if (prCard) prCard.hidden = true;
+    if (photosCard) photosCard.hidden = true;
+    if (customBtn) customBtn.hidden = true;
+    return;
+  }
+  if (activeHomeFilter === 'hidratacion') {
+    if (sessionCard) sessionCard.hidden = true;
+    if (progressCard) progressCard.hidden = true;
+    if (waterCard) waterCard.hidden = false;
+    if (weekCard) weekCard.hidden = true;
+    if (prCard) prCard.hidden = true;
+    if (photosCard) photosCard.hidden = true;
+    if (customBtn) customBtn.hidden = true;
+    return;
+  }
+  if (activeHomeFilter === 'progreso') {
+    if (sessionCard) sessionCard.hidden = true;
+    if (progressCard) progressCard.hidden = false;
+    if (waterCard) waterCard.hidden = true;
+    if (weekCard) weekCard.hidden = true;
+    if (prCard) prCard.hidden = false;
+    if (photosCard) photosCard.hidden = false;
+    if (customBtn) customBtn.hidden = true;
+    return;
+  }
+  // Vista Todo: respeta módulos personalizados sin eliminar ninguno
+  if (sessionCard) sessionCard.hidden = false;
+  if (progressCard) progressCard.hidden = !mods.progress;
+  if (waterCard) waterCard.hidden = !mods.hydration;
+  if (weekCard) weekCard.hidden = false;
+  if (prCard) prCard.hidden = !mods.pr;
+  if (photosCard) photosCard.hidden = !mods.photos;
+  if (customBtn) customBtn.hidden = false;
+}
 
 export function renderHomeView() {
   const now = new Date();
@@ -339,6 +407,16 @@ export function renderHomeWidgets(todayISO, now) {
       `;
     }
   }
+
+  // 4. Fotos de progreso (acceso rápido)
+  const homePhotosCountEl = document.getElementById('home-photos-count');
+  if (homePhotosCountEl) {
+    const total = Array.isArray(progressPhotosCache) ? progressPhotosCache.length : 0;
+    homePhotosCountEl.textContent = `${total} ${total === 1 ? 'foto guardada' : 'fotos guardadas'}`;
+  }
+
+  // 5. Aplicar filtro de píldoras y configuración de módulos
+  applyHomeFilterAndModules();
 }
 
 
@@ -349,6 +427,63 @@ export function bindHomeEvents() {
     if (!card) return;
     const targetTab = card.dataset.homeNav;
     if (targetTab) hooks.switchTab(targetTab);
+  });
+
+  // Barra de píldoras de filtro en Inicio (v3.9.17)
+  document.getElementById('home-filter-bar')?.addEventListener('click', (e) => {
+    const pill = e.target.closest('[data-home-filter]');
+    if (!pill) return;
+    const next = pill.dataset.homeFilter;
+    if (!['todo', 'entreno', 'hidratacion', 'progreso'].includes(next)) return;
+    activeHomeFilter = next;
+    applyHomeFilterAndModules();
+  });
+
+  // Acceso rápido a Fotos de progreso desde Inicio (v3.9.17)
+  const openPhotosSection = () => {
+    setActiveProgressTab('cuerpo');
+    hooks.switchTab('progreso');
+    requestAnimationFrame(() => {
+      document.getElementById('photos-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+  document.getElementById('btn-home-open-photos')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openPhotosSection();
+  });
+  document.getElementById('home-photos-card')?.addEventListener('click', (e) => {
+    if (e.target.closest('#btn-home-add-photo')) return;
+    openPhotosSection();
+  });
+  document.getElementById('btn-home-add-photo')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setActiveProgressTab('cuerpo');
+    hooks.switchTab('progreso');
+    requestAnimationFrame(() => {
+      document.getElementById('btn-add-photo')?.click();
+    });
+  });
+
+  // Personalización de módulos visibles en Todo (v3.9.17)
+  document.getElementById('btn-home-customize-modules')?.addEventListener('click', () => {
+    const mods = getHomeModulesConfig();
+    document.querySelectorAll('#modal-home-modules [data-home-mod-toggle]').forEach((chk) => {
+      const key = chk.dataset.homeModToggle;
+      if (key in mods) chk.checked = Boolean(mods[key]);
+    });
+    openDialog('modal-home-modules');
+  });
+  document.getElementById('modal-home-modules')?.addEventListener('change', (e) => {
+    const chk = e.target.closest('[data-home-mod-toggle]');
+    if (!chk) return;
+    const key = chk.dataset.homeModToggle;
+    if (!['progress', 'hydration', 'pr', 'photos'].includes(key)) return;
+    if (!state.settings.homeModules || typeof state.settings.homeModules !== 'object') {
+      state.settings.homeModules = { progress: true, hydration: true, pr: true, photos: true };
+    }
+    state.settings.homeModules[key] = Boolean(chk.checked);
+    saveState();
+    applyHomeFilterAndModules();
   });
 
   // Widgets de Inicio (Tu sesión de hoy, Hidratación, Último PR)

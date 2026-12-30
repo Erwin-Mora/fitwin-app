@@ -274,7 +274,13 @@ export function createDefaultState() {
       waterGoalMl: 2500,
       timerSound: 'classic',
       timerCustomSoundName: '',
-      timerNotify: false
+      timerNotify: false,
+      homeModules: {
+        progress: true,
+        hydration: true,
+        pr: true,
+        photos: true
+      }
     },
     profile: {
       name: '',
@@ -450,7 +456,13 @@ export function sanitizeState(raw) {
     waterGoalMl: Number.isFinite(rawWaterGoal) && rawWaterGoal >= 500 ? clamp(Math.round(rawWaterGoal), 500, 8000) : 2500,
     timerSound: validSounds.has(rawSound) ? rawSound : 'classic',
     timerCustomSoundName: typeof raw.settings?.timerCustomSoundName === 'string' ? raw.settings.timerCustomSoundName.trim().slice(0, 80) : '',
-    timerNotify: Boolean(raw.settings?.timerNotify)
+    timerNotify: Boolean(raw.settings?.timerNotify),
+    homeModules: {
+      progress: raw.settings?.homeModules?.progress !== false,
+      hydration: raw.settings?.homeModules?.hydration !== false,
+      pr: raw.settings?.homeModules?.pr !== false,
+      photos: raw.settings?.homeModules?.photos !== false
+    }
   };
 
   const rp = raw.profile || {};

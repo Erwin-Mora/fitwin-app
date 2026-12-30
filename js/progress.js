@@ -1,4 +1,4 @@
-/* FITWIN v3.9.9 - js/progress.js (Capa 5: pestaña Progreso — fuerza, PRs, historial, recuperación muscular y fotos IndexedDB) */
+/* FITWIN v3.9.17 - js/progress.js (Capa 5: pestaña Progreso — fuerza, PRs, historial colapsable, rejilla muscular y fotos IndexedDB) */
 import {
   HISTORY_PAGE_SIZE, LARGE_MUSCLES, RECOVERY_MUSCLE_KEYS, MUSCLE_LABELS, WEEKDAYS_SHORT_ES, MONTHS_SHORT_ES, icon
 } from './constants.js';
@@ -409,36 +409,25 @@ export function renderMuscleRecoveryCard() {
   const readyCount = items.filter((it) => it.pct >= 90).length;
   if (pillEl) pillEl.textContent = `${readyCount}/${items.length} listos`;
 
-  const recoveringCount = items.filter((it) => it.pct < 100).length;
-  const defaultCount = Math.max(6, recoveringCount);
-  const visibleItems = recoveryShowAll ? items : items.slice(0, defaultCount);
+  // Rejilla compacta con los 13 grupos musculares siempre visibles
+  if (toggleBtn) toggleBtn.hidden = true;
 
-  if (toggleBtn) {
-    if (items.length <= defaultCount) {
-      toggleBtn.hidden = true;
-    } else {
-      toggleBtn.hidden = false;
-      toggleBtn.textContent = recoveryShowAll ? 'Mostrar menos' : `Ver los ${items.length} músculos`;
-    }
-  }
-
-  listEl.innerHTML = visibleItems.map((it) => {
+  listEl.innerHTML = items.map((it) => {
     const stateCls = it.pct < 50 ? 'is-low' : (it.pct < 90 ? 'is-mid' : 'is-ready');
+    const shortSub = it.pct >= 100
+      ? 'Listo'
+      : (it.sub.startsWith('Falta <') ? '< 1 h' : it.sub.replace('Faltan ', ''));
     return `
-      <div class="recovery-row">
-        <img class="recovery-thumb" src="${getMuscleImage(it.key)}" alt="${escapeHtml(it.label)}" loading="lazy" onerror="${muscleImgOnErrorAttr(it.key)}">
-        <div class="recovery-main">
-          <div class="recovery-top">
-            <span class="recovery-name">${escapeHtml(it.label)}</span>
-            <span class="recovery-sub">${escapeHtml(it.sub)}</span>
-          </div>
-          <div class="recovery-bar-row">
-            <div class="recovery-track">
-              <div class="recovery-fill ${stateCls}" style="width:${it.pct}%"></div>
-            </div>
-            <span class="recovery-pct ${stateCls}">${it.pct}%</span>
-          </div>
+      <div class="recovery-tile ${stateCls}">
+        <div class="recovery-tile-top">
+          <span class="recovery-dot ${stateCls}" aria-hidden="true"></span>
+          <span class="recovery-pct ${stateCls}">${it.pct}%</span>
         </div>
+        <span class="recovery-tile-name">${escapeHtml(it.label)}</span>
+        <div class="recovery-track">
+          <div class="recovery-fill ${stateCls}" style="width:${it.pct}%"></div>
+        </div>
+        <span class="recovery-tile-sub">${escapeHtml(shortSub)}</span>
       </div>
     `;
   }).join('');
@@ -452,6 +441,11 @@ export async function loadProgressPhotos() {
     setProgressPhotosCache([]);
   }
   if (document.getElementById('photos-grid')) renderPhotosSection();
+  const homeCountEl = document.getElementById('home-photos-count');
+  if (homeCountEl) {
+    const total = progressPhotosCache.length;
+    homeCountEl.textContent = `${total} ${total === 1 ? 'foto guardada' : 'fotos guardadas'}`;
+  }
 }
 
 export function renderPhotosSection() {
@@ -789,7 +783,10 @@ export function renderHistoryList() {
           </div>
         </div>
         <details class="history-details">
-          <summary>Ver detalle</summary>
+          <summary class="history-detail-trigger">
+            <span>Ver detalle</span>
+            <svg class="history-detail-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </summary>
           <div class="history-groups-stack">${groupsDetailHtml}</div>
         </details>
       </article>
@@ -904,14 +901,14 @@ export function renderEditSessionEntries() {
               <div class="edit-uni-grid" style="font-size:0.62rem;color:var(--text-muted);text-align:center;">
                 <span></span><span>${u}</span><span>REPS</span><span>RIR</span>
               </div>
-              <div class="edit-uni-grid">
-                <span class="uni-side-pill">Izq</span>
+              <div class="edit-uni-grid uni-side-left">
+                <span class="uni-side-pill is-left">Izq</span>
                 <input type="number" inputmode="decimal" step="0.5" min="0" class="input input-num" data-edit-field="weightLeftDisplay" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.weightLeftDisplay)}" placeholder="0">
                 <input type="number" inputmode="numeric" step="1" min="0" data-int class="input input-num" data-edit-field="repsLeft" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.repsLeft)}" placeholder="0">
                 <input type="number" inputmode="numeric" step="1" min="0" data-int class="input input-num" data-edit-field="rirLeft" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.rirLeft)}" placeholder="0">
               </div>
-              <div class="edit-uni-grid">
-                <span class="uni-side-pill">Der</span>
+              <div class="edit-uni-grid uni-side-right">
+                <span class="uni-side-pill is-right">Der</span>
                 <input type="number" inputmode="decimal" step="0.5" min="0" class="input input-num" data-edit-field="weightRightDisplay" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.weightRightDisplay)}" placeholder="0">
                 <input type="number" inputmode="numeric" step="1" min="0" data-int class="input input-num" data-edit-field="repsRight" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.repsRight)}" placeholder="0">
                 <input type="number" inputmode="numeric" step="1" min="0" data-int class="input input-num" data-edit-field="rirRight" data-eidx="${eIdx}" data-sidx="${sIdx}" value="${escapeHtml(st.rirRight)}" placeholder="0">
