@@ -1,4 +1,4 @@
-/* FITWIN v3.9.17 - js/calendar.js (Capa 5: pestaña Calendario y resumen por día sincronizado) */
+/* FITWIN v3.9.18 - js/calendar.js (Capa 5: pestaña Calendario y resumen por día sincronizado) */
 import { MONTHS_ES, CARDIO_ACTIVITIES, CARDIO_INTENSITY_LABELS, icon } from './constants.js';
 import {
   toLocalISODate, parseISODate, normalizeText, formatDateLong, formatDateMedium, formatDateShort, fmtNum, escapeHtml, clamp,
@@ -266,7 +266,6 @@ export function bindCalendarEvents() {
   });
   document.getElementById('btn-cal-today').addEventListener('click', () => {
     const todayISO = toLocalISODate();
-    hooks.syncDraftDateToTodayIfClean();
     syncCalendarToDate(todayISO);
   });
   document.getElementById('cal-grid').addEventListener('click', (e) => {

@@ -228,9 +228,10 @@ export function renderHomeWaterCard(todayISO = toLocalISODate()) {
   }
   if (minusBtn) {
     minusBtn.disabled = ml <= 0;
-    const undoAmt = ml > 0 ? Math.min(ml, lastAmount) : 0;
-    minusBtn.title = ml > 0 ? `Deshacer (−${undoAmt} ml)` : 'Deshacer';
-    minusBtn.setAttribute('aria-label', ml > 0 ? `Deshacer último registro de ${undoAmt} ml` : 'Deshacer último registro de agua');
+    const undoAmt = ml > 0 ? Math.min(ml, lastAmount) : 250;
+    minusBtn.textContent = `-${undoAmt}`;
+    minusBtn.title = ml > 0 ? `Restar último registro (-${undoAmt} ml)` : 'Restar último registro';
+    minusBtn.setAttribute('aria-label', ml > 0 ? `Restar último registro (${undoAmt} ml)` : 'Restar último registro');
   }
 }
 

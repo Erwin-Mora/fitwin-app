@@ -1,4 +1,4 @@
-/* FITWIN v3.9.17 - js/nutrition.js (Capa 5: pestaña Nutrición, vista dedicada Registrar alimento, mini anillos macros, Open Food Facts, favoritos, recetas y calculadora IMC) */
+/* FITWIN v3.9.18 - js/nutrition.js (Capa 5: pestaña Nutrición, vista dedicada Registrar alimento, mini anillos macros, Open Food Facts, favoritos, recetas y calculadora IMC) */
 import { FALLBACK_FOOD_DB, WEEKDAYS_MON_SHORT, MEAL_SLOTS, ICONS, icon } from './constants.js';
 import {
   uid, normalizeText, toLocalISODate, parseISODate, getMondayWeekDates, formatDateMedium,
@@ -1094,10 +1094,17 @@ export function setNutritionSubTab(tabName) {
 
 export function renderNutritionView() {
   const todayISO = toLocalISODate();
+  const isToday = nutritionDate === todayISO;
   const dayPretty = formatWeekdayDayMonth(nutritionDate);
-  document.getElementById('nutrition-date-label').textContent = nutritionDate === todayISO
+  document.getElementById('nutrition-date-label').textContent = isToday
     ? `${dayPretty} · Hoy`
     : dayPretty;
+
+  const nutrTodayBtn = document.getElementById('btn-nutrition-today');
+  if (nutrTodayBtn) {
+    nutrTodayBtn.disabled = isToday;
+    nutrTodayBtn.classList.toggle('is-away', !isToday);
+  }
 
   renderNutritionWeekStrip();
 
@@ -2451,6 +2458,13 @@ export function bindNutritionEvents() {
 
   document.querySelectorAll('[data-nutr-tab]').forEach((btn) => {
     btn.addEventListener('click', () => setNutritionSubTab(btn.dataset.nutrTab));
+  });
+  document.getElementById('btn-nutrition-today')?.addEventListener('click', () => {
+    const todayISO = toLocalISODate();
+    if (nutritionDate === todayISO) return;
+    setNutritionDate(todayISO);
+    renderNutritionView();
+    showToast('Volviste a hoy');
   });
   document.getElementById('btn-nutrition-date')?.addEventListener('click', () => {
     openDatePickerModal(

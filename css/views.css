@@ -3390,7 +3390,7 @@
 
 .water-compact-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr 44px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -3426,6 +3426,20 @@
 
 .water-quick-btn.is-other {
   color: var(--text-secondary);
+}
+
+.water-quick-btn.is-minus {
+  color: var(--text-secondary);
+}
+
+.water-quick-btn.is-minus:hover:not(:disabled) {
+  border-color: var(--accent-fg);
+  color: var(--text);
+}
+
+.water-quick-btn.is-minus:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .water-undo-icon-btn {
@@ -5975,6 +5989,71 @@
 
 .exercises-toolbar {
   gap: 8px;
+}
+
+/* ---------- v3.9.18: Cronómetro independiente de cardio ---------- */
+.cardio-stopwatch-card {
+  gap: 10px;
+}
+
+.cardio-sw-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cardio-sw-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text);
+  min-width: 0;
+}
+
+.cardio-sw-title-wrap svg {
+  color: var(--accent-fg);
+  flex-shrink: 0;
+}
+
+.cardio-sw-status {
+  flex-shrink: 0;
+}
+
+.cardio-stopwatch-card.is-running .cardio-sw-status {
+  border-color: var(--accent-fg);
+  color: var(--accent-fg);
+}
+
+.cardio-sw-time {
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+  text-align: center;
+  color: var(--text);
+  padding: 6px 0 2px;
+}
+
+.cardio-sw-actions {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 8px;
+}
+
+.cardio-sw-actions .btn {
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.cardio-sw-use-btn:not(:disabled) {
+  border-color: var(--accent-fg);
+  color: var(--accent-fg);
+}
+
+.cardio-sw-use-btn:disabled {
+  opacity: 0.45;
 }
 
 

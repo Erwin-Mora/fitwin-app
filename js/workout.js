@@ -1,4 +1,4 @@
-/* FITWIN v3.9.17 - js/workout.js (Capa 5: pestaña Entreno — fuerza, unilateral, temporizador, cardio, grupos y técnica) */
+/* FITWIN v3.9.18 - js/workout.js (Capa 5: pestaña Entreno — fuerza, unilateral, temporizador, cardio, grupos y técnica) */
 import {
   ROUTINES, EXERCISE_CATALOG, MUSCLE_LABELS, GROUP_PRESETS, EXPERIENCE_LEVELS, ROUTINE_RECOMMENDATIONS,
   CARDIO_ACTIVITIES, CARDIO_INTENSITY_LABELS, TIMER_SOUNDS, icon, normalizeRoutineId
@@ -488,6 +488,12 @@ export function updateTrainSummaryBars() {
     const labelSpan = finishBtn.querySelector('span');
     if (labelSpan) labelSpan.textContent = isDone ? 'Entreno finalizado' : 'Finalizar entreno';
   }
+
+  const trainTodayBtn = document.getElementById('btn-train-today');
+  if (trainTodayBtn) {
+    trainTodayBtn.disabled = isToday;
+    trainTodayBtn.classList.toggle('is-away', !isToday);
+  }
 }
 
 export function renderRoutineSelector() {
@@ -924,6 +930,106 @@ export function setTrainMode(mode) {
   saveNavState();
 }
 
+// Cronómetro independiente de cardio (desacoplado del temporizador de descanso de Fuerza)
+const cardioStopwatch = {
+  running: false,
+  elapsedMs: 0,
+  startedAt: 0,
+  intervalId: null
+};
+
+function populateCardioActivitySelects() {
+  const optionsHtml = Object.entries(CARDIO_ACTIVITIES)
+    .map(([key, act]) => `<option value="${escapeHtml(key)}">${escapeHtml(act.label)}</option>`)
+    .join('');
+  ['cardio-activity', 'edit-cardio-activity'].forEach((id) => {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const currentVal = sel.value;
+    sel.innerHTML = optionsHtml;
+    sel.value = CARDIO_ACTIVITIES[currentVal] ? currentVal : 'caminadora';
+    syncCustomSelect(sel);
+  });
+}
+
+function getCardioStopwatchElapsedMs() {
+  return cardioStopwatch.running
+    ? cardioStopwatch.elapsedMs + (Date.now() - cardioStopwatch.startedAt)
+    : cardioStopwatch.elapsedMs;
+}
+
+function renderCardioStopwatch() {
+  const cardEl = document.getElementById('cardio-stopwatch-card');
+  const timeEl = document.getElementById('cardio-sw-time');
+  const statusEl = document.getElementById('cardio-sw-status');
+  const toggleBtn = document.getElementById('btn-cardio-sw-toggle');
+  const resetBtn = document.getElementById('btn-cardio-sw-reset');
+  const useBtn = document.getElementById('btn-cardio-sw-use');
+  const elapsedMs = getCardioStopwatchElapsedMs();
+  const totalSec = Math.floor(elapsedMs / 1000);
+
+  if (cardEl) cardEl.classList.toggle('is-running', cardioStopwatch.running);
+  if (timeEl) timeEl.textContent = formatMMSS(totalSec);
+  if (statusEl) {
+    statusEl.textContent = cardioStopwatch.running
+      ? 'En curso'
+      : (elapsedMs > 0 ? 'Pausado' : 'Listo');
+  }
+  if (toggleBtn) toggleBtn.textContent = cardioStopwatch.running ? 'Pausar' : 'Iniciar';
+  if (resetBtn) resetBtn.disabled = !cardioStopwatch.running && elapsedMs === 0;
+  if (useBtn) useBtn.disabled = elapsedMs <= 0;
+}
+
+function toggleCardioStopwatch() {
+  if (cardioStopwatch.running) {
+    cardioStopwatch.elapsedMs += Date.now() - cardioStopwatch.startedAt;
+    cardioStopwatch.running = false;
+    cardioStopwatch.startedAt = 0;
+    if (cardioStopwatch.intervalId) {
+      clearInterval(cardioStopwatch.intervalId);
+      cardioStopwatch.intervalId = null;
+    }
+  } else {
+    cardioStopwatch.startedAt = Date.now();
+    cardioStopwatch.running = true;
+    if (cardioStopwatch.intervalId) clearInterval(cardioStopwatch.intervalId);
+    cardioStopwatch.intervalId = setInterval(renderCardioStopwatch, 250);
+  }
+  renderCardioStopwatch();
+}
+
+function resetCardioStopwatch() {
+  if (cardioStopwatch.intervalId) {
+    clearInterval(cardioStopwatch.intervalId);
+    cardioStopwatch.intervalId = null;
+  }
+  cardioStopwatch.running = false;
+  cardioStopwatch.elapsedMs = 0;
+  cardioStopwatch.startedAt = 0;
+  renderCardioStopwatch();
+}
+
+function applyCardioStopwatchTime() {
+  const ms = getCardioStopwatchElapsedMs();
+  if (ms <= 0) return;
+  if (cardioStopwatch.running) {
+    cardioStopwatch.elapsedMs = ms;
+    cardioStopwatch.running = false;
+    cardioStopwatch.startedAt = 0;
+    if (cardioStopwatch.intervalId) {
+      clearInterval(cardioStopwatch.intervalId);
+      cardioStopwatch.intervalId = null;
+    }
+    renderCardioStopwatch();
+  }
+  const totalSec = Math.max(1, Math.round(ms / 1000));
+  const mins = Math.max(1, Math.round(totalSec / 60));
+  const minsEl = document.getElementById('cardio-minutes');
+  if (minsEl) minsEl.value = String(mins);
+  updateCardioEstimate();
+  showToast(`Duración aplicada: ${mins} min`);
+}
+
 export function updateCardioEstimate() {
   const actSel = document.getElementById('cardio-activity');
   const minsEl = document.getElementById('cardio-minutes');
@@ -945,8 +1051,8 @@ export function updateCardioEstimate() {
 }
 
 export function renderCardioPanel() {
-  const actSel = document.getElementById('cardio-activity');
-  if (actSel) syncCustomSelect(actSel);
+  populateCardioActivitySelects();
+  renderCardioStopwatch();
   document.querySelectorAll('[data-cardio-intensity]').forEach((btn) => {
     const act = btn.dataset.cardioIntensity === activeCardioIntensity;
     btn.classList.toggle('is-active', act);
@@ -1014,6 +1120,7 @@ export function updateEditCardioEstimate() {
 export function openEditCardioModal(cardioId) {
   const item = (state.cardioSessions || []).find((c) => c.id === cardioId);
   if (!item) return;
+  populateCardioActivitySelects();
   document.getElementById('edit-cardio-id').value = item.id;
   const actSel = document.getElementById('edit-cardio-activity');
   actSel.value = CARDIO_ACTIVITIES[item.activity] ? item.activity : 'caminadora';
@@ -1706,6 +1813,11 @@ export function bindWorkoutEvents() {
       });
     });
   });
+  populateCardioActivitySelects();
+  renderCardioStopwatch();
+  document.getElementById('btn-cardio-sw-toggle')?.addEventListener('click', toggleCardioStopwatch);
+  document.getElementById('btn-cardio-sw-reset')?.addEventListener('click', resetCardioStopwatch);
+  document.getElementById('btn-cardio-sw-use')?.addEventListener('click', applyCardioStopwatchTime);
   document.getElementById('cardio-activity').addEventListener('change', updateCardioEstimate);
   document.getElementById('cardio-minutes').addEventListener('input', updateCardioEstimate);
   document.querySelectorAll('[data-cardio-intensity]').forEach((btn) => {
@@ -1936,20 +2048,19 @@ export function bindWorkoutEvents() {
     );
   });
 
-  document.getElementById('btn-train-back-today').addEventListener('click', () => {
+  const resetTrainDateToToday = () => {
     const todayISO = toLocalISODate();
-    const d = parseISODate(todayISO);
+    if (state.draft.date === todayISO) return;
     state.draft.date = todayISO;
-    setCalYear(d.getFullYear());
-    setCalMonth(d.getMonth());
-    setSelectedCalendarDate(todayISO);
     saveState();
     renderTrainView();
     renderCardioPanel();
-    hooks.renderCalendarView();
     hooks.renderHomeView();
     showToast('Volviste a hoy');
-  });
+  };
+
+  document.getElementById('btn-train-today')?.addEventListener('click', resetTrainDateToToday);
+  document.getElementById('btn-train-back-today')?.addEventListener('click', resetTrainDateToToday);
 
   document.getElementById('groups-list').addEventListener('click', (e) => {
     const card = e.target.closest('[data-group-id]');

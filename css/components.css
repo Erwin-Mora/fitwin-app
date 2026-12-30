@@ -375,6 +375,45 @@
   min-height: 40px;
 }
 
+.date-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.today-quick-btn {
+  appearance: none;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+}
+
+.today-quick-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.today-quick-btn.is-away {
+  border-color: var(--accent-fg);
+  color: var(--accent-fg);
+  background: rgba(200, 245, 59, 0.1);
+  opacity: 1;
+}
+
+[data-theme="light"] .today-quick-btn.is-away {
+  background: rgba(90, 125, 0, 0.08);
+}
+
 .date-icon-btn {
   width: 42px;
   height: 42px;

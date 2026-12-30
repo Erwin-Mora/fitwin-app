@@ -1,7 +1,7 @@
-/* FITWIN v3.9.17 - js/constants.js (Capa 0: constantes, catálogos y configuración) */
+/* FITWIN v3.9.18 - js/constants.js (Capa 0: constantes, catálogos y configuración) */
 
 // -------------------- Constantes globales --------------------
-export const APP_VERSION = '3.9.17';
+export const APP_VERSION = '3.9.18';
 export const NAV_STATE_KEY = 'fitwin_nav_state';
 export const LAST_QUOTE_IDX_KEY = 'fitwin_last_quote_idx';
 export const STORAGE_KEY = 'fitwin_data_v1'; // Clave histórica para compatibilidad total
@@ -911,7 +911,23 @@ export const CARDIO_ACTIVITIES = {
   escaladora: { label: 'Escaladora', mets: { baja: 6.0, media: 8.5, alta: 10.5 } },
   natacion: { label: 'Natación', mets: { baja: 5.8, media: 8.0, alta: 10.0 } },
   remo: { label: 'Remo', mets: { baja: 4.8, media: 7.0, alta: 9.5 } },
-  hiit: { label: 'HIIT / Circuito', mets: { baja: 6.5, media: 9.0, alta: 12.0 } }
+  hiit: { label: 'HIIT / Circuito', mets: { baja: 6.5, media: 9.0, alta: 12.0 } },
+  futbol: { label: 'Fútbol', mets: { baja: 5.5, media: 7.0, alta: 10.0 } },
+  basquet: { label: 'Básquet', mets: { baja: 4.5, media: 6.5, alta: 8.0 } },
+  voley: { label: 'Vóley', mets: { baja: 3.0, media: 4.0, alta: 6.0 } },
+  tenis_padel: { label: 'Tenis / Pádel', mets: { baja: 5.0, media: 7.3, alta: 8.5 } },
+  boxeo_artes: { label: 'Boxeo / Artes marciales', mets: { baja: 5.5, media: 7.8, alta: 10.3 } },
+  bailoterapia_zumba: { label: 'Bailoterapia / Zumba', mets: { baja: 4.8, media: 6.5, alta: 8.8 } },
+  danza_baile: { label: 'Danza / Baile', mets: { baja: 3.5, media: 5.0, alta: 7.2 } },
+  crossfit_funcional: { label: 'CrossFit / Funcional', mets: { baja: 6.0, media: 8.5, alta: 11.5 } },
+  senderismo_trekking: { label: 'Senderismo / Trekking', mets: { baja: 4.5, media: 6.0, alta: 8.0 } },
+  patinaje_skate: { label: 'Patinaje / Skate', mets: { baja: 5.0, media: 7.0, alta: 9.0 } },
+  ciclismo_spinning: { label: 'Ciclismo de ruta / Spinning', mets: { baja: 6.8, media: 8.5, alta: 11.0 } },
+  yoga: { label: 'Yoga', mets: { baja: 2.3, media: 3.0, alta: 4.0 } },
+  pilates: { label: 'Pilates', mets: { baja: 2.8, media: 3.5, alta: 4.5 } },
+  calistenia: { label: 'Calistenia', mets: { baja: 3.8, media: 5.5, alta: 8.0 } },
+  subir_escaleras: { label: 'Subir escaleras', mets: { baja: 4.0, media: 7.5, alta: 9.0 } },
+  otro_deporte: { label: 'Otro deporte', mets: { baja: 3.5, media: 5.5, alta: 8.0 } }
 };
 
 // -------------------- Base local de alimentos (respaldo offline de data/foods.json) --------------------
@@ -992,8 +1008,8 @@ export const CUSTOM_SELECT_CONFIG = {
   'calc-sex': { title: 'Sexo', search: false },
   'group-muscle': { title: 'Ilustración muscular', search: true, placeholder: 'Buscar músculo...', showMuscleThumb: true },
   'exercise-group': { title: 'Grupo muscular', search: false },
-  'cardio-activity': { title: 'Actividad de cardio', search: false },
-  'edit-cardio-activity': { title: 'Actividad de cardio', search: false },
+  'cardio-activity': { title: 'Actividad de cardio', search: true, placeholder: 'Buscar actividad o deporte...' },
+  'edit-cardio-activity': { title: 'Actividad de cardio', search: true, placeholder: 'Buscar actividad o deporte...' },
   'compare-photo-1': { title: 'Foto 1 (Antes)', search: false },
   'compare-photo-2': { title: 'Foto 2 (Después)', search: false },
   'calc-activity': { title: 'Nivel de actividad', search: false },
