@@ -1,4 +1,4 @@
-/* FITWIN v3.9.12 - js/nutrition.js (Capa 5: pestaña Nutrición, alimentos, Open Food Facts, favoritos, recetas y calculadora IMC) */
+/* FITWIN v3.9.14 - js/nutrition.js (Capa 5: pestaña Nutrición, alimentos, Open Food Facts, favoritos, recetas y calculadora IMC) */
 import { FALLBACK_FOOD_DB, WEEKDAYS_MON_SHORT, MEAL_SLOTS, ICONS, icon } from './constants.js';
 import {
   uid, normalizeText, toLocalISODate, parseISODate, getMondayWeekDates, formatDateMedium,
@@ -41,6 +41,10 @@ let favAddMult = 1;
 let favAddMode = 'portion';
 let favAddPortionGrams = 0;
 let editMealState = null;
+let recipeOriginalName = '';
+let recipeMealEditTarget = null;
+let pendingRecipeConflictPayload = null;
+let editMealRecipeContext = null;
 
 function getFavGramChips(pg) {
   const safePg = Math.round(Number(pg) || 0);
@@ -1364,6 +1368,290 @@ export function openFavAddModal(type, item) {
 }
 
 // -------------------- Armador de platos / recetas propias --------------------
+function normalizeIngredientUnitKey(unit) {
+  const clean = normalizeText(String(unit || '').trim());
+  if (!clean) return 'unidad';
+  if (clean === 'g' || clean === 'gr' || clean === 'gramo' || clean === 'gramos') return 'g';
+  if (clean === 'ml' || clean === 'mililitro' || clean === 'mililitros') return 'ml';
+  if (clean === 'kg' || clean === 'kilogramo' || clean === 'kilogramos') return 'kg';
+  return clean.split(/\s+/).map(stemEsToken).join(' ');
+}
+
+function isWeightOrVolumeUnit(unit) {
+  const key = normalizeIngredientUnitKey(unit);
+  return key === 'g' || key === 'ml';
+}
+
+function formatRecipeQtyInputValue(val) {
+  const num = Number(val);
+  if (!Number.isFinite(num) || num <= 0) return '1';
+  const rounded = Math.round(num * 100) / 100;
+  return String(rounded);
+}
+
+function attachIngredientUnitBase(ing) {
+  const safeQty = Math.max(0.01, Number(ing?.qty) || 1);
+  const rawUnit = String(ing?.qtyUnit || 'g').trim() || 'g';
+  const baseUnitKey = normalizeIngredientUnitKey(rawUnit);
+  const baseG = Number(ing?.grams) > 0
+    ? Number(ing.grams) / safeQty
+    : (baseUnitKey === 'g' || baseUnitKey === 'ml' ? 1 : (baseUnitKey === 'kg' ? 1000 : 0));
+  return {
+    foodId: typeof ing?.foodId === 'string' ? ing.foodId : '',
+    name: String(ing?.name || 'Ingrediente').trim().slice(0, 60) || 'Ingrediente',
+    qty: Math.round(safeQty * 100) / 100,
+    qtyUnit: rawUnit,
+    ...(Number(ing?.grams) > 0 ? { grams: Math.round(Number(ing.grams) * 10) / 10 } : {}),
+    kcal: Math.max(0, Number(ing?.kcal) || 0),
+    protein: Math.max(0, Number(ing?.protein) || 0),
+    carbs: Math.max(0, Number(ing?.carbs) || 0),
+    fat: Math.max(0, Number(ing?.fat) || 0),
+    _unitBase: {
+      unitKey: baseUnitKey,
+      rawUnit,
+      kcal: Math.max(0, Number(ing?.kcal) || 0) / safeQty,
+      protein: Math.max(0, Number(ing?.protein) || 0) / safeQty,
+      carbs: Math.max(0, Number(ing?.carbs) || 0) / safeQty,
+      fat: Math.max(0, Number(ing?.fat) || 0) / safeQty,
+      grams: baseG
+    }
+  };
+}
+
+function stripDraftIngredientMeta(ing) {
+  const out = {
+    foodId: typeof ing?.foodId === 'string' ? ing.foodId : '',
+    name: String(ing?.name || 'Ingrediente').trim().slice(0, 60) || 'Ingrediente',
+    qty: Math.round(Math.max(0, Number(ing?.qty) || 0) * 100) / 100,
+    qtyUnit: String(ing?.qtyUnit || 'g').trim().slice(0, 20) || 'g',
+    kcal: Number((Math.max(0, Number(ing?.kcal) || 0)).toFixed(1)),
+    protein: Number((Math.max(0, Number(ing?.protein) || 0)).toFixed(1)),
+    carbs: Number((Math.max(0, Number(ing?.carbs) || 0)).toFixed(1)),
+    fat: Number((Math.max(0, Number(ing?.fat) || 0)).toFixed(1))
+  };
+  if (Number.isFinite(Number(ing?.grams)) && Number(ing.grams) > 0) {
+    out.grams = Math.round(Number(ing.grams) * 10) / 10;
+  }
+  return out;
+}
+
+function scaleIngredientsList(ings, factor) {
+  const f = Math.max(0, Number(factor) || 0);
+  return (Array.isArray(ings) ? ings : []).map((ing) => {
+    const clean = stripDraftIngredientMeta(ing);
+    const scaled = {
+      ...clean,
+      qty: Math.round(clean.qty * f * 100) / 100,
+      kcal: Number((clean.kcal * f).toFixed(1)),
+      protein: Number((clean.protein * f).toFixed(1)),
+      carbs: Number((clean.carbs * f).toFixed(1)),
+      fat: Number((clean.fat * f).toFixed(1))
+    };
+    if (scaled.grams > 0) scaled.grams = Math.round(scaled.grams * f * 10) / 10;
+    const food = scaled.foodId ? findFoodById(scaled.foodId) : null;
+    if (food && food.base === 'unidad' && !isWeightOrVolumeUnit(scaled.qtyUnit)) {
+      scaled.qtyUnit = pluralizeUnitLabel(food.unitLabel, scaled.qty);
+    }
+    return scaled;
+  });
+}
+
+function recalcDraftIngredient(ing, nextQty) {
+  if (!ing) return;
+  if (!ing._unitBase) {
+    Object.assign(ing, attachIngredientUnitBase(ing));
+  }
+  const safeQty = Math.round(Math.max(0.05, Number(nextQty) || 0.05) * 100) / 100;
+  const b = ing._unitBase;
+  ing.qty = safeQty;
+  ing.kcal = Number((b.kcal * safeQty).toFixed(1));
+  ing.protein = Number((b.protein * safeQty).toFixed(1));
+  ing.carbs = Number((b.carbs * safeQty).toFixed(1));
+  ing.fat = Number((b.fat * safeQty).toFixed(1));
+  if (b.grams > 0) ing.grams = Math.round(b.grams * safeQty * 10) / 10;
+  else delete ing.grams;
+  const food = ing.foodId ? findFoodById(ing.foodId) : null;
+  if (food && food.base === 'unidad' && !isWeightOrVolumeUnit(b.unitKey)) {
+    ing.qtyUnit = pluralizeUnitLabel(food.unitLabel, safeQty);
+  } else {
+    ing.qtyUnit = b.rawUnit || ing.qtyUnit;
+  }
+}
+
+function formatIngredientMacrosLine(ing) {
+  return `${fmtNum(ing.kcal, 0)} kcal · Prot ${fmtNum(ing.protein, 1)} g · Carbos ${fmtNum(ing.carbs, 1)} g · Grasas ${fmtNum(ing.fat, 1)} g`;
+}
+
+function renderRecipeTotalsOnly() {
+  const totalsEl = document.getElementById('recipe-totals');
+  if (!totalsEl) return;
+  const t = computeRecipeTotals(recipeDraftIngredients);
+  totalsEl.innerHTML = renderMacroChipsHtml({
+    kcal: t.kcal,
+    protein: t.protein,
+    carbs: t.carbs,
+    fat: t.fat,
+    kcalText: `${fmtNum(t.kcal, 0)} kcal`,
+    decimals: 1,
+    compact: false
+  });
+}
+
+function stripMealBaseNameRaw(name) {
+  return String(name || '').replace(TRAILING_QTY_RE, '').trim();
+}
+
+function stripMealBaseName(name) {
+  return normalizeText(stripMealBaseNameRaw(name));
+}
+
+function findTodayMealsForRecipe(recipeId, recipeName, origName = '') {
+  const todayISO = toLocalISODate();
+  const list = getMealsForDate(todayISO);
+  if (!list.length) return [];
+  const nameKey = stripMealBaseName(recipeName);
+  const origKey = stripMealBaseName(origName);
+  return list.filter((m) => {
+    if (recipeId && m.recipeId && m.recipeId === recipeId) return true;
+    const mKey = stripMealBaseName(m.name);
+    if (!mKey) return false;
+    return (nameKey && mKey === nameKey) || (origKey && mKey === origKey);
+  });
+}
+
+function updateMealEntryFromRecipe(mealEntry, payload, keepSlot = true) {
+  if (!mealEntry || !payload) return;
+  const t = payload.totals;
+  mealEntry.name = payload.name.trim().slice(0, 100);
+  mealEntry.kcal = Math.max(0, Number(t.kcal) || 0);
+  mealEntry.protein = Math.max(0, Number(t.protein) || 0);
+  mealEntry.carbs = Math.max(0, Number(t.carbs) || 0);
+  mealEntry.fat = Math.max(0, Number(t.fat) || 0);
+  if (!keepSlot && payload.mealSlot) mealEntry.mealSlot = payload.mealSlot;
+  mealEntry.amount = 1;
+  mealEntry.unit = 'plato';
+  mealEntry.qty = 1;
+  mealEntry.qtyUnit = 'plato';
+  if (payload.portionGrams > 0) mealEntry.portionGrams = payload.portionGrams;
+  else delete mealEntry.portionGrams;
+  mealEntry.baseMacros = {
+    kcal: Number(t.kcal) || 0,
+    protein: Number(t.protein) || 0,
+    carbs: Number(t.carbs) || 0,
+    fat: Number(t.fat) || 0
+  };
+  if (payload.recipeId) mealEntry.recipeId = payload.recipeId;
+  if (Array.isArray(payload.ingredients) && payload.ingredients.length) {
+    mealEntry.ingredients = payload.ingredients.map(stripDraftIngredientMeta);
+  }
+}
+
+function resolveMealRecipeSource(meal) {
+  if (!meal) return null;
+  const recipes = Array.isArray(state.customRecipes) ? state.customRecipes : [];
+  const linked = meal.recipeId
+    ? recipes.find((r) => r.id === meal.recipeId)
+    : recipes.find((r) => normalizeText(r.name) === stripMealBaseName(meal.name));
+  if (Array.isArray(meal.ingredients) && meal.ingredients.length) {
+    return {
+      ingredients: meal.ingredients,
+      recipeId: linked ? linked.id : (meal.recipeId || ''),
+      recipeName: stripMealBaseNameRaw(meal.name) || (linked ? linked.name : meal.name),
+      hasLinkedRecipe: Boolean(linked)
+    };
+  }
+  if (linked && Array.isArray(linked.ingredients) && linked.ingredients.length) {
+    const baseKcal = Number(linked.kcal) || 0;
+    const mealKcal = Number(meal.kcal) || 0;
+    let factor = 1;
+    if (meal.unit === 'plato' && Number(meal.amount) > 0) factor = Number(meal.amount);
+    else if (baseKcal > 0 && mealKcal > 0) factor = mealKcal / baseKcal;
+    return {
+      ingredients: scaleIngredientsList(linked.ingredients, factor),
+      recipeId: linked.id,
+      recipeName: linked.name,
+      hasLinkedRecipe: true
+    };
+  }
+  return null;
+}
+
+function resetRecipeModalFlowUI() {
+  pendingRecipeConflictPayload = null;
+  recipeMealEditTarget = null;
+  const conflictEl = document.getElementById('recipe-today-conflict');
+  const defFooter = document.getElementById('recipe-modal-footer-default');
+  const mealFooter = document.getElementById('recipe-modal-footer-meal');
+  const slotWrap = document.getElementById('recipe-meal-slot-wrap');
+  const saveWrap = document.getElementById('recipe-save-wrap');
+  const syncTodayWrap = document.getElementById('recipe-sync-today-wrap');
+  const syncTodayCheck = document.getElementById('recipe-sync-today-check');
+  const updateTplWrap = document.getElementById('recipe-update-template-wrap');
+  const updateTplCheck = document.getElementById('recipe-update-template-check');
+  if (conflictEl) conflictEl.hidden = true;
+  if (defFooter) defFooter.hidden = false;
+  if (mealFooter) mealFooter.hidden = true;
+  if (slotWrap) slotWrap.hidden = false;
+  if (saveWrap) saveWrap.hidden = false;
+  if (syncTodayWrap) syncTodayWrap.hidden = true;
+  if (syncTodayCheck) syncTodayCheck.checked = false;
+  if (updateTplWrap) updateTplWrap.hidden = true;
+  if (updateTplCheck) updateTplCheck.checked = false;
+}
+
+function persistRecipeFromDraft(name, cleanedIngs, portionGrams, totals, existingId = '') {
+  if (!Array.isArray(state.customRecipes)) state.customRecipes = [];
+  const existingIdx = existingId ? state.customRecipes.findIndex((r) => r.id === existingId) : -1;
+  const recipeObj = {
+    id: existingIdx >= 0 ? state.customRecipes[existingIdx].id : uid('rec'),
+    name,
+    ingredients: cleanedIngs.map(stripDraftIngredientMeta),
+    ...(portionGrams > 0 ? { portionGrams } : {}),
+    kcal: Number(totals.kcal.toFixed(1)),
+    protein: Number(totals.protein.toFixed(1)),
+    carbs: Number(totals.carbs.toFixed(1)),
+    fat: Number(totals.fat.toFixed(1))
+  };
+  if (existingIdx >= 0) state.customRecipes[existingIdx] = recipeObj;
+  else state.customRecipes.push(recipeObj);
+  return { recipeObj, updated: existingIdx >= 0 };
+}
+
+function openRecipeModalForMeal(dateStr, mealId) {
+  const meal = getMealsForDate(dateStr).find((m) => m.id === mealId);
+  if (!meal) return;
+  const source = resolveMealRecipeSource(meal);
+  if (!source) return;
+  closeDialog(document.getElementById('modal-meal'));
+  resetRecipeModalFlowUI();
+  recipeMealEditTarget = { dateStr, mealId };
+  setRecipeEditId(source.recipeId || '');
+  recipeOriginalName = source.recipeName || meal.name;
+  setRecipeDraftIngredients(source.ingredients.map(attachIngredientUnitBase));
+  setRecipePickerFoodId(null);
+  setRecipePickerMode('portion');
+  document.getElementById('modal-recipe-title').textContent = 'Editar ingredientes';
+  document.getElementById('recipe-edit-id').value = recipeEditId;
+  document.getElementById('recipe-name').value = source.recipeName || meal.name;
+  document.getElementById('recipe-ing-search').value = '';
+  const slotWrap = document.getElementById('recipe-meal-slot-wrap');
+  const saveWrap = document.getElementById('recipe-save-wrap');
+  const defFooter = document.getElementById('recipe-modal-footer-default');
+  const mealFooter = document.getElementById('recipe-modal-footer-meal');
+  const updateTplWrap = document.getElementById('recipe-update-template-wrap');
+  const updateTplCheck = document.getElementById('recipe-update-template-check');
+  if (slotWrap) slotWrap.hidden = true;
+  if (saveWrap) saveWrap.hidden = true;
+  if (defFooter) defFooter.hidden = true;
+  if (mealFooter) mealFooter.hidden = false;
+  if (updateTplWrap) updateTplWrap.hidden = !source.hasLinkedRecipe;
+  if (updateTplCheck) updateTplCheck.checked = false;
+  renderRecipeIngResults('');
+  renderRecipeIngPicker();
+  renderRecipeDraftListAndTotals();
+  openDialog('modal-recipe');
+}
+
 export function computeRecipeTotals(ings) {
   return (Array.isArray(ings) ? ings : []).reduce((acc, i) => ({
     kcal: acc.kcal + (Number(i.kcal) || 0),
@@ -1490,41 +1778,46 @@ export function renderRecipeIngPicker() {
 export function renderRecipeDraftListAndTotals() {
   const countEl = document.getElementById('recipe-ing-count');
   const listEl = document.getElementById('recipe-ing-list');
-  const totalsEl = document.getElementById('recipe-totals');
   if (countEl) countEl.textContent = String(recipeDraftIngredients.length);
   if (listEl) {
     if (!recipeDraftIngredients.length) {
       listEl.innerHTML = '<p class="muted-text">Busca arriba y agrega los ingredientes de tu plato.</p>';
     } else {
-      listEl.innerHTML = recipeDraftIngredients.map((ing, idx) => `
-        <div class="recipe-ing-item">
-          <div class="recipe-ing-info">
-            <strong>${escapeHtml(ing.name)}</strong>
-            <span>${fmtNum(ing.qty, 1)} ${escapeHtml(ing.qtyUnit)} · ${fmtNum(ing.kcal, 0)} kcal · Prot ${fmtNum(ing.protein, 1)} g · Carbos ${fmtNum(ing.carbs, 1)} g · Grasas ${fmtNum(ing.fat, 1)} g</span>
+      listEl.innerHTML = recipeDraftIngredients.map((ing, idx) => {
+        const isMass = isWeightOrVolumeUnit(ing.qtyUnit);
+        const step = isMass ? 10 : 0.5;
+        const min = isMass ? 5 : 0.5;
+        return `
+        <div class="recipe-ing-item" data-recipe-ing-row="${idx}">
+          <div class="recipe-ing-top">
+            <div class="recipe-ing-info">
+              <strong>${escapeHtml(ing.name)}</strong>
+              <span data-recipe-ing-macros="${idx}">${escapeHtml(formatIngredientMacrosLine(ing))}</span>
+            </div>
+            <button type="button" class="icon-btn-tiny danger" data-recipe-remove-idx="${idx}" aria-label="Quitar ${escapeHtml(ing.name)}">${icon('close', 16)}</button>
           </div>
-          <button type="button" class="icon-btn-tiny danger" data-recipe-remove-idx="${idx}" aria-label="Quitar ${escapeHtml(ing.name)}">${icon('close', 16)}</button>
+          <div class="recipe-ing-controls">
+            <div class="recipe-ing-stepper" role="group" aria-label="Cantidad de ${escapeHtml(ing.name)}">
+              <button type="button" class="recipe-qty-step-btn" data-recipe-qty-step="-1" data-recipe-qty-idx="${idx}" aria-label="Reducir cantidad de ${escapeHtml(ing.name)}">−</button>
+              <input type="number" inputmode="decimal" step="${step}" min="${min}" class="input input-num recipe-ing-qty-input" data-recipe-qty-input="${idx}" value="${escapeHtml(formatRecipeQtyInputValue(ing.qty))}" aria-label="Cantidad de ${escapeHtml(ing.name)}">
+              <button type="button" class="recipe-qty-step-btn" data-recipe-qty-step="1" data-recipe-qty-idx="${idx}" aria-label="Aumentar cantidad de ${escapeHtml(ing.name)}">+</button>
+            </div>
+            <span class="recipe-ing-unit" data-recipe-ing-unit="${idx}">${escapeHtml(ing.qtyUnit)}</span>
+          </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
   }
-  if (totalsEl) {
-    const t = computeRecipeTotals(recipeDraftIngredients);
-    totalsEl.innerHTML = renderMacroChipsHtml({
-      kcal: t.kcal,
-      protein: t.protein,
-      carbs: t.carbs,
-      fat: t.fat,
-      kcalText: `${fmtNum(t.kcal, 0)} kcal`,
-      decimals: 1,
-      compact: false
-    });
-  }
+  renderRecipeTotalsOnly();
 }
 
 export function openRecipeModal(recipeToEdit = null) {
+  resetRecipeModalFlowUI();
   setRecipeEditId(recipeToEdit ? recipeToEdit.id : '');
+  recipeOriginalName = recipeToEdit ? recipeToEdit.name : '';
   setRecipeDraftIngredients(recipeToEdit
-    ? recipeToEdit.ingredients.map((i) => ({ ...i }))
+    ? recipeToEdit.ingredients.map(attachIngredientUnitBase)
     : []);
   setRecipePickerFoodId(null);
   setRecipePickerMode('portion');
@@ -1535,6 +1828,20 @@ export function openRecipeModal(recipeToEdit = null) {
   document.getElementById('recipe-name').value = recipeToEdit ? recipeToEdit.name : '';
   document.getElementById('recipe-ing-search').value = '';
   document.getElementById('recipe-save-check').checked = true;
+  if (recipeToEdit) {
+    const todayMatches = findTodayMealsForRecipe(recipeToEdit.id, recipeToEdit.name, recipeOriginalName);
+    const syncWrap = document.getElementById('recipe-sync-today-wrap');
+    const syncLabel = document.getElementById('recipe-sync-today-label');
+    const syncCheck = document.getElementById('recipe-sync-today-check');
+    if (todayMatches.length && syncWrap) {
+      const latest = todayMatches[todayMatches.length - 1];
+      const slotTxt = getMealSlotLabel(resolveMealSlot(latest));
+      const timeTxt = latest.time ? ` · ${latest.time}` : '';
+      if (syncLabel) syncLabel.textContent = `Actualizar también el registro de hoy (${slotTxt}${timeTxt})`;
+      if (syncCheck) syncCheck.checked = false;
+      syncWrap.hidden = false;
+    }
+  }
   renderRecipeIngResults('');
   renderRecipeIngPicker();
   renderRecipeDraftListAndTotals();
@@ -1551,33 +1858,71 @@ export function saveRecipeAction(addToDay) {
     showToast('Agrega al menos un ingrediente', true);
     return;
   }
-  const totals = computeRecipeTotals(recipeDraftIngredients);
-  const portionGrams = computeRecipePortionGrams(recipeDraftIngredients);
+  const cleanedIngs = recipeDraftIngredients.map(stripDraftIngredientMeta);
+  const totals = computeRecipeTotals(cleanedIngs);
+  const portionGrams = computeRecipePortionGrams(cleanedIngs);
   const shouldSaveRecipe = !addToDay || document.getElementById('recipe-save-check').checked;
-  let savedMsg = 'Plato añadido al día';
 
-  if (shouldSaveRecipe) {
-    if (!Array.isArray(state.customRecipes)) state.customRecipes = [];
-    const existingIdx = recipeEditId ? state.customRecipes.findIndex((r) => r.id === recipeEditId) : -1;
-    const recipeObj = {
-      id: existingIdx >= 0 ? state.customRecipes[existingIdx].id : uid('rec'),
-      name,
-      ingredients: recipeDraftIngredients.map((i) => ({ ...i })),
-      ...(portionGrams > 0 ? { portionGrams } : {}),
-      kcal: Number(totals.kcal.toFixed(1)),
-      protein: Number(totals.protein.toFixed(1)),
-      carbs: Number(totals.carbs.toFixed(1)),
-      fat: Number(totals.fat.toFixed(1))
-    };
-    if (existingIdx >= 0) state.customRecipes[existingIdx] = recipeObj;
-    else state.customRecipes.push(recipeObj);
-    saveState();
-    savedMsg = addToDay ? 'Receta guardada y añadida al día' : (existingIdx >= 0 ? 'Receta actualizada' : 'Receta guardada');
+  // Si se añade a hoy y ya existe un registro de esta receta hoy, pedir confirmación sin duplicar
+  if (addToDay && nutritionDate === toLocalISODate()) {
+    const todayMatches = findTodayMealsForRecipe(recipeEditId, name, recipeOriginalName);
+    if (todayMatches.length > 0) {
+      const targetMeal = todayMatches[todayMatches.length - 1];
+      const slotLabel = getMealSlotLabel(resolveMealSlot(targetMeal));
+      const timeTxt = targetMeal.time ? ` · ${targetMeal.time}` : '';
+      pendingRecipeConflictPayload = {
+        name,
+        recipeId: recipeEditId || '',
+        ingredients: cleanedIngs,
+        portionGrams,
+        totals,
+        mealSlot: recipeMealSlot,
+        shouldSaveRecipe,
+        targetMealId: targetMeal.id
+      };
+      const conflictEl = document.getElementById('recipe-today-conflict');
+      const defFooter = document.getElementById('recipe-modal-footer-default');
+      const txtEl = document.getElementById('recipe-conflict-text');
+      if (txtEl) {
+        txtEl.textContent = `Ya registraste "${name}" hoy (${slotLabel}${timeTxt}). ¿Quieres actualizar esa entrada o añadir otra?`;
+      }
+      if (defFooter) defFooter.hidden = true;
+      if (conflictEl) conflictEl.hidden = false;
+      return;
+    }
   }
 
-  if (addToDay) {
+  let savedMsg = 'Plato añadido al día';
+  let savedRecipeId = recipeEditId || '';
+
+  if (shouldSaveRecipe) {
+    const res = persistRecipeFromDraft(name, cleanedIngs, portionGrams, totals, recipeEditId);
+    savedRecipeId = res.recipeObj.id;
+    savedMsg = addToDay ? 'Receta guardada y añadida al día' : (res.updated ? 'Receta actualizada' : 'Receta guardada');
+  }
+
+  if (!addToDay) {
+    const syncWrap = document.getElementById('recipe-sync-today-wrap');
+    const syncCheck = document.getElementById('recipe-sync-today-check');
+    if (syncWrap && !syncWrap.hidden && syncCheck && syncCheck.checked) {
+      const todayMatches = findTodayMealsForRecipe(savedRecipeId, name, recipeOriginalName);
+      if (todayMatches.length) {
+        updateMealEntryFromRecipe(todayMatches[todayMatches.length - 1], {
+          name,
+          recipeId: savedRecipeId,
+          ingredients: cleanedIngs,
+          portionGrams,
+          totals
+        }, true);
+        savedMsg = 'Receta y registro de hoy actualizados';
+      }
+    }
+    saveState();
+  } else {
     addMealToDate(nutritionDate, {
       name,
+      recipeId: savedRecipeId || undefined,
+      ingredients: cleanedIngs,
       kcal: totals.kcal,
       protein: totals.protein,
       carbs: totals.carbs,
@@ -1595,6 +1940,7 @@ export function saveRecipeAction(addToDay) {
     });
   }
 
+  resetRecipeModalFlowUI();
   closeDialog(document.getElementById('modal-recipe'));
   hooks.refreshAll();
   showToast(savedMsg);
@@ -1616,6 +1962,10 @@ export function addMealToDate(dateStr, meal) {
     mealSlot: validSlot
   };
   if (typeof meal.note === 'string' && meal.note.trim()) entry.note = meal.note.trim().slice(0, 120);
+  if (typeof meal.recipeId === 'string' && meal.recipeId.trim()) entry.recipeId = meal.recipeId.trim().slice(0, 64);
+  if (Array.isArray(meal.ingredients) && meal.ingredients.length) {
+    entry.ingredients = meal.ingredients.map(stripDraftIngredientMeta);
+  }
   if (meal.foodId) entry.foodId = meal.foodId;
   if (Number.isFinite(Number(meal.qty))) entry.qty = Number(meal.qty);
   if (meal.qtyUnit) entry.qtyUnit = meal.qtyUnit;
@@ -1713,6 +2063,11 @@ export function openMealModal(mode, item = null, dateStr = nutritionDate) {
   }
 
   const isEditMeal = mode === 'edit-meal' && Boolean(item);
+  const editIngBtn = document.getElementById('btn-meal-edit-ingredients');
+  editMealRecipeContext = isEditMeal && resolveMealRecipeSource(item)
+    ? { dateStr, mealId: item.id }
+    : null;
+  if (editIngBtn) editIngBtn.hidden = !editMealRecipeContext;
   if (editSlotWrap) {
     editSlotWrap.hidden = !isEditMeal;
     if (isEditMeal) {
@@ -2050,8 +2405,13 @@ export function bindNutritionEvents() {
       const factor = qty / favAddPortionGrams;
       const scale100 = 100 / favAddPortionGrams;
       const labelName = `${it.name} (${formatQtyCompact(qty)} g)`;
+      const isRecipe = pendingFavAdd.type === 'recipe';
       addMealToDate(nutritionDate, {
         name: labelName,
+        ...(isRecipe && it.id ? { recipeId: it.id } : {}),
+        ...(isRecipe && Array.isArray(it.ingredients) && it.ingredients.length
+          ? { ingredients: scaleIngredientsList(it.ingredients, factor) }
+          : {}),
         kcal: (Number(it.kcal) || 0) * factor,
         protein: (Number(it.protein) || 0) * factor,
         carbs: (Number(it.carbs) || 0) * factor,
@@ -2070,10 +2430,15 @@ export function bindNutritionEvents() {
         }
       });
     } else {
-      const unitName = pendingFavAdd.type === 'recipe' ? 'plato' : 'porción';
+      const isRecipe = pendingFavAdd.type === 'recipe';
+      const unitName = isRecipe ? 'plato' : 'porción';
       const labelName = Math.abs(qty - 1) < 0.001 ? it.name : `${it.name} (${formatQtyCompact(qty)}×)`;
       addMealToDate(nutritionDate, {
         name: labelName,
+        ...(isRecipe && it.id ? { recipeId: it.id } : {}),
+        ...(isRecipe && Array.isArray(it.ingredients) && it.ingredients.length
+          ? { ingredients: scaleIngredientsList(it.ingredients, qty) }
+          : {}),
         kcal: (Number(it.kcal) || 0) * qty,
         protein: (Number(it.protein) || 0) * qty,
         carbs: (Number(it.carbs) || 0) * qty,
@@ -2520,17 +2885,35 @@ export function bindNutritionEvents() {
         const calc = computeRecipePickerCalc();
         if (!calc) { showToast('Ingresa una cantidad válida', true); return; }
         const ingGrams = computeIngredientGrams({ foodId: calc.food.id, name: calc.food.name, qty: calc.qty, qtyUnit: calc.qtyUnit });
-        recipeDraftIngredients.push({
-          foodId: calc.food.id,
-          name: calc.food.name,
-          qty: calc.qty,
-          qtyUnit: calc.qtyUnit,
-          ...(ingGrams > 0 ? { grams: Math.round(ingGrams * 10) / 10 } : {}),
-          kcal: Number(calc.kcal.toFixed(1)),
-          protein: Number(calc.protein.toFixed(1)),
-          carbs: Number(calc.carbs.toFixed(1)),
-          fat: Number(calc.fat.toFixed(1))
+        const newUnitKey = normalizeIngredientUnitKey(calc.qtyUnit);
+        const newFoodId = calc.food.id || '';
+        const newNameKey = normalizeText(calc.food.name);
+        const matchIdx = recipeDraftIngredients.findIndex((existing) => {
+          if (normalizeIngredientUnitKey(existing.qtyUnit) !== newUnitKey) return false;
+          if (newFoodId && existing.foodId) return existing.foodId === newFoodId;
+          return normalizeText(existing.name) === newNameKey;
         });
+        if (matchIdx >= 0) {
+          const existing = recipeDraftIngredients[matchIdx];
+          const nextQty = Math.round(((Number(existing.qty) || 0) + calc.qty) * 100) / 100;
+          if (!existing._unitBase) {
+            Object.assign(existing, attachIngredientUnitBase(existing));
+          }
+          recalcDraftIngredient(existing, nextQty);
+          showToast(`Cantidad sumada a "${existing.name}"`);
+        } else {
+          recipeDraftIngredients.push(attachIngredientUnitBase({
+            foodId: calc.food.id,
+            name: calc.food.name,
+            qty: calc.qty,
+            qtyUnit: calc.qtyUnit,
+            ...(ingGrams > 0 ? { grams: Math.round(ingGrams * 10) / 10 } : {}),
+            kcal: Number(calc.kcal.toFixed(1)),
+            protein: Number(calc.protein.toFixed(1)),
+            carbs: Number(calc.carbs.toFixed(1)),
+            fat: Number(calc.fat.toFixed(1))
+          }));
+        }
         setRecipePickerFoodId(null);
         document.getElementById('recipe-ing-search').value = '';
         renderRecipeIngResults('');
@@ -2544,11 +2927,60 @@ export function bindNutritionEvents() {
   if (recIngList) {
     recIngList.addEventListener('click', (e) => {
       const rm = e.target.closest('[data-recipe-remove-idx]');
-      if (!rm) return;
-      const idx = Number(rm.dataset.recipeRemoveIdx);
-      if (Number.isInteger(idx) && idx >= 0 && idx < recipeDraftIngredients.length) {
-        recipeDraftIngredients.splice(idx, 1);
-        renderRecipeDraftListAndTotals();
+      if (rm) {
+        const idx = Number(rm.dataset.recipeRemoveIdx);
+        if (Number.isInteger(idx) && idx >= 0 && idx < recipeDraftIngredients.length) {
+          recipeDraftIngredients.splice(idx, 1);
+          renderRecipeDraftListAndTotals();
+        }
+        return;
+      }
+      const stepBtn = e.target.closest('[data-recipe-qty-step]');
+      if (stepBtn) {
+        const idx = Number(stepBtn.dataset.recipeQtyIdx);
+        const dir = Number(stepBtn.dataset.recipeQtyStep);
+        const ing = recipeDraftIngredients[idx];
+        if (!ing || !dir) return;
+        const isMass = isWeightOrVolumeUnit(ing.qtyUnit);
+        const step = isMass ? 10 : 0.5;
+        const min = isMass ? 5 : 0.5;
+        const nextQty = Math.max(min, Math.round(((Number(ing.qty) || min) + dir * step) * 100) / 100);
+        recalcDraftIngredient(ing, nextQty);
+        const inputEl = recIngList.querySelector(`[data-recipe-qty-input="${idx}"]`);
+        const macroEl = recIngList.querySelector(`[data-recipe-ing-macros="${idx}"]`);
+        const unitEl = recIngList.querySelector(`[data-recipe-ing-unit="${idx}"]`);
+        if (inputEl) inputEl.value = formatRecipeQtyInputValue(ing.qty);
+        if (macroEl) macroEl.textContent = formatIngredientMacrosLine(ing);
+        if (unitEl) unitEl.textContent = ing.qtyUnit;
+        renderRecipeTotalsOnly();
+      }
+    });
+    recIngList.addEventListener('input', (e) => {
+      const inputEl = e.target.closest('[data-recipe-qty-input]');
+      if (!inputEl) return;
+      const idx = Number(inputEl.dataset.recipeQtyInput);
+      const ing = recipeDraftIngredients[idx];
+      if (!ing) return;
+      const parsed = parseDecimal(inputEl.value);
+      if (!Number.isFinite(parsed) || parsed <= 0) return;
+      recalcDraftIngredient(ing, parsed);
+      const macroEl = recIngList.querySelector(`[data-recipe-ing-macros="${idx}"]`);
+      const unitEl = recIngList.querySelector(`[data-recipe-ing-unit="${idx}"]`);
+      if (macroEl) macroEl.textContent = formatIngredientMacrosLine(ing);
+      if (unitEl) unitEl.textContent = ing.qtyUnit;
+      renderRecipeTotalsOnly();
+    });
+    recIngList.addEventListener('change', (e) => {
+      const inputEl = e.target.closest('[data-recipe-qty-input]');
+      if (!inputEl) return;
+      const idx = Number(inputEl.dataset.recipeQtyInput);
+      const ing = recipeDraftIngredients[idx];
+      if (!ing) return;
+      const parsed = parseDecimal(inputEl.value);
+      if (!Number.isFinite(parsed) || parsed <= 0) {
+        inputEl.value = formatRecipeQtyInputValue(ing.qty);
+      } else {
+        inputEl.value = formatRecipeQtyInputValue(ing.qty);
       }
     });
   }
@@ -2557,6 +2989,119 @@ export function bindNutritionEvents() {
   if (btnRecSaveOnly) btnRecSaveOnly.addEventListener('click', () => saveRecipeAction(false));
   const btnRecSaveAdd = document.getElementById('btn-recipe-save-add');
   if (btnRecSaveAdd) btnRecSaveAdd.addEventListener('click', () => saveRecipeAction(true));
+
+  document.getElementById('btn-recipe-update-today')?.addEventListener('click', () => {
+    const p = pendingRecipeConflictPayload;
+    if (!p) return;
+    let savedRecipeId = p.recipeId || '';
+    if (p.shouldSaveRecipe) {
+      const res = persistRecipeFromDraft(p.name, p.ingredients, p.portionGrams, p.totals, p.recipeId);
+      savedRecipeId = res.recipeObj.id;
+    }
+    const todayMeals = getMealsForDate(toLocalISODate());
+    const targetMeal = todayMeals.find((m) => m.id === p.targetMealId);
+    if (targetMeal) {
+      updateMealEntryFromRecipe(targetMeal, { ...p, recipeId: savedRecipeId }, true);
+    }
+    saveState();
+    resetRecipeModalFlowUI();
+    closeDialog(document.getElementById('modal-recipe'));
+    hooks.refreshAll();
+    showToast('Registro de hoy actualizado');
+  });
+
+  document.getElementById('btn-recipe-add-another')?.addEventListener('click', () => {
+    const p = pendingRecipeConflictPayload;
+    if (!p) return;
+    let savedRecipeId = p.recipeId || '';
+    if (p.shouldSaveRecipe) {
+      const res = persistRecipeFromDraft(p.name, p.ingredients, p.portionGrams, p.totals, p.recipeId);
+      savedRecipeId = res.recipeObj.id;
+    }
+    addMealToDate(toLocalISODate(), {
+      name: p.name,
+      recipeId: savedRecipeId || undefined,
+      ingredients: p.ingredients,
+      kcal: p.totals.kcal,
+      protein: p.totals.protein,
+      carbs: p.totals.carbs,
+      fat: p.totals.fat,
+      mealSlot: p.mealSlot,
+      amount: 1,
+      unit: 'plato',
+      ...(p.portionGrams > 0 ? { portionGrams: p.portionGrams } : {}),
+      baseMacros: {
+        kcal: Number(p.totals.kcal) || 0,
+        protein: Number(p.totals.protein) || 0,
+        carbs: Number(p.totals.carbs) || 0,
+        fat: Number(p.totals.fat) || 0
+      }
+    });
+    saveState();
+    resetRecipeModalFlowUI();
+    closeDialog(document.getElementById('modal-recipe'));
+    hooks.refreshAll();
+    showToast('Añadida como otra comida');
+  });
+
+  document.getElementById('btn-recipe-conflict-cancel')?.addEventListener('click', () => {
+    pendingRecipeConflictPayload = null;
+    const conflictEl = document.getElementById('recipe-today-conflict');
+    const defFooter = document.getElementById('recipe-modal-footer-default');
+    if (conflictEl) conflictEl.hidden = true;
+    if (defFooter) defFooter.hidden = false;
+  });
+
+  document.getElementById('btn-meal-edit-ingredients')?.addEventListener('click', () => {
+    if (!editMealRecipeContext) return;
+    openRecipeModalForMeal(editMealRecipeContext.dateStr, editMealRecipeContext.mealId);
+  });
+
+  document.getElementById('btn-recipe-save-meal')?.addEventListener('click', () => {
+    if (!recipeMealEditTarget) return;
+    const name = document.getElementById('recipe-name').value.trim().slice(0, 60);
+    if (!name) {
+      showToast('Escribe un nombre para tu plato', true);
+      return;
+    }
+    if (!recipeDraftIngredients.length) {
+      showToast('Agrega al menos un ingrediente', true);
+      return;
+    }
+    const cleanedIngs = recipeDraftIngredients.map(stripDraftIngredientMeta);
+    const totals = computeRecipeTotals(cleanedIngs);
+    const portionGrams = computeRecipePortionGrams(cleanedIngs);
+    const list = getMealsForDate(recipeMealEditTarget.dateStr);
+    const meal = list.find((m) => m.id === recipeMealEditTarget.mealId);
+    if (meal) {
+      updateMealEntryFromRecipe(meal, {
+        name,
+        recipeId: recipeEditId || meal.recipeId || '',
+        ingredients: cleanedIngs,
+        portionGrams,
+        totals
+      }, true);
+    }
+    const updateTplWrap = document.getElementById('recipe-update-template-wrap');
+    const updateTplCheck = document.getElementById('recipe-update-template-check');
+    let msg = 'Comida actualizada';
+    if (updateTplWrap && !updateTplWrap.hidden && updateTplCheck && updateTplCheck.checked && recipeEditId) {
+      const idx = (state.customRecipes || []).findIndex((r) => r.id === recipeEditId);
+      if (idx >= 0) {
+        persistRecipeFromDraft(name, cleanedIngs, portionGrams, totals, recipeEditId);
+        msg = 'Comida y receta actualizadas';
+      }
+    }
+    saveState();
+    resetRecipeModalFlowUI();
+    closeDialog(document.getElementById('modal-recipe'));
+    hooks.refreshAll();
+    showToast(msg);
+  });
+
+  document.getElementById('modal-recipe')?.addEventListener('close', () => {
+    resetRecipeModalFlowUI();
+  });
 
   const recipesListEl = document.getElementById('recipes-list');
   if (recipesListEl) {

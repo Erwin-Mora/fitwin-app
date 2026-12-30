@@ -654,6 +654,24 @@ export function sanitizeState(raw) {
           time: String(m.time || ''),
           ...(validSlots.has(m.mealSlot) ? { mealSlot: m.mealSlot } : {}),
           ...(typeof m.note === 'string' && m.note.trim() ? { note: m.note.trim().slice(0, 120) } : {}),
+          ...(typeof m.recipeId === 'string' && m.recipeId.trim() ? { recipeId: m.recipeId.trim().slice(0, 64) } : {}),
+          ...(Array.isArray(m.ingredients) && m.ingredients.length
+            ? {
+                ingredients: m.ingredients
+                  .filter((ing) => ing && typeof ing.name === 'string')
+                  .map((ing) => ({
+                    foodId: typeof ing.foodId === 'string' ? ing.foodId : '',
+                    name: ing.name.trim().slice(0, 60) || 'Ingrediente',
+                    qty: Math.max(0, Number(ing.qty) || 0),
+                    qtyUnit: String(ing.qtyUnit || 'g').slice(0, 20),
+                    ...(Number.isFinite(Number(ing.grams)) && Number(ing.grams) > 0 ? { grams: Math.round(Number(ing.grams) * 10) / 10 } : {}),
+                    kcal: Math.max(0, Number(ing.kcal) || 0),
+                    protein: Math.max(0, Number(ing.protein) || 0),
+                    carbs: Math.max(0, Number(ing.carbs) || 0),
+                    fat: Math.max(0, Number(ing.fat) || 0)
+                  }))
+              }
+            : {}),
           foodId: typeof m.foodId === 'string' ? m.foodId : undefined,
           qty: Number.isFinite(Number(m.qty)) ? Number(m.qty) : undefined,
           qtyUnit: typeof m.qtyUnit === 'string' ? m.qtyUnit : undefined,

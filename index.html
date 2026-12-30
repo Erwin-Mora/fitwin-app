@@ -298,7 +298,8 @@
           </button>
         </div>
 
-        <!-- Cronómetro de descanso compacto y colapsable (sticky) -->
+        <!-- Cronómetro de descanso compacto y colapsable (sticky sellado) -->
+        <div class="rest-sticky-wrap" id="rest-sticky-wrap">
         <div class="rest-card" id="rest-card" aria-label="Cronómetro de descanso">
           <div class="rest-row-top">
             <div class="rest-time-col">
@@ -337,6 +338,7 @@
               </label>
             </div>
           </div>
+        </div>
         </div>
 
         <!-- Grupos musculares con ilustraciones anatómicas -->
@@ -1314,7 +1316,7 @@
               </div>
               <p class="settings-hint">FITWIN · Almacenamiento local offline. Los pesos se guardan internamente en kg y se convierten automáticamente entre kg y lb.</p>
               <div class="app-version-footer" aria-label="Versión de la aplicación">
-                <span class="app-version-badge">FITWIN v3.9.13</span>
+                <span class="app-version-badge">FITWIN v3.9.14</span>
               </div>
             </div>
           </div>
@@ -1813,6 +1815,10 @@
             <button type="button" class="qty-step-btn" id="btn-meal-qty-plus" aria-label="Aumentar cantidad">+</button>
           </div>
         </div>
+        <button type="button" class="btn btn-secondary btn-sm btn-block meal-edit-ingredients-btn" id="btn-meal-edit-ingredients" hidden>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          <span>Editar ingredientes</span>
+        </button>
         <div class="food-macro-strip" id="meal-edit-macro-summary" hidden></div>
         <details class="meal-manual-macros" id="meal-manual-macros" open>
           <summary class="meal-manual-macros-summary" id="meal-manual-macros-summary" hidden>
@@ -2270,12 +2276,32 @@
           <input type="checkbox" id="recipe-save-check" checked>
           <span>Guardar en Mis recetas</span>
         </label>
+        <label class="check-inline recipe-extra-check" id="recipe-sync-today-wrap" for="recipe-sync-today-check" hidden>
+          <input type="checkbox" id="recipe-sync-today-check">
+          <span id="recipe-sync-today-label">Actualizar también el registro de hoy</span>
+        </label>
+        <label class="check-inline recipe-extra-check" id="recipe-update-template-wrap" for="recipe-update-template-check" hidden>
+          <input type="checkbox" id="recipe-update-template-check">
+          <span>Actualizar también mi receta guardada</span>
+        </label>
         </div>
 
         <div class="modal-sticky-footer">
-          <div class="recipe-modal-footer">
+          <div class="recipe-today-conflict" id="recipe-today-conflict" hidden>
+            <p class="recipe-conflict-text" id="recipe-conflict-text"></p>
+            <div class="recipe-conflict-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-recipe-update-today">Actualizar registro de hoy</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-recipe-add-another">Añadir como otra comida</button>
+            </div>
+            <button type="button" class="text-action-btn recipe-conflict-cancel" id="btn-recipe-conflict-cancel">Volver</button>
+          </div>
+          <div class="recipe-modal-footer" id="recipe-modal-footer-default">
             <button type="button" class="btn btn-secondary" id="btn-recipe-save-only">Solo guardar receta</button>
             <button type="button" class="btn btn-primary" id="btn-recipe-save-add">Guardar y añadir al día</button>
+          </div>
+          <div class="recipe-modal-footer recipe-meal-edit-footer" id="recipe-modal-footer-meal" hidden>
+            <button type="button" class="btn btn-secondary" data-close-dialog>Cancelar</button>
+            <button type="button" class="btn btn-primary" id="btn-recipe-save-meal">Guardar cambios</button>
           </div>
         </div>
       </div>

@@ -381,11 +381,26 @@
   font-weight: 600;
 }
 
-/* Cronómetro superior sticky compacto y colapsable */
-.rest-card {
+/* Envoltura sticky sellada contra la cabecera para evitar rendija al hacer scroll */
+.rest-sticky-wrap {
   position: sticky;
-  top: calc(var(--header-h) + env(safe-area-inset-top));
+  top: calc(var(--header-h) + env(safe-area-inset-top) - 1px);
   z-index: 30;
+  margin: -6px -14px -4px;
+  padding: 6px 14px 6px;
+  background: var(--bg);
+}
+
+@media (min-width: 680px) {
+  .rest-sticky-wrap {
+    margin: -6px -20px -4px;
+    padding: 6px 20px 6px;
+  }
+}
+
+/* Cronómetro superior compacto y colapsable */
+.rest-card {
+  position: static;
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -980,20 +995,36 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Barra inferior Guardar registro / Finalizar entreno (flujo limpio, nunca tapa tarjetas) */
+/* Espacio inferior para que la última tarjeta nunca quede cubierta por la barra fija */
+#train-panel-fuerza {
+  padding-bottom: 32px;
+}
+
+/* Barra fija compacta Guardar avance / Finalizar entreno sobre la navegación inferior */
 .save-session-bar {
-  position: static;
-  bottom: auto;
-  z-index: 1;
-  background: var(--card);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  padding: 10px 12px;
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom));
+  width: 100%;
+  max-width: var(--max-w);
+  z-index: 42;
+  background: var(--nav-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: none;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  padding: 6px 14px 7px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  box-shadow: var(--shadow);
-  margin-top: 4px;
+  gap: 4px;
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.22);
+  margin-top: 0;
+}
+
+[data-theme="light"] .save-session-bar {
+  box-shadow: 0 -4px 16px rgba(12, 13, 14, 0.06);
 }
 
 .save-session-meta {
@@ -1001,17 +1032,19 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  line-height: 1.2;
+  padding: 0 2px;
+  line-height: 1.15;
   font-variant-numeric: tabular-nums;
 }
 
 .save-session-meta strong {
-  font-size: 0.9rem;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
 }
 
 .save-session-meta span {
-  font-size: 0.74rem;
-  color: var(--text-secondary);
+  font-size: 0.72rem;
+  color: var(--text-muted);
 }
 
 .save-session-actions {
@@ -3995,17 +4028,24 @@
 
 .recipe-ing-item {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  gap: 6px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 11px;
   padding: 8px 10px;
 }
 
+.recipe-ing-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .recipe-ing-info {
   min-width: 0;
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -4023,6 +4063,112 @@
   font-size: 0.73rem;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
+}
+
+.recipe-ing-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.recipe-ing-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.recipe-qty-step-btn {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: var(--card);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.recipe-qty-step-btn:active {
+  background: var(--surface-hover);
+}
+
+.recipe-ing-qty-input {
+  width: 66px;
+  min-height: 36px;
+  height: 36px;
+  padding: 4px 6px;
+  text-align: center;
+  font-size: 0.84rem;
+  background: var(--card);
+}
+
+.recipe-ing-unit {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.recipe-extra-check {
+  padding-top: 2px;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.recipe-today-conflict {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 10px 11px;
+}
+
+.recipe-conflict-text {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.recipe-conflict-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+.recipe-conflict-actions .btn {
+  min-height: 44px;
+  width: 100%;
+  font-size: 0.81rem;
+}
+
+.recipe-conflict-cancel {
+  align-self: center;
+  min-height: 34px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.recipe-meal-edit-footer {
+  grid-template-columns: 1fr 1.3fr;
+}
+
+.meal-edit-ingredients-btn {
+  min-height: 44px;
+  justify-content: center;
+  gap: 7px;
 }
 
 .recipe-modal-footer {
