@@ -16,7 +16,7 @@
 - Al terminar cambios importantes, actualizar `README.md` y subir `CACHE_NAME` en `sw.js` (manteniendo `ASSETS_CACHE = 'fitwin-assets-v2'` intacto salvo que cambien imágenes musculares).
 - Código limpio, bien comentado y sin modificar archivos de recursos que no se pidan (`assets/muscles/*`, `assets/muscles-f/*`, `data/foods.json`).
 
-## Mapa de arquitectura modular (`v3.9.15`)
+## Mapa de arquitectura modular (`v3.9.16`)
 
 ```text
 index.html              Shell semántico, 5 pestañas, splash SVG animado y modales <dialog>
@@ -46,7 +46,7 @@ js/                     ES Modules nativos (grafo acíclico estricto, sin depend
 └── main.js             Capa 6: arranque init(), splash, navegación, restauración sessionStorage, hooks y Service Worker
 
 data/
-└── foods.json          Base offline de 371 alimentos (platos caseros/EC de todas las regiones, comida rápida y supermercados con gramsPerUnit)
+└── foods.json          Base offline de 453 alimentos (platos caseros/EC de todas las regiones, comida callejera, comida rápida y supermercados con gramsPerUnit)
 
 assets/
 ├── muscles/*.jpeg      15 ilustraciones anatómicas masculinas 1 a 1 cacheadas en ASSETS_CACHE (fitwin-assets-v2)

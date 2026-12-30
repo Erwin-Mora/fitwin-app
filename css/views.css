@@ -1,14 +1,14 @@
 /* FITWIN v3.9.0 - css/views.css */
 /* ---------- 1. INICIO (DASHBOARD) ---------- */
 .home-hero {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 16px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 2px 2px 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 10px;
+  gap: 6px;
 }
 
 .home-date {
@@ -85,6 +85,80 @@
   font-weight: 700;
   color: var(--amber);
   min-width: 0;
+}
+
+.home-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.kpi-mini-card {
+  appearance: none;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 9px 4px 8px;
+  min-height: 76px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+  font-family: inherit;
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.kpi-mini-card:active {
+  transform: scale(0.97);
+  border-color: var(--accent-fg);
+}
+
+.kpi-mini-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent-fg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.kpi-mini-icon.icon-blue {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.kpi-mini-icon.icon-amber {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.kpi-mini-icon.icon-purple {
+  background: var(--purple-soft);
+  color: var(--purple);
+}
+
+.kpi-mini-value {
+  font-size: 1.06rem;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.kpi-mini-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--text-secondary);
+  white-space: nowrap;
 }
 
 .kpi-quad {

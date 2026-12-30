@@ -1,4 +1,4 @@
-/* FITWIN v3.9.15 - js/nutrition.js (Capa 5: pestaña Nutrición, vista dedicada Registrar alimento, Open Food Facts, favoritos, recetas y calculadora IMC) */
+/* FITWIN v3.9.16 - js/nutrition.js (Capa 5: pestaña Nutrición, vista dedicada Registrar alimento, Open Food Facts, favoritos, recetas y calculadora IMC) */
 import { FALLBACK_FOOD_DB, WEEKDAYS_MON_SHORT, MEAL_SLOTS, ICONS, icon } from './constants.js';
 import {
   uid, normalizeText, toLocalISODate, parseISODate, getMondayWeekDates, formatDateMedium,
@@ -768,7 +768,7 @@ function getSmartPortionChips(food, mode = 'portion') {
 
 function getFoodMatchScore(food, rawQuery) {
   const q = normalizeText(rawQuery);
-  const qTokens = q.split(/\s+/).filter(Boolean);
+  const qTokens = q.split(/[\s,/()-]+/).filter(Boolean);
   if (!qTokens.length) return 0;
 
   const nameNorm = normalizeText(food.name);

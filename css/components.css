@@ -2451,7 +2451,7 @@ dialog.modal.food-logger-dialog {
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
-  padding: 12px 14px 28px;
+  padding: 12px 14px max(24px, calc(env(safe-area-inset-bottom) + 20px));
 }
 
 .food-logger-feedback {
@@ -2484,9 +2484,9 @@ dialog.modal.food-logger-dialog {
 
 .food-logger-search-bar {
   flex-shrink: 0;
-  background: var(--card);
-  border-top: 1px solid var(--border-strong);
-  padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+  background: transparent;
+  border: none;
+  padding: 2px 0 0;
 }
 
 .food-logger-search-bar[hidden] {

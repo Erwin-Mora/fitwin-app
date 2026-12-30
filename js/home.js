@@ -1,4 +1,4 @@
-/* FITWIN v3.9.12 - js/home.js (Capa 5: pestaña Inicio — KPIs, hidratación, sesión de hoy, racha y último PR) */
+/* FITWIN v3.9.16 - js/home.js (Capa 5: pestaña Inicio — saludo limpio, tira 4 KPIs, hidratación, sesión de hoy, racha y último PR) */
 import { DAILY_QUOTES, ROUTINES, normalizeRoutineId } from './constants.js';
 import {
   normalizeText, toLocalISODate, parseISODate, getMondayWeekDates, formatDateLong, formatDateShort,
@@ -343,6 +343,14 @@ export function renderHomeWidgets(todayISO, now) {
 
 
 export function bindHomeEvents() {
+  // Tira superior de 4 métricas rápidas en Inicio (v3.9.16)
+  document.getElementById('home-kpis')?.addEventListener('click', (e) => {
+    const card = e.target.closest('[data-home-nav]');
+    if (!card) return;
+    const targetTab = card.dataset.homeNav;
+    if (targetTab) hooks.switchTab(targetTab);
+  });
+
   // Widgets de Inicio (Tu sesión de hoy, Hidratación, Último PR)
   document.getElementById('btn-home-start-session').addEventListener('click', () => {
     hooks.setTrainMode('fuerza');
