@@ -1380,6 +1380,28 @@ dialog:focus-visible {
   border-color: var(--accent-fg);
 }
 
+.floating-cardio-pill {
+  border-color: rgba(56, 189, 248, 0.55);
+}
+
+[data-theme="light"] .floating-cardio-pill {
+  border-color: #0284C7;
+}
+
+.floating-cardio-pill .floating-rest-dot {
+  background: #38BDF8;
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.2);
+}
+
+.floating-cardio-pill.is-paused .floating-rest-dot {
+  background: var(--text-muted);
+  box-shadow: none;
+}
+
+.floating-cardio-pill.is-stacked {
+  top: calc(var(--header-h) + env(safe-area-inset-top) + 60px);
+}
+
 .timer-sound-row {
   display: flex;
   align-items: center;

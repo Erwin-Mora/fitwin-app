@@ -222,10 +222,42 @@
             <div class="progress-fill water-progress-fill" id="home-water-bar" style="width:0%"></div>
           </div>
           <div class="water-compact-actions" role="group" aria-label="Añadir agua">
-            <button type="button" class="water-quick-btn" data-water-add="250" aria-label="Sumar un vaso de 250 ml">+250 ml</button>
-            <button type="button" class="water-quick-btn" data-water-add="500" aria-label="Sumar una botella de 500 ml">+500 ml</button>
-            <button type="button" class="water-quick-btn is-other" id="btn-water-custom" aria-label="Sumar otra cantidad de agua en ml">+ Otro</button>
-            <button type="button" class="water-quick-btn is-minus" id="btn-water-minus" aria-label="Restar último registro" title="Restar último registro" disabled>-250</button>
+            <button type="button" class="water-quick-btn water-container-btn" data-water-add="250" data-water-label="Vaso" aria-label="Sumar un vaso de 250 ml">
+              <span class="water-btn-amt">+250 ml</span>
+              <span class="water-btn-lbl">Vaso</span>
+            </button>
+            <button type="button" class="water-quick-btn water-container-btn" data-water-add="500" data-water-label="Botella" aria-label="Sumar una botella de 500 ml">
+              <span class="water-btn-amt">+500 ml</span>
+              <span class="water-btn-lbl">Botella</span>
+            </button>
+            <button type="button" class="water-quick-btn water-container-btn" data-water-add="750" data-water-label="Termo" aria-label="Sumar un termo de 750 ml">
+              <span class="water-btn-amt">+750 ml</span>
+              <span class="water-btn-lbl">Termo</span>
+            </button>
+            <button type="button" class="water-quick-btn water-container-btn is-other" id="btn-water-custom" aria-label="Sumar otra cantidad de agua en ml">
+              <span class="water-btn-amt">+ Otro</span>
+              <span class="water-btn-lbl">Manual</span>
+            </button>
+          </div>
+          <button type="button" class="water-undo-bar-btn" id="btn-water-minus" aria-label="Deshacer última toma de agua" disabled>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+            <span id="btn-water-minus-label">Deshacer último</span>
+          </button>
+          <div class="water-log-section" id="home-water-log-section">
+            <div class="water-sub-head">
+              <span class="water-sub-title">Tomas de hoy</span>
+              <span class="water-sub-meta" id="home-water-log-count">0 tomas</span>
+            </div>
+            <div class="water-log-list" id="home-water-log-list">
+              <p class="water-log-empty">Sin tomas registradas hoy.</p>
+            </div>
+          </div>
+          <div class="water-7d-section" id="home-water-7d-section">
+            <div class="water-sub-head">
+              <span class="water-sub-title">Últimos 7 días</span>
+              <span class="water-sub-meta" id="home-water-7d-summary">0 / 7 en meta</span>
+            </div>
+            <div class="water-7d-grid" id="home-water-7d-grid" role="list" aria-label="Hidratación de los últimos 7 días"></div>
           </div>
         </div>
 
@@ -456,10 +488,16 @@
               </button>
             </div>
 
+            <div class="form-field" id="cardio-custom-name-wrap" hidden>
+              <label class="field-label" for="cardio-custom-name">¿Qué deporte o actividad? (ej. Pádel, Boxeo, Zumba)</label>
+              <input type="text" id="cardio-custom-name" class="input" maxlength="50" placeholder="Ej. Pádel, Boxeo, Zumba">
+            </div>
+
             <div class="two-col-grid">
               <div class="form-field">
                 <label class="field-label" for="cardio-minutes">Duración (min)</label>
-                <input type="number" inputmode="numeric" step="1" min="1" data-int id="cardio-minutes" class="input input-num" placeholder="30">
+                <input type="number" inputmode="decimal" step="0.01" min="0.01" id="cardio-minutes" class="input input-num" placeholder="30">
+                <span class="cardio-exact-hint" id="cardio-exact-hint" hidden></span>
               </div>
               <div class="form-field">
                 <label class="field-label" for="cardio-distance">Distancia opcional (km)</label>
@@ -870,6 +908,23 @@
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
         </button>
         <button type="button" class="floating-rest-icon-btn" id="btn-float-timer-stop" aria-label="Detener descanso">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mini-barra flotante global del cronómetro de cardio (v3.9.18) -->
+    <div class="floating-rest-pill floating-cardio-pill" id="floating-cardio-pill" role="region" aria-label="Cronómetro de cardio activo" hidden>
+      <button type="button" class="floating-rest-main" id="btn-float-cardio-open" aria-label="Volver a Entreno Cardio">
+        <span class="floating-rest-dot" aria-hidden="true"></span>
+        <span class="floating-rest-label">Cardio</span>
+        <strong class="floating-rest-time" id="float-cardio-time">00:00</strong>
+      </button>
+      <div class="floating-rest-actions">
+        <button type="button" class="floating-rest-icon-btn" id="btn-float-cardio-toggle" aria-label="Pausar o reanudar cardio">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+        </button>
+        <button type="button" class="floating-rest-icon-btn" id="btn-float-cardio-stop" aria-label="Reiniciar cronómetro de cardio">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
@@ -2029,6 +2084,11 @@
           </button>
         </div>
 
+        <div class="form-field" id="edit-cardio-custom-name-wrap" hidden>
+          <label class="field-label" for="edit-cardio-custom-name">¿Qué deporte o actividad? (ej. Pádel, Boxeo, Zumba)</label>
+          <input type="text" id="edit-cardio-custom-name" class="input" maxlength="50" placeholder="Ej. Pádel, Boxeo, Zumba">
+        </div>
+
         <div class="form-field">
           <span class="field-label">Intensidad</span>
           <div class="segmented segmented-3" role="group" aria-label="Intensidad del cardio">
@@ -2041,7 +2101,7 @@
         <div class="two-col-grid">
           <div class="form-field">
             <label class="field-label" for="edit-cardio-minutes">Duración (min)</label>
-            <input type="number" inputmode="numeric" step="1" min="1" data-int id="edit-cardio-minutes" class="input input-num" placeholder="30">
+            <input type="number" inputmode="decimal" step="0.01" min="0.01" id="edit-cardio-minutes" class="input input-num" placeholder="30">
           </div>
           <div class="form-field">
             <label class="field-label" for="edit-cardio-distance">Distancia (km)</label>

@@ -6,7 +6,7 @@ import {
 import { getCustomTimerAudio } from './storage-db.js';
 import {
   uid, normalizeText, toLocalISODate, parseISODate, formatDateMedium, formatDateShort,
-  formatWeekdayDayMonth, formatMMSS, parseDecimal, fmtNum, escapeHtml, clamp,
+  formatWeekdayDayMonth, formatMMSS, formatCardioDuration, parseDecimal, fmtNum, escapeHtml, clamp,
   detectVideoPlatform, resolveCanonicalMuscleKey, getMuscleImage, getMuscleFallbackImage, muscleThumbHtml,
   CATALOG_LIST, CATALOG_BY_ID, CATALOG_BY_NAME, findGroupPresetByName,
   getExerciseCatalogEntry, getExerciseAnimImages, getEffectiveTechnique,
@@ -254,6 +254,7 @@ export function updateTimerUI() {
         : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
     }
   }
+  renderCardioStopwatch();
 }
 
 export function stopTimerInterval() {
@@ -927,16 +928,52 @@ export function setTrainMode(mode) {
   if (pFuerza) pFuerza.hidden = activeTrainMode !== 'fuerza';
   if (pCardio) pCardio.hidden = activeTrainMode !== 'cardio';
   if (activeTrainMode === 'cardio') renderCardioPanel();
+  renderCardioStopwatch();
   saveNavState();
 }
 
 // Cronómetro independiente de cardio (desacoplado del temporizador de descanso de Fuerza)
+const CARDIO_SW_STORAGE_KEY = 'fitwin_cardio_sw_v1';
 const cardioStopwatch = {
   running: false,
   elapsedMs: 0,
   startedAt: 0,
   intervalId: null
 };
+let cardioExactSeconds = null;
+let editCardioExactSeconds = null;
+
+function persistCardioStopwatch() {
+  try {
+    if (!cardioStopwatch.running && cardioStopwatch.elapsedMs <= 0) {
+      sessionStorage.removeItem(CARDIO_SW_STORAGE_KEY);
+      return;
+    }
+    sessionStorage.setItem(CARDIO_SW_STORAGE_KEY, JSON.stringify({
+      running: cardioStopwatch.running,
+      elapsedMs: cardioStopwatch.elapsedMs,
+      startedAt: cardioStopwatch.startedAt
+    }));
+  } catch (_err) { /* ignorar */ }
+}
+
+function restoreCardioStopwatch() {
+  try {
+    const raw = sessionStorage.getItem(CARDIO_SW_STORAGE_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    const elapsed = Math.max(0, Number(saved?.elapsedMs) || 0);
+    const started = Number(saved?.startedAt) || 0;
+    const running = Boolean(saved?.running) && started > 0;
+    cardioStopwatch.elapsedMs = elapsed;
+    cardioStopwatch.startedAt = running ? started : 0;
+    cardioStopwatch.running = running;
+    if (running) {
+      if (cardioStopwatch.intervalId) clearInterval(cardioStopwatch.intervalId);
+      cardioStopwatch.intervalId = setInterval(renderCardioStopwatch, 250);
+    }
+  } catch (_err) { /* ignorar */ }
+}
 
 function populateCardioActivitySelects() {
   const optionsHtml = Object.entries(CARDIO_ACTIVITIES)
@@ -945,11 +982,63 @@ function populateCardioActivitySelects() {
   ['cardio-activity', 'edit-cardio-activity'].forEach((id) => {
     const sel = document.getElementById(id);
     if (!sel) return;
-    const currentVal = sel.value;
+    const rawVal = sel.value === 'subir_escaleras' ? 'escaladora' : sel.value;
     sel.innerHTML = optionsHtml;
-    sel.value = CARDIO_ACTIVITIES[currentVal] ? currentVal : 'caminadora';
+    sel.value = CARDIO_ACTIVITIES[rawVal] ? rawVal : 'caminadora';
     syncCustomSelect(sel);
   });
+}
+
+function syncCardioCustomNameField(selectId, wrapId) {
+  const sel = document.getElementById(selectId);
+  const wrap = document.getElementById(wrapId);
+  if (!sel || !wrap) return;
+  wrap.hidden = sel.value !== 'otro_deporte';
+}
+
+function computeCardioMet(actKey, intensity, exactMinutes, distanceKm) {
+  const act = CARDIO_ACTIVITIES[actKey] || CARDIO_ACTIVITIES.caminadora;
+  let met = act.mets[intensity] || act.mets.media || 4.3;
+  let speedKmh = null;
+  let adjustedBySpeed = false;
+  if (Number.isFinite(distanceKm) && distanceKm > 0 && exactMinutes > 0) {
+    speedKmh = distanceKm / (exactMinutes / 60);
+    if (actKey === 'caminadora') {
+      adjustedBySpeed = true;
+      if (speedKmh < 4.5) met = 2.8;
+      else if (speedKmh <= 5.5) met = 3.8;
+      else if (speedKmh <= 6.5) met = 5.0;
+      else met = 6.0;
+    } else if (actKey === 'correr') {
+      adjustedBySpeed = true;
+      if (speedKmh < 8) met = 8.0;
+      else if (speedKmh <= 10) met = 9.8;
+      else if (speedKmh <= 12) met = 11.5;
+      else met = 13.0;
+    } else if (actKey === 'bicicleta') {
+      adjustedBySpeed = true;
+      if (speedKmh < 16) met = 4.0;
+      else if (speedKmh <= 20) met = 6.8;
+      else if (speedKmh <= 24) met = 8.5;
+      else met = 10.0;
+    } else if (actKey === 'ciclismo_spinning') {
+      adjustedBySpeed = true;
+      if (speedKmh < 19) met = 5.8;
+      else if (speedKmh <= 24) met = 8.5;
+      else if (speedKmh <= 29) met = 10.5;
+      else met = 12.0;
+    } else if (actKey === 'natacion') {
+      adjustedBySpeed = true;
+      if (speedKmh < 1.5) met = 5.8;
+      else if (speedKmh <= 2.5) met = 8.3;
+      else met = 10.0;
+    }
+  }
+  return { met, speedKmh, adjustedBySpeed };
+}
+
+function computeCardioKcal(met, weightKg, exactMinutes) {
+  return exactMinutes > 0 ? Math.round(((met * 3.5 * weightKg) / 200) * exactMinutes) : 0;
 }
 
 function getCardioStopwatchElapsedMs() {
@@ -958,7 +1047,7 @@ function getCardioStopwatchElapsedMs() {
     : cardioStopwatch.elapsedMs;
 }
 
-function renderCardioStopwatch() {
+export function renderCardioStopwatch() {
   const cardEl = document.getElementById('cardio-stopwatch-card');
   const timeEl = document.getElementById('cardio-sw-time');
   const statusEl = document.getElementById('cardio-sw-status');
@@ -967,9 +1056,10 @@ function renderCardioStopwatch() {
   const useBtn = document.getElementById('btn-cardio-sw-use');
   const elapsedMs = getCardioStopwatchElapsedMs();
   const totalSec = Math.floor(elapsedMs / 1000);
+  const formatted = formatMMSS(totalSec);
 
   if (cardEl) cardEl.classList.toggle('is-running', cardioStopwatch.running);
-  if (timeEl) timeEl.textContent = formatMMSS(totalSec);
+  if (timeEl) timeEl.textContent = formatted;
   if (statusEl) {
     statusEl.textContent = cardioStopwatch.running
       ? 'En curso'
@@ -978,9 +1068,36 @@ function renderCardioStopwatch() {
   if (toggleBtn) toggleBtn.textContent = cardioStopwatch.running ? 'Pausar' : 'Iniciar';
   if (resetBtn) resetBtn.disabled = !cardioStopwatch.running && elapsedMs === 0;
   if (useBtn) useBtn.disabled = elapsedMs <= 0;
+
+  // Mini-barra flotante global de Cardio visible en cualquier otra vista mientras tenga tiempo o esté corriendo
+  const floatPill = document.getElementById('floating-cardio-pill');
+  const floatTime = document.getElementById('float-cardio-time');
+  const floatToggle = document.getElementById('btn-float-cardio-toggle');
+  const restPill = document.getElementById('floating-rest-pill');
+  if (floatPill) {
+    const hasTime = cardioStopwatch.running || elapsedMs > 0;
+    const isViewingCardio = activeTab === 'entrenar' && activeTrainMode === 'cardio';
+    const showPill = hasTime && !isViewingCardio;
+    floatPill.hidden = !showPill;
+    floatPill.classList.toggle('is-paused', !cardioStopwatch.running);
+    floatPill.classList.toggle('is-stacked', Boolean(restPill && !restPill.hidden));
+    if (floatTime) floatTime.textContent = formatted;
+    if (floatToggle) {
+      floatToggle.innerHTML = cardioStopwatch.running
+        ? '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>'
+        : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+    }
+  }
 }
 
-function toggleCardioStopwatch() {
+export function syncCardioStopwatchFromClock() {
+  if (cardioStopwatch.running && !cardioStopwatch.intervalId) {
+    cardioStopwatch.intervalId = setInterval(renderCardioStopwatch, 250);
+  }
+  renderCardioStopwatch();
+}
+
+export function toggleCardioStopwatch() {
   if (cardioStopwatch.running) {
     cardioStopwatch.elapsedMs += Date.now() - cardioStopwatch.startedAt;
     cardioStopwatch.running = false;
@@ -995,10 +1112,11 @@ function toggleCardioStopwatch() {
     if (cardioStopwatch.intervalId) clearInterval(cardioStopwatch.intervalId);
     cardioStopwatch.intervalId = setInterval(renderCardioStopwatch, 250);
   }
+  persistCardioStopwatch();
   renderCardioStopwatch();
 }
 
-function resetCardioStopwatch() {
+export function resetCardioStopwatch() {
   if (cardioStopwatch.intervalId) {
     clearInterval(cardioStopwatch.intervalId);
     cardioStopwatch.intervalId = null;
@@ -1006,6 +1124,7 @@ function resetCardioStopwatch() {
   cardioStopwatch.running = false;
   cardioStopwatch.elapsedMs = 0;
   cardioStopwatch.startedAt = 0;
+  persistCardioStopwatch();
   renderCardioStopwatch();
 }
 
@@ -1020,38 +1139,54 @@ function applyCardioStopwatchTime() {
       clearInterval(cardioStopwatch.intervalId);
       cardioStopwatch.intervalId = null;
     }
+    persistCardioStopwatch();
     renderCardioStopwatch();
   }
-  const totalSec = Math.max(1, Math.round(ms / 1000));
-  const mins = Math.max(1, Math.round(totalSec / 60));
+  const totalSec = Math.max(1, Math.floor(ms / 1000));
+  cardioExactSeconds = totalSec;
+  const exactMins = Number((totalSec / 60).toFixed(2));
   const minsEl = document.getElementById('cardio-minutes');
-  if (minsEl) minsEl.value = String(mins);
+  const hintEl = document.getElementById('cardio-exact-hint');
+  if (minsEl) minsEl.value = String(exactMins);
+  if (hintEl) {
+    hintEl.textContent = `Exacto: ${formatCardioDuration(totalSec)}`;
+    hintEl.hidden = false;
+  }
   updateCardioEstimate();
-  showToast(`Duración aplicada: ${mins} min`);
+  showToast(`Duración aplicada: ${formatCardioDuration(totalSec)}`);
 }
 
 export function updateCardioEstimate() {
   const actSel = document.getElementById('cardio-activity');
   const minsEl = document.getElementById('cardio-minutes');
+  const distEl = document.getElementById('cardio-distance');
   const previewEl = document.getElementById('cardio-kcal-preview');
   const metaEl = document.getElementById('cardio-estimate-meta');
   const noteEl = document.getElementById('cardio-weight-note');
   if (!actSel || !previewEl || !metaEl) return;
 
-  const act = CARDIO_ACTIVITIES[actSel.value] || CARDIO_ACTIVITIES.caminadora;
-  const met = act.mets[activeCardioIntensity] || act.mets.media;
+  const actKey = CARDIO_ACTIVITIES[actSel.value] ? actSel.value : 'caminadora';
   const hasProfileWeight = Boolean(state.profile.weightKg && state.profile.weightKg > 0);
   const weightKg = hasProfileWeight ? state.profile.weightKg : 70;
-  const mins = minsEl ? (parseDecimal(minsEl.value) || 0) : 0;
-  const kcal = mins > 0 ? Math.round(met * weightKg * (mins / 60)) : 0;
+  const exactMinutes = cardioExactSeconds !== null
+    ? cardioExactSeconds / 60
+    : Math.max(0, parseDecimal(minsEl?.value) || 0);
+  const distRaw = distEl?.value?.trim() || '';
+  const distNum = distRaw === '' ? null : parseDecimal(distRaw);
+  const distanceKm = Number.isFinite(distNum) && distNum > 0 ? distNum : null;
+  const { met, speedKmh, adjustedBySpeed } = computeCardioMet(actKey, activeCardioIntensity, exactMinutes, distanceKm);
+  const kcal = computeCardioKcal(met, weightKg, exactMinutes);
 
   previewEl.textContent = `${fmtNum(kcal, 0)} kcal`;
-  metaEl.textContent = `MET ${met.toFixed(1)} · ${fmtNum(weightKg, 1)} kg`;
+  metaEl.textContent = adjustedBySpeed && speedKmh !== null
+    ? `MET ${met.toFixed(1)} (${fmtNum(speedKmh, 1)} km/h) · ${fmtNum(weightKg, 1)} kg`
+    : `MET ${met.toFixed(1)} · ${fmtNum(weightKg, 1)} kg`;
   if (noteEl) noteEl.hidden = hasProfileWeight;
 }
 
 export function renderCardioPanel() {
   populateCardioActivitySelects();
+  syncCardioCustomNameField('cardio-activity', 'cardio-custom-name-wrap');
   renderCardioStopwatch();
   document.querySelectorAll('[data-cardio-intensity]').forEach((btn) => {
     const act = btn.dataset.cardioIntensity === activeCardioIntensity;
@@ -1065,10 +1200,14 @@ export function renderCardioPanel() {
     .filter((c) => c.date === dateStr)
     .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
-  const totalMin = list.reduce((a, c) => a + (c.minutes || 0), 0);
+  const totalSec = list.reduce((a, c) => {
+    const sec = Number(c.durationSeconds);
+    if (Number.isFinite(sec) && sec > 0) return a + Math.round(sec);
+    return a + Math.round((Number(c.minutes) || 0) * 60);
+  }, 0);
   const totalKcal = list.reduce((a, c) => a + (c.kcal || 0), 0);
   const summaryEl = document.getElementById('cardio-day-summary');
-  if (summaryEl) summaryEl.textContent = `${totalMin} min · ${fmtNum(totalKcal, 0)} kcal`;
+  if (summaryEl) summaryEl.textContent = `${formatCardioDuration(totalSec)} · ${fmtNum(totalKcal, 0)} kcal`;
 
   const listEl = document.getElementById('cardio-day-list');
   if (!listEl) return;
@@ -1092,7 +1231,7 @@ export function renderCardioPanel() {
           </div>
         </div>
         <div class="cardio-item-meta">
-          <span>${c.minutes} min${distText}</span>
+          <span>${escapeHtml(formatCardioDuration(c.durationSeconds, c.minutes))}${distText}</span>
           <span>·</span>
           <span class="cardio-item-kcal">~${fmtNum(c.kcal, 0)} kcal</span>
           <span>· MET ${fmtNum(c.met, 1)}</span>
@@ -1105,16 +1244,24 @@ export function renderCardioPanel() {
 export function updateEditCardioEstimate() {
   const actSel = document.getElementById('edit-cardio-activity');
   const minsEl = document.getElementById('edit-cardio-minutes');
+  const distEl = document.getElementById('edit-cardio-distance');
   const previewEl = document.getElementById('edit-cardio-kcal-preview');
   const metaEl = document.getElementById('edit-cardio-estimate-meta');
   if (!actSel || !previewEl || !metaEl) return;
-  const act = CARDIO_ACTIVITIES[actSel.value] || CARDIO_ACTIVITIES.caminadora;
-  const met = act.mets[editCardioIntensity] || act.mets.media;
-  const mins = Math.max(0, parseDecimal(minsEl?.value) || 0);
+  const actKey = CARDIO_ACTIVITIES[actSel.value] ? actSel.value : 'caminadora';
+  const exactMinutes = editCardioExactSeconds !== null
+    ? editCardioExactSeconds / 60
+    : Math.max(0, parseDecimal(minsEl?.value) || 0);
+  const distRaw = distEl?.value?.trim() || '';
+  const distNum = distRaw === '' ? null : parseDecimal(distRaw);
+  const distanceKm = Number.isFinite(distNum) && distNum > 0 ? distNum : null;
   const weightKg = state.profile.weightKg && state.profile.weightKg > 0 ? state.profile.weightKg : 70;
-  const kcal = mins > 0 ? Math.round(met * weightKg * (mins / 60)) : 0;
+  const { met, speedKmh, adjustedBySpeed } = computeCardioMet(actKey, editCardioIntensity, exactMinutes, distanceKm);
+  const kcal = computeCardioKcal(met, weightKg, exactMinutes);
   previewEl.textContent = `${fmtNum(kcal, 0)} kcal`;
-  metaEl.textContent = `MET ${met.toFixed(1)} · ${fmtNum(weightKg, 1)} kg`;
+  metaEl.textContent = adjustedBySpeed && speedKmh !== null
+    ? `MET ${met.toFixed(1)} (${fmtNum(speedKmh, 1)} km/h) · ${fmtNum(weightKg, 1)} kg`
+    : `MET ${met.toFixed(1)} · ${fmtNum(weightKg, 1)} kg`;
 }
 
 export function openEditCardioModal(cardioId) {
@@ -1123,15 +1270,26 @@ export function openEditCardioModal(cardioId) {
   populateCardioActivitySelects();
   document.getElementById('edit-cardio-id').value = item.id;
   const actSel = document.getElementById('edit-cardio-activity');
-  actSel.value = CARDIO_ACTIVITIES[item.activity] ? item.activity : 'caminadora';
+  const rawAct = item.activity === 'subir_escaleras' ? 'escaladora' : item.activity;
+  actSel.value = CARDIO_ACTIVITIES[rawAct] ? rawAct : 'caminadora';
   syncCustomSelect(actSel);
+  syncCardioCustomNameField('edit-cardio-activity', 'edit-cardio-custom-name-wrap');
+  const editCustomInput = document.getElementById('edit-cardio-custom-name');
+  if (editCustomInput) {
+    editCustomInput.value = actSel.value === 'otro_deporte' && item.activityLabel !== CARDIO_ACTIVITIES.otro_deporte.label
+      ? (item.activityLabel || '')
+      : '';
+  }
   setEditCardioIntensity(['baja', 'media', 'alta'].includes(item.intensity) ? item.intensity : 'media');
   document.querySelectorAll('[data-edit-cardio-intensity]').forEach((btn) => {
     const act = btn.dataset.editCardioIntensity === editCardioIntensity;
     btn.classList.toggle('is-active', act);
     btn.setAttribute('aria-pressed', String(act));
   });
-  document.getElementById('edit-cardio-minutes').value = String(item.minutes || '');
+  editCardioExactSeconds = Number.isFinite(Number(item.durationSeconds)) && Number(item.durationSeconds) > 0
+    ? Math.round(Number(item.durationSeconds))
+    : null;
+  document.getElementById('edit-cardio-minutes').value = item.minutes ? String(item.minutes) : '';
   document.getElementById('edit-cardio-distance').value = item.distanceKm ? String(item.distanceKm) : '';
   document.getElementById('edit-cardio-date').value = item.date || toLocalISODate();
   updateEditCardioEstimate();
@@ -1814,12 +1972,23 @@ export function bindWorkoutEvents() {
     });
   });
   populateCardioActivitySelects();
+  restoreCardioStopwatch();
+  syncCardioCustomNameField('cardio-activity', 'cardio-custom-name-wrap');
   renderCardioStopwatch();
   document.getElementById('btn-cardio-sw-toggle')?.addEventListener('click', toggleCardioStopwatch);
   document.getElementById('btn-cardio-sw-reset')?.addEventListener('click', resetCardioStopwatch);
   document.getElementById('btn-cardio-sw-use')?.addEventListener('click', applyCardioStopwatchTime);
-  document.getElementById('cardio-activity').addEventListener('change', updateCardioEstimate);
-  document.getElementById('cardio-minutes').addEventListener('input', updateCardioEstimate);
+  document.getElementById('cardio-activity').addEventListener('change', () => {
+    syncCardioCustomNameField('cardio-activity', 'cardio-custom-name-wrap');
+    updateCardioEstimate();
+  });
+  document.getElementById('cardio-minutes').addEventListener('input', () => {
+    cardioExactSeconds = null;
+    const hintEl = document.getElementById('cardio-exact-hint');
+    if (hintEl) hintEl.hidden = true;
+    updateCardioEstimate();
+  });
+  document.getElementById('cardio-distance').addEventListener('input', updateCardioEstimate);
   document.querySelectorAll('[data-cardio-intensity]').forEach((btn) => {
     btn.addEventListener('click', () => {
       setActiveCardioIntensity(btn.dataset.cardioIntensity);
@@ -1836,19 +2005,27 @@ export function bindWorkoutEvents() {
     const actKey = CARDIO_ACTIVITIES[document.getElementById('cardio-activity').value]
       ? document.getElementById('cardio-activity').value
       : 'caminadora';
-    const minutes = parseDecimal(document.getElementById('cardio-minutes').value);
-    if (!Number.isFinite(minutes) || minutes <= 0) {
+    const minutesInput = parseDecimal(document.getElementById('cardio-minutes').value);
+    const durationSeconds = cardioExactSeconds !== null
+      ? clamp(Math.round(cardioExactSeconds), 1, 36000)
+      : (Number.isFinite(minutesInput) && minutesInput > 0 ? clamp(Math.round(minutesInput * 60), 1, 36000) : 0);
+    if (durationSeconds <= 0) {
       showToast('Ingresa una duración mayor a 0 minutos', true);
       return;
     }
+    const exactMinutes = durationSeconds / 60;
     const distRaw = document.getElementById('cardio-distance').value.trim();
     const distNum = distRaw === '' ? null : parseDecimal(distRaw);
     const distanceKm = Number.isFinite(distNum) && distNum > 0 ? Number(distNum.toFixed(2)) : null;
     const act = CARDIO_ACTIVITIES[actKey];
-    const met = act.mets[activeCardioIntensity] || act.mets.media;
+    const customName = actKey === 'otro_deporte'
+      ? (document.getElementById('cardio-custom-name')?.value || '').trim().slice(0, 50)
+      : '';
+    const activityLabel = customName || act.label;
+    const { met } = computeCardioMet(actKey, activeCardioIntensity, exactMinutes, distanceKm);
     const weightUsedKg = state.profile.weightKg && state.profile.weightKg > 0 ? state.profile.weightKg : 70;
-    const roundedMins = clamp(Math.round(minutes), 1, 600);
-    const kcal = Math.round(met * weightUsedKg * (roundedMins / 60));
+    const storedMins = clamp(Number(exactMinutes.toFixed(2)), 0.01, 600);
+    const kcal = computeCardioKcal(met, weightUsedKg, exactMinutes);
     const dateStr = state.draft.date || toLocalISODate();
 
     if (!Array.isArray(state.cardioSessions)) state.cardioSessions = [];
@@ -1856,19 +2033,25 @@ export function bindWorkoutEvents() {
       id: uid('cardio'),
       date: dateStr,
       activity: actKey,
-      activityLabel: act.label,
-      minutes: roundedMins,
+      activityLabel,
+      minutes: storedMins,
+      durationSeconds,
       intensity: activeCardioIntensity,
       distanceKm,
-      met,
+      met: Number(met.toFixed(2)),
       weightUsedKg,
       kcal,
       createdAt: Date.now()
     });
     saveState();
     setSelectedCalendarDate(dateStr);
+    cardioExactSeconds = null;
+    const hintEl = document.getElementById('cardio-exact-hint');
+    if (hintEl) hintEl.hidden = true;
     document.getElementById('cardio-minutes').value = '';
     document.getElementById('cardio-distance').value = '';
+    const customNameEl = document.getElementById('cardio-custom-name');
+    if (customNameEl) customNameEl.value = '';
     renderCardioPanel();
     showToast(`Cardio guardado (~${fmtNum(kcal, 0)} kcal)`);
   });
@@ -1890,8 +2073,15 @@ export function bindWorkoutEvents() {
   });
 
   // Modal Editar registro de Cardio
-  document.getElementById('edit-cardio-activity').addEventListener('change', updateEditCardioEstimate);
-  document.getElementById('edit-cardio-minutes').addEventListener('input', updateEditCardioEstimate);
+  document.getElementById('edit-cardio-activity').addEventListener('change', () => {
+    syncCardioCustomNameField('edit-cardio-activity', 'edit-cardio-custom-name-wrap');
+    updateEditCardioEstimate();
+  });
+  document.getElementById('edit-cardio-minutes').addEventListener('input', () => {
+    editCardioExactSeconds = null;
+    updateEditCardioEstimate();
+  });
+  document.getElementById('edit-cardio-distance').addEventListener('input', updateEditCardioEstimate);
   document.querySelectorAll('[data-edit-cardio-intensity]').forEach((btn) => {
     btn.addEventListener('click', () => {
       setEditCardioIntensity(btn.dataset.editCardioIntensity);
@@ -1908,8 +2098,11 @@ export function bindWorkoutEvents() {
     const cid = document.getElementById('edit-cardio-id').value;
     const idx = (state.cardioSessions || []).findIndex((c) => c.id === cid);
     if (idx < 0) return;
-    const minutes = parseDecimal(document.getElementById('edit-cardio-minutes').value);
-    if (!Number.isFinite(minutes) || minutes <= 0) {
+    const minutesInput = parseDecimal(document.getElementById('edit-cardio-minutes').value);
+    const durationSeconds = editCardioExactSeconds !== null
+      ? clamp(Math.round(editCardioExactSeconds), 1, 36000)
+      : (Number.isFinite(minutesInput) && minutesInput > 0 ? clamp(Math.round(minutesInput * 60), 1, 36000) : 0);
+    if (durationSeconds <= 0) {
       showToast('Ingresa una duración mayor a 0 minutos', true);
       return;
     }
@@ -1922,26 +2115,33 @@ export function bindWorkoutEvents() {
       ? document.getElementById('edit-cardio-activity').value
       : 'caminadora';
     const act = CARDIO_ACTIVITIES[actKey];
-    const met = act.mets[editCardioIntensity] || act.mets.media;
+    const customName = actKey === 'otro_deporte'
+      ? (document.getElementById('edit-cardio-custom-name')?.value || '').trim().slice(0, 50)
+      : '';
+    const activityLabel = customName || act.label;
+    const exactMinutes = durationSeconds / 60;
     const weightUsedKg = state.profile.weightKg && state.profile.weightKg > 0 ? state.profile.weightKg : 70;
-    const roundedMins = clamp(Math.round(minutes), 1, 600);
+    const storedMins = clamp(Number(exactMinutes.toFixed(2)), 0.01, 600);
     const distRaw = document.getElementById('edit-cardio-distance').value.trim();
     const distNum = distRaw === '' ? null : parseDecimal(distRaw);
     const distanceKm = Number.isFinite(distNum) && distNum > 0 ? Number(distNum.toFixed(2)) : null;
-    const kcal = Math.round(met * weightUsedKg * (roundedMins / 60));
+    const { met } = computeCardioMet(actKey, editCardioIntensity, exactMinutes, distanceKm);
+    const kcal = computeCardioKcal(met, weightUsedKg, exactMinutes);
 
     state.cardioSessions[idx] = {
       ...state.cardioSessions[idx],
       date: dateVal,
       activity: actKey,
-      activityLabel: act.label,
-      minutes: roundedMins,
+      activityLabel,
+      minutes: storedMins,
+      durationSeconds,
       intensity: editCardioIntensity,
       distanceKm,
-      met,
+      met: Number(met.toFixed(2)),
       weightUsedKg,
       kcal
     };
+    editCardioExactSeconds = null;
     saveState();
     closeDialog(document.getElementById('modal-cardio-edit'));
     hooks.refreshAll();

@@ -1,8 +1,8 @@
-/* FITWIN v3.9.17 - js/home.js (Capa 5: pestaña Inicio — saludo limpio, tira 4 KPIs, filtro por píldoras, módulos personalizables, hidratación, sesión de hoy, racha, PR y fotos) */
+/* FITWIN v3.9.18 - js/home.js (Capa 5: pestaña Inicio — saludo limpio, tira 4 KPIs, filtro por píldoras, módulos personalizables, hidratación, sesión de hoy, racha, PR y fotos) */
 import { DAILY_QUOTES, ROUTINES, normalizeRoutineId } from './constants.js';
 import {
   normalizeText, toLocalISODate, parseISODate, getMondayWeekDates, formatDateLong, formatDateShort,
-  formatLiters, getGreetingPrefix, formatWeekdayDayMonth, parseDecimal, fmtNum,
+  formatLiters, getGreetingPrefix, formatWeekdayDayMonth, getCurrentTimeHHMM, parseDecimal, fmtNum,
   escapeHtml, clamp, showToast, openDialog, closeDialog, muscleThumbHtml, formatWeight, formatVolume
 } from './utils.js';
 import {
@@ -212,6 +212,24 @@ export function refreshTimeSensitiveUI() {
 }
 
 
+function inferWaterLabel(ml) {
+  if (ml === 250) return 'Vaso';
+  if (ml === 500) return 'Botella';
+  if (ml === 750) return 'Termo';
+  return 'Personalizado';
+}
+
+function normalizeWaterEntry(entry) {
+  if (entry && typeof entry === 'object') {
+    const ml = Math.max(1, Math.round(Number(entry.ml) || 0));
+    const time = typeof entry.time === 'string' && /^\d{2}:\d{2}$/.test(entry.time) ? entry.time : '--:--';
+    const label = String(entry.label || inferWaterLabel(ml)).trim().slice(0, 24) || 'Toma';
+    return { time, ml, label };
+  }
+  const ml = Math.max(1, Math.round(Number(entry) || 250));
+  return { time: '--:--', ml, label: inferWaterLabel(ml) };
+}
+
 export function renderHomeWaterCard(todayISO = toLocalISODate()) {
   const ml = Math.max(0, Number(state.waterByDate?.[todayISO]) || 0);
   const goalMl = state.settings.waterGoalMl || 2500;
@@ -219,8 +237,10 @@ export function renderHomeWaterCard(todayISO = toLocalISODate()) {
   const valEl = document.getElementById('home-water-val');
   const barEl = document.getElementById('home-water-bar');
   const minusBtn = document.getElementById('btn-water-minus');
-  const log = Array.isArray(state.waterLogByDate?.[todayISO]) ? state.waterLogByDate[todayISO] : [];
-  const lastAmount = log.length > 0 ? Math.max(1, Number(log[log.length - 1]) || 250) : 250;
+  const minusLabel = document.getElementById('btn-water-minus-label');
+  const rawLog = Array.isArray(state.waterLogByDate?.[todayISO]) ? state.waterLogByDate[todayISO] : [];
+  const log = rawLog.map(normalizeWaterEntry);
+  const lastAmount = log.length > 0 ? log[log.length - 1].ml : 250;
   if (valEl) valEl.textContent = `${formatLiters(ml)} / ${formatLiters(goalMl)} L`;
   if (barEl) {
     barEl.style.width = `${pct}%`;
@@ -228,17 +248,79 @@ export function renderHomeWaterCard(todayISO = toLocalISODate()) {
   }
   if (minusBtn) {
     minusBtn.disabled = ml <= 0;
-    const undoAmt = ml > 0 ? Math.min(ml, lastAmount) : 250;
-    minusBtn.textContent = `-${undoAmt}`;
-    minusBtn.title = ml > 0 ? `Restar último registro (-${undoAmt} ml)` : 'Restar último registro';
-    minusBtn.setAttribute('aria-label', ml > 0 ? `Restar último registro (${undoAmt} ml)` : 'Restar último registro');
+    const undoAmt = ml > 0 ? Math.min(ml, lastAmount) : 0;
+    const txt = ml > 0 ? `Deshacer último (-${undoAmt} ml)` : 'Deshacer último';
+    if (minusLabel) minusLabel.textContent = txt;
+    minusBtn.title = txt;
+    minusBtn.setAttribute('aria-label', ml > 0 ? `Deshacer última toma de agua de ${undoAmt} ml` : 'Deshacer última toma de agua');
+  }
+
+  // Tomas de hoy (orden más reciente primero)
+  const logCountEl = document.getElementById('home-water-log-count');
+  const logListEl = document.getElementById('home-water-log-list');
+  if (logCountEl) {
+    logCountEl.textContent = `${log.length} ${log.length === 1 ? 'toma' : 'tomas'}`;
+  }
+  if (logListEl) {
+    if (log.length > 0) {
+      const items = [...log].reverse().map((e) => `
+        <div class="water-log-item">
+          <span class="water-log-time">${escapeHtml(e.time)}</span>
+          <span class="water-log-sep" aria-hidden="true">·</span>
+          <span class="water-log-label">${escapeHtml(e.label)}</span>
+          <strong class="water-log-ml">+${fmtNum(e.ml, 0)} ml</strong>
+        </div>
+      `).join('');
+      logListEl.innerHTML = items;
+    } else if (ml > 0) {
+      logListEl.innerHTML = `<p class="water-log-empty">Total previo registrado: ${formatLiters(ml)} L (sin detalle horario).</p>`;
+    } else {
+      logListEl.innerHTML = '<p class="water-log-empty">Sin tomas registradas hoy.</p>';
+    }
+  }
+
+  // Resumen últimos 7 días (compatible con totales previos)
+  const grid7dEl = document.getElementById('home-water-7d-grid');
+  const sum7dEl = document.getElementById('home-water-7d-summary');
+  if (grid7dEl || sum7dEl) {
+    const dayLabels = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
+    const base = parseISODate(todayISO);
+    let metDays = 0;
+    let total7d = 0;
+    const colsHtml = [];
+    for (let i = 6; i >= 0; i -= 1) {
+      const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() - i);
+      const iso = toLocalISODate(d);
+      const dayMl = Math.max(0, Number(state.waterByDate?.[iso]) || 0);
+      const dayPct = goalMl > 0 ? clamp((dayMl / goalMl) * 100, 0, 100) : 0;
+      const isMet = dayMl >= goalMl;
+      if (isMet) metDays += 1;
+      total7d += dayMl;
+      const isTodayCol = iso === todayISO;
+      const litersShort = dayMl > 0 ? formatLiters(dayMl) : '0';
+      colsHtml.push(`
+        <div class="water-7d-col${isTodayCol ? ' is-today' : ''}${isMet ? ' is-met' : ''}" role="listitem" title="${escapeHtml(formatDateShort(iso))}: ${formatLiters(dayMl)} L">
+          <div class="water-7d-bar-track">
+            <div class="water-7d-bar-fill" style="height:${dayPct}%"></div>
+          </div>
+          <span class="water-7d-day">${dayLabels[d.getDay()]}</span>
+          <span class="water-7d-val">${escapeHtml(litersShort)}</span>
+        </div>
+      `);
+    }
+    if (grid7dEl) grid7dEl.innerHTML = colsHtml.join('');
+    if (sum7dEl) {
+      const avgL = formatLiters(Math.round(total7d / 7));
+      sum7dEl.textContent = `${metDays}/7 en meta · prom. ${avgL} L`;
+    }
   }
 }
 
-function addWaterEntry(amountMl) {
+function addWaterEntry(amountMl, label = null) {
   const amt = Math.round(Number(amountMl));
   if (!Number.isFinite(amt) || amt <= 0) return;
   const safeAmt = clamp(amt, 1, 5000);
+  const cleanLabel = String(label || inferWaterLabel(safeAmt)).trim().slice(0, 24) || 'Toma';
   const todayISO = toLocalISODate();
   if (!state.waterByDate) state.waterByDate = {};
   if (!state.waterLogByDate) state.waterLogByDate = {};
@@ -247,7 +329,11 @@ function addWaterEntry(amountMl) {
   const next = clamp(prev + safeAmt, 0, 15000);
   state.waterByDate[todayISO] = next;
   if (!Array.isArray(state.waterLogByDate[todayISO])) state.waterLogByDate[todayISO] = [];
-  state.waterLogByDate[todayISO].push(safeAmt);
+  state.waterLogByDate[todayISO].push({
+    time: getCurrentTimeHHMM(),
+    ml: safeAmt,
+    label: cleanLabel
+  });
   if (state.waterLogByDate[todayISO].length > 40) {
     state.waterLogByDate[todayISO] = state.waterLogByDate[todayISO].slice(-40);
   }
@@ -531,7 +617,7 @@ export function bindHomeEvents() {
   document.getElementById('home-water-card').addEventListener('click', (e) => {
     const addBtn = e.target.closest('[data-water-add]');
     if (!addBtn) return;
-    addWaterEntry(Number(addBtn.dataset.waterAdd));
+    addWaterEntry(Number(addBtn.dataset.waterAdd), addBtn.dataset.waterLabel || null);
   });
 
   document.getElementById('btn-water-custom')?.addEventListener('click', () => {
@@ -559,7 +645,7 @@ export function bindHomeEvents() {
       return;
     }
     const amt = Math.round(raw);
-    addWaterEntry(amt);
+    addWaterEntry(amt, 'Personalizado');
     closeDialog(document.getElementById('modal-water-custom'));
     showToast(`+${amt} ml añadidos`);
   });
@@ -571,7 +657,9 @@ export function bindHomeEvents() {
     const prev = Math.max(0, Number(state.waterByDate[todayISO]) || 0);
     if (prev <= 0) return;
     const log = Array.isArray(state.waterLogByDate[todayISO]) ? state.waterLogByDate[todayISO] : [];
-    const undoAmt = log.length > 0 ? Math.max(1, Number(log.pop()) || 250) : 250;
+    const lastEntry = log.length > 0 ? log.pop() : null;
+    const rawMl = lastEntry && typeof lastEntry === 'object' ? Number(lastEntry.ml) : Number(lastEntry);
+    const undoAmt = Number.isFinite(rawMl) && rawMl > 0 ? Math.min(prev, Math.round(rawMl)) : Math.min(prev, 250);
     const next = Math.max(0, prev - undoAmt);
     if (next > 0) state.waterByDate[todayISO] = next;
     else {
@@ -581,6 +669,7 @@ export function bindHomeEvents() {
     if (log.length === 0 && state.waterLogByDate[todayISO]) delete state.waterLogByDate[todayISO];
     saveState();
     renderHomeView();
+    showToast(`Última toma eliminada (-${undoAmt} ml)`);
   });
 
   document.getElementById('btn-water-edit-goal').addEventListener('click', () => {

@@ -85,6 +85,23 @@ export function getCurrentTimeHHMM() {
   return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 }
 
+export function formatCardioDuration(durationSeconds, fallbackMinutes = 0) {
+  const rawSec = Number(durationSeconds);
+  let totalSec = 0;
+  if (Number.isFinite(rawSec) && rawSec > 0) {
+    totalSec = Math.round(rawSec);
+  } else {
+    const mins = Number(fallbackMinutes) || 0;
+    if (mins <= 0) return '0 min';
+    totalSec = Math.round(mins * 60);
+  }
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  if (m === 0) return `${s} s`;
+  if (s === 0) return `${m} min`;
+  return `${m} min ${s} s`;
+}
+
 export function parseDecimal(raw) {
   if (raw === null || raw === undefined) return NaN;
   const cleaned = String(raw).trim().replace(',', '.');

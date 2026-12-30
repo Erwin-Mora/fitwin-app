@@ -797,9 +797,17 @@ export function sanitizeState(raw) {
     ? raw.cardioSessions
         .filter((cs) => cs && typeof cs.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(cs.date))
         .map((cs) => {
-          const actKey = CARDIO_ACTIVITIES[cs.activity] ? cs.activity : 'caminadora';
+          const rawAct = cs.activity === 'subir_escaleras' ? 'escaladora' : cs.activity;
+          const actKey = CARDIO_ACTIVITIES[rawAct] ? rawAct : 'caminadora';
           const intKey = ['baja', 'media', 'alta'].includes(cs.intensity) ? cs.intensity : 'media';
-          const mins = clamp(Math.round(Number(cs.minutes) || 0), 1, 600);
+          const rawSec = Number(cs.durationSeconds);
+          const hasExactSec = Number.isFinite(rawSec) && rawSec > 0;
+          const rawMins = Number(cs.minutes);
+          const durationSeconds = hasExactSec
+            ? clamp(Math.round(rawSec), 1, 36000)
+            : (Number.isFinite(rawMins) && rawMins > 0 ? clamp(Math.round(rawMins * 60), 1, 36000) : 60);
+          const exactMinutes = durationSeconds / 60;
+          const mins = clamp(Number((hasExactSec ? exactMinutes : (Number.isFinite(rawMins) && rawMins > 0 ? rawMins : exactMinutes)).toFixed(2)), 0.01, 600);
           const dist = cs.distanceKm !== null && cs.distanceKm !== undefined && cs.distanceKm !== ''
             ? Number(cs.distanceKm)
             : null;
@@ -815,13 +823,14 @@ export function sanitizeState(raw) {
             activity: actKey,
             activityLabel: String(cs.activityLabel || CARDIO_ACTIVITIES[actKey].label).slice(0, 50),
             minutes: mins,
+            durationSeconds,
             intensity: intKey,
             distanceKm: Number.isFinite(dist) && dist > 0 ? Number(dist.toFixed(2)) : null,
             met: Number(met.toFixed(2)),
             weightUsedKg: Number(weightUsedKg.toFixed(1)),
             kcal: Number.isFinite(Number(cs.kcal)) && Number(cs.kcal) >= 0
               ? Math.round(Number(cs.kcal))
-              : Math.round(met * weightUsedKg * (mins / 60)),
+              : Math.round(((met * 3.5 * weightUsedKg) / 200) * exactMinutes),
             createdAt: Number(cs.createdAt) || Date.now()
           };
         })
@@ -838,13 +847,30 @@ export function sanitizeState(raw) {
     }
   }
 
+  const inferWaterLabel = (ml) => {
+    if (ml === 250) return 'Vaso';
+    if (ml === 500) return 'Botella';
+    if (ml === 750) return 'Termo';
+    return 'Personalizado';
+  };
   const waterLogByDate = {};
   if (raw.waterLogByDate && typeof raw.waterLogByDate === 'object') {
     for (const [dKey, arr] of Object.entries(raw.waterLogByDate)) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dKey) || !Array.isArray(arr)) continue;
       const clean = arr
-        .map((v) => Math.round(Number(v)))
-        .filter((v) => Number.isFinite(v) && v >= 1 && v <= 5000)
+        .map((entry) => {
+          if (entry && typeof entry === 'object') {
+            const ml = Math.round(Number(entry.ml));
+            if (!Number.isFinite(ml) || ml < 1 || ml > 5000) return null;
+            const time = typeof entry.time === 'string' && /^\d{2}:\d{2}$/.test(entry.time) ? entry.time : '--:--';
+            const label = String(entry.label || inferWaterLabel(ml)).trim().slice(0, 24) || 'Toma';
+            return { time, ml, label };
+          }
+          const ml = Math.round(Number(entry));
+          if (!Number.isFinite(ml) || ml < 1 || ml > 5000) return null;
+          return { time: '--:--', ml, label: inferWaterLabel(ml) };
+        })
+        .filter(Boolean)
         .slice(-40);
       if (clean.length) waterLogByDate[dKey] = clean;
     }

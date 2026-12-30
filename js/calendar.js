@@ -1,7 +1,7 @@
 /* FITWIN v3.9.18 - js/calendar.js (Capa 5: pestaña Calendario y resumen por día sincronizado) */
 import { MONTHS_ES, CARDIO_ACTIVITIES, CARDIO_INTENSITY_LABELS, icon } from './constants.js';
 import {
-  toLocalISODate, parseISODate, normalizeText, formatDateLong, formatDateMedium, formatDateShort, fmtNum, escapeHtml, clamp,
+  toLocalISODate, parseISODate, normalizeText, formatDateLong, formatDateMedium, formatDateShort, formatCardioDuration, fmtNum, escapeHtml, clamp,
   renderMacroChipsHtml, renderExerciseSetsDetailHtml, showToast, askConfirm, unitLabel, formatVolume
 } from './utils.js';
 import {
@@ -133,7 +133,7 @@ export function renderCalendarDayDetail(iso) {
               </div>
             </div>
             <div class="cardio-item-meta">
-              <span>${c.minutes} min${distText}</span>
+              <span>${escapeHtml(formatCardioDuration(c.durationSeconds, c.minutes))}${distText}</span>
               <span>·</span>
               <span class="cardio-item-kcal">~${fmtNum(c.kcal, 0)} kcal</span>
             </div>

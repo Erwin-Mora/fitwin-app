@@ -1,4 +1,4 @@
-/* FITWIN v3.9.10 - js/main.js (Capa 6: arranque, splash, navegación y conexión de módulos) */
+/* FITWIN v3.9.18 - js/main.js (Capa 6: arranque, splash, navegación y conexión de módulos) */
 import { DAILY_QUOTES, LAST_QUOTE_IDX_KEY, TIMER_SOUNDS } from './constants.js';
 import {
   saveCustomTimerAudio, getCustomTimerAudio, deleteCustomTimerAudio
@@ -21,7 +21,8 @@ import {
   renderTrainView, setTrainMode, renderCardioPanel, updateTimerUI, setTimerPreset,
   pauseRestTimer, startRestTimer, stopTimerInterval, syncRestTimerFromClock, playTimerSound,
   sendTimerNotification, updateTrainSummaryBars, startGlobalThumbAnimator, stopTechAnimInterval,
-  openRoutineGuideModal, openEditCardioModal, openTechniqueModal, bindWorkoutEvents
+  openRoutineGuideModal, openEditCardioModal, openTechniqueModal, bindWorkoutEvents,
+  renderCardioStopwatch, toggleCardioStopwatch, resetCardioStopwatch, syncCardioStopwatchFromClock
 } from './workout.js';
 import {
   loadFoodDatabase, renderNutritionView, setNutritionSubTab, openMealModal,
@@ -89,6 +90,7 @@ function syncWorkoutViews() {
   if (activeTab === 'nutricion') renderNutritionView();
   if (activeTab === 'calendario') renderCalendarView();
   updateTimerUI();
+  renderCardioStopwatch();
 }
 
 function renderProfileSummaryCard() {
@@ -209,6 +211,7 @@ function switchTab(tabName) {
   saveNavState();
   refreshAll();
   updateTimerUI();
+  renderCardioStopwatch();
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
@@ -395,6 +398,18 @@ function bindGlobalEvents() {
     updateTimerUI();
   });
 
+  // Mini-barra flotante global del cronómetro de cardio (v3.9.18)
+  document.getElementById('btn-float-cardio-open')?.addEventListener('click', () => {
+    setTrainMode('cardio');
+    switchTab('entrenar');
+  });
+  document.getElementById('btn-float-cardio-toggle')?.addEventListener('click', () => {
+    toggleCardioStopwatch();
+  });
+  document.getElementById('btn-float-cardio-stop')?.addEventListener('click', () => {
+    resetCardioStopwatch();
+  });
+
   // Preferencias de sonido y notificación del temporizador en Perfil y Ajustes
   document.getElementById('pref-timer-sound')?.addEventListener('change', (e) => {
     state.settings.timerSound = e.target.value || 'classic';
@@ -518,6 +533,7 @@ function init() {
     setupNumericGuards();
     bindGlobalEvents();
     updateTimerUI();
+    renderCardioStopwatch();
     startGlobalThumbAnimator();
     const savedNav = loadNavState();
     if (savedNav) {
@@ -541,11 +557,13 @@ function init() {
       if (!document.hidden) {
         refreshTimeSensitiveUI();
         syncRestTimerFromClock();
+        syncCardioStopwatchFromClock();
       }
     });
     window.addEventListener('focus', () => {
       refreshTimeSensitiveUI();
       syncRestTimerFromClock();
+      syncCardioStopwatchFromClock();
     });
     if (!state.profile.onboardingDone) {
       showOnboarding();

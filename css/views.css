@@ -6056,4 +6056,207 @@
   opacity: 0.45;
 }
 
+.cardio-exact-hint {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--accent-fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.cardio-exact-hint[hidden] {
+  display: none;
+}
+
+/* ---------- v3.9.18: Hidratación (envases, deshacer, tomas y 7 días) ---------- */
+.water-container-btn {
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 4px;
+  min-height: 48px;
+}
+
+.water-btn-amt {
+  font-size: 0.76rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.water-btn-lbl {
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  line-height: 1.1;
+}
+
+.water-undo-bar-btn {
+  appearance: none;
+  width: 100%;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.water-undo-bar-btn:hover:not(:disabled) {
+  border-color: var(--accent-fg);
+  color: var(--text);
+  background: var(--surface);
+}
+
+.water-undo-bar-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.water-log-section,
+.water-7d-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.water-sub-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.water-sub-title {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.water-sub-meta {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.water-log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 132px;
+  overflow-y: auto;
+}
+
+.water-log-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+
+.water-log-time {
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.water-log-sep {
+  color: var(--text-muted);
+}
+
+.water-log-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.water-log-ml {
+  margin-left: auto;
+  font-weight: 800;
+  color: #38BDF8;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+[data-theme="light"] .water-log-ml {
+  color: #0284C7;
+}
+
+.water-log-empty {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.water-7d-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  align-items: end;
+}
+
+.water-7d-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.water-7d-bar-track {
+  width: 100%;
+  max-width: 24px;
+  height: 36px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.water-7d-bar-fill {
+  width: 100%;
+  background: #38BDF8;
+  border-radius: 4px 4px 0 0;
+  transition: height 0.2s ease;
+}
+
+.water-7d-col.is-met .water-7d-bar-fill {
+  background: var(--accent-fg);
+}
+
+.water-7d-day {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.water-7d-col.is-today .water-7d-day {
+  color: var(--text);
+}
+
+.water-7d-val {
+  font-size: 0.6rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 
