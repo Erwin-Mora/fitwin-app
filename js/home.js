@@ -8,7 +8,8 @@ import {
 import {
   state, activeTab, sessionQuoteIndex, lastHomeSessionGroupId, lastHomePrExerciseId, progressPhotosCache,
   setLastHomeSessionGroupId, setLastHomePrExerciseId, setTrainGroupFilter,
-  setActiveProgressTab, setSelectedProgressExerciseId, saveState,
+  setActiveProgressTab, setSelectedProgressExerciseId,
+  setNutritionDate, setCalYear, setCalMonth, setSelectedCalendarDate, saveState,
   getDefaultWeeklyGoal, getWeeklyWorkoutGoal,
   getWorkoutProgressForDate, isWorkoutCompletedOnDate, computeDayNutritionTotals,
   getTodayRoutineSessionInfo, computeSavedSetPeak, resolveGroupName, hooks
@@ -189,8 +190,27 @@ export function syncDraftDateToTodayIfClean() {
   return false;
 }
 
+let lastKnownTodayISO = toLocalISODate();
+
+export function syncDatesToToday({ force = false } = {}) {
+  const now = new Date();
+  const todayISO = toLocalISODate(now);
+  const dayChanged = todayISO !== lastKnownTodayISO;
+  if (!force && !dayChanged) return false;
+  lastKnownTodayISO = todayISO;
+  if (state.draft?.date !== todayISO) {
+    state.draft.date = todayISO;
+    saveState();
+  }
+  setNutritionDate(todayISO);
+  setCalYear(now.getFullYear());
+  setCalMonth(now.getMonth());
+  setSelectedCalendarDate(todayISO);
+  return true;
+}
+
 export function refreshTimeSensitiveUI() {
-  const draftUpdated = syncDraftDateToTodayIfClean();
+  const rolledOver = syncDatesToToday({ force: false });
   const now = new Date();
   const todayISO = toLocalISODate(now);
   const greetPrefix = getGreetingPrefix(now);
@@ -201,13 +221,18 @@ export function refreshTimeSensitiveUI() {
   if (greetEl) greetEl.textContent = `${greetPrefix}${name}`;
   if (dateEl) dateEl.textContent = formatDateLong(todayISO);
   if (quoteEl) quoteEl.textContent = DAILY_QUOTES[sessionQuoteIndex] || DAILY_QUOTES[0];
+  if (rolledOver) {
+    hooks.refreshAll();
+    hooks.updateTrainSummaryBars();
+    if (activeTab === 'entrenar') hooks.renderCardioPanel();
+    return;
+  }
   // No re-renderizar vistas mientras el usuario escribe en un campo activo
   const ae = document.activeElement;
   if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable)) return;
   if (activeTab === 'inicio') renderHomeView();
   else if (activeTab === 'entrenar') {
-    if (draftUpdated) hooks.renderTrainView();
-    else hooks.updateTrainSummaryBars();
+    hooks.updateTrainSummaryBars();
   }
 }
 

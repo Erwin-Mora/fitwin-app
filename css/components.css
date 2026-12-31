@@ -782,6 +782,36 @@ dialog.modal {
   overscroll-behavior: contain;
 }
 
+/* Selectores con buscador: anclados arriba en móvil para que el teclado virtual no tape búsqueda ni resultados */
+.bottom-sheet-dialog.is-searchable {
+  inset: calc(var(--cs-vv-top, 0px) + env(safe-area-inset-top, 0px) + 12px) 10px auto 10px;
+  margin: 0 auto;
+  width: min(calc(100% - 20px), 440px);
+  max-height: calc(var(--cs-vv-h, 100dvh) - env(safe-area-inset-top, 0px) - 24px);
+}
+
+.bottom-sheet-dialog.is-searchable .bottom-sheet-content {
+  border-radius: 20px;
+  border-bottom: 1px solid #262A2E;
+  max-height: calc(var(--cs-vv-h, 100dvh) - env(safe-area-inset-top, 0px) - 24px);
+  padding-bottom: 4px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+}
+
+[data-theme="light"] .bottom-sheet-dialog.is-searchable .bottom-sheet-content {
+  border-bottom-color: var(--border-strong);
+  box-shadow: 0 10px 30px rgba(12, 13, 14, 0.16);
+}
+
+.bottom-sheet-dialog.is-searchable .sheet-handle {
+  display: none;
+}
+
+.bottom-sheet-dialog.is-searchable .sheet-options {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 .bottom-sheet-dialog::backdrop {
   background: var(--backdrop);
   backdrop-filter: blur(4px);
@@ -958,16 +988,19 @@ dialog.modal {
 }
 
 @media (min-width: 640px) {
-  .bottom-sheet-dialog {
+  .bottom-sheet-dialog,
+  .bottom-sheet-dialog.is-searchable {
     inset: 0;
     margin: auto;
     width: min(calc(100% - 32px), 440px);
     max-height: 78dvh;
   }
 
-  .bottom-sheet-content {
+  .bottom-sheet-content,
+  .bottom-sheet-dialog.is-searchable .bottom-sheet-content {
     border: 1px solid #262A2E;
     border-radius: 20px;
+    max-height: 78dvh;
     box-shadow: var(--shadow);
   }
 

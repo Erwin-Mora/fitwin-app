@@ -16,7 +16,7 @@ import {
   setActiveCustomSelectId, saveState, applyTheme, renderHeaderAvatar, syncUnitButtonsUI,
   saveNavState, loadNavState, hooks
 } from './state.js';
-import { renderHomeView, syncDraftDateToTodayIfClean, refreshTimeSensitiveUI, bindHomeEvents } from './home.js';
+import { renderHomeView, syncDatesToToday, syncDraftDateToTodayIfClean, refreshTimeSensitiveUI, bindHomeEvents } from './home.js';
 import {
   renderTrainView, setTrainMode, renderCardioPanel, updateTimerUI, setTimerPreset,
   pauseRestTimer, startRestTimer, stopTimerInterval, syncRestTimerFromClock, playTimerSound,
@@ -525,7 +525,7 @@ function registerServiceWorker() {
 
 function init() {
   try {
-    syncDraftDateToTodayIfClean();
+    syncDatesToToday({ force: true });
     applyTheme(state.theme);
     renderHeaderAvatar();
     syncUnitButtonsUI();

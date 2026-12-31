@@ -640,6 +640,23 @@ export function renderCustomSelectOptions(query = '') {
     : '<div class="empty-state"><strong>Sin coincidencias</strong>Prueba con otro término de búsqueda.</div>';
 }
 
+function syncCustomSelectViewport() {
+  const dlg = document.getElementById('modal-custom-select');
+  if (!dlg) return;
+  if (!dlg.open || !dlg.classList.contains('is-searchable')) {
+    dlg.style.removeProperty('--cs-vv-h');
+    dlg.style.removeProperty('--cs-vv-top');
+    return;
+  }
+  const vv = window.visualViewport;
+  if (vv) {
+    const h = Math.max(220, Math.round(vv.height));
+    const top = Math.max(0, Math.round(vv.offsetTop || 0));
+    dlg.style.setProperty('--cs-vv-h', `${h}px`);
+    dlg.style.setProperty('--cs-vv-top', `${top}px`);
+  }
+}
+
 export function openCustomSelectSheet(selectId) {
   const sel = document.getElementById(selectId);
   if (!sel) return;
@@ -654,6 +671,7 @@ export function openCustomSelectSheet(selectId) {
   renderCustomSelectOptions('');
   const dlg = document.getElementById('modal-custom-select');
   if (dlg) {
+    dlg.classList.toggle('is-searchable', Boolean(cfg.search));
     if (!dlg.hasAttribute('tabindex')) dlg.setAttribute('tabindex', '-1');
     const wasOpen = Boolean(dlg.open || dlg.hasAttribute('open'));
     if (typeof dlg.showModal === 'function') {
@@ -662,6 +680,7 @@ export function openCustomSelectSheet(selectId) {
       dlg.setAttribute('open', '');
     }
     syncModalScrollLock();
+    syncCustomSelectViewport();
     if (!wasOpen && dlg.open && !dlg.contains(document.activeElement)) {
       try { dlg.focus({ preventScroll: true }); } catch (_e) { /* sin foco */ }
     }
@@ -893,8 +912,14 @@ export function getSmartPortionChips(food, mode = 'portion') {
 
 
 export function bindCustomSelectEvents() {
-  document.getElementById('cs-search-input')?.addEventListener('input', (e) => {
+  const searchInput = document.getElementById('cs-search-input');
+  searchInput?.addEventListener('input', (e) => {
     renderCustomSelectOptions(e.target.value);
+  });
+  searchInput?.addEventListener('focus', () => {
+    syncCustomSelectViewport();
+    setTimeout(syncCustomSelectViewport, 150);
+    setTimeout(syncCustomSelectViewport, 320);
   });
   document.getElementById('cs-options')?.addEventListener('click', (e) => {
     const optBtn = e.target.closest('[data-cs-value]');
@@ -915,6 +940,15 @@ export function bindCustomSelectEvents() {
     csDlg.addEventListener('click', (e) => {
       if (e.target === csDlg) closeDialog(csDlg);
     });
+    csDlg.addEventListener('close', () => {
+      csDlg.classList.remove('is-searchable');
+      csDlg.style.removeProperty('--cs-vv-h');
+      csDlg.style.removeProperty('--cs-vv-top');
+    });
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncCustomSelectViewport);
+    window.visualViewport.addEventListener('scroll', syncCustomSelectViewport);
   }
 }
 
