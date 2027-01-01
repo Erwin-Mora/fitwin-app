@@ -1,4 +1,4 @@
-/* FITWIN v3.9.18 - js/home.js (Capa 5: pestaña Inicio — saludo limpio, tira 4 KPIs, filtro por píldoras, módulos personalizables, hidratación, sesión de hoy, racha, PR y fotos) */
+/* FITWIN v4.0.0 - js/home.js (Capa 5: pestaña Inicio — saludo limpio, tira 4 KPIs, filtro por píldoras, módulos personalizables, hidratación 3D, sesión de hoy, racha, PR y fotos) */
 import { DAILY_QUOTES, ROUTINES, normalizeRoutineId } from './constants.js';
 import {
   normalizeText, toLocalISODate, parseISODate, getMondayWeekDates, formatDateLong, formatDateShort,
@@ -30,12 +30,16 @@ function getHomeModulesConfig() {
 
 export function applyHomeFilterAndModules() {
   const mods = getHomeModulesConfig();
+  const isHydrationView = activeHomeFilter === 'hidratacion';
   document.querySelectorAll('#home-filter-bar [data-home-filter]').forEach((btn) => {
     const isAct = btn.dataset.homeFilter === activeHomeFilter;
     btn.classList.toggle('is-active', isAct);
     btn.setAttribute('aria-selected', String(isAct));
   });
 
+  const kpisEl = document.getElementById('home-kpis');
+  const greetEl = document.getElementById('home-greeting');
+  const quoteEl = document.getElementById('home-quote');
   const sessionCard = document.getElementById('home-session-card');
   const progressCard = document.getElementById('home-progress-card');
   const waterCard = document.getElementById('home-water-card');
@@ -43,6 +47,19 @@ export function applyHomeFilterAndModules() {
   const prCard = document.getElementById('home-pr-card');
   const photosCard = document.getElementById('home-photos-card');
   const customBtn = document.getElementById('btn-home-customize-modules');
+
+  if (waterCard) waterCard.classList.toggle('is-expanded', isHydrationView);
+  if (kpisEl) kpisEl.hidden = isHydrationView;
+  if (quoteEl) quoteEl.hidden = isHydrationView;
+  if (greetEl) {
+    if (isHydrationView) {
+      greetEl.textContent = 'Hidratación diaria';
+    } else {
+      const greetPrefix = getGreetingPrefix(new Date());
+      const name = state.profile.name ? `, ${state.profile.name}` : '';
+      greetEl.textContent = `${greetPrefix}${name}`;
+    }
+  }
 
   if (activeHomeFilter === 'entreno') {
     if (sessionCard) sessionCard.hidden = false;
@@ -54,7 +71,7 @@ export function applyHomeFilterAndModules() {
     if (customBtn) customBtn.hidden = true;
     return;
   }
-  if (activeHomeFilter === 'hidratacion') {
+  if (isHydrationView) {
     if (sessionCard) sessionCard.hidden = true;
     if (progressCard) progressCard.hidden = true;
     if (waterCard) waterCard.hidden = false;
@@ -89,7 +106,9 @@ export function renderHomeView() {
   const todayISO = toLocalISODate(now);
   const greetPrefix = getGreetingPrefix(now);
   const name = state.profile.name ? `, ${state.profile.name}` : '';
-  document.getElementById('home-greeting').textContent = `${greetPrefix}${name}`;
+  document.getElementById('home-greeting').textContent = activeHomeFilter === 'hidratacion'
+    ? 'Hidratación diaria'
+    : `${greetPrefix}${name}`;
   document.getElementById('home-date-label').textContent = formatDateLong(todayISO);
   document.getElementById('home-quote').textContent = DAILY_QUOTES[sessionQuoteIndex] || DAILY_QUOTES[0];
 
@@ -105,7 +124,7 @@ export function renderHomeView() {
   document.getElementById('home-kpi-streak').textContent = String(weeklyStreak.weeks);
   const streakSubEl = document.getElementById('home-kpi-streak-sub');
   if (streakSubEl) streakSubEl.textContent = `${weeklyStreak.currentWeekDone} de ${weeklyStreak.goal} esta semana`;
-  document.getElementById('home-kpi-week').textContent = String(weeklyStreak.currentWeekDone);
+  document.getElementById('home-kpi-week').textContent = `${weeklyStreak.currentWeekDone}/${weeklyStreak.goal}`;
 
   renderHomeProgressRing(todayISO, now);
   renderHomeWeekBars(todayISO);
@@ -218,7 +237,11 @@ export function refreshTimeSensitiveUI() {
   const greetEl = document.getElementById('home-greeting');
   const dateEl = document.getElementById('home-date-label');
   const quoteEl = document.getElementById('home-quote');
-  if (greetEl) greetEl.textContent = `${greetPrefix}${name}`;
+  if (greetEl) {
+    greetEl.textContent = activeHomeFilter === 'hidratacion'
+      ? 'Hidratación diaria'
+      : `${greetPrefix}${name}`;
+  }
   if (dateEl) dateEl.textContent = formatDateLong(todayISO);
   if (quoteEl) quoteEl.textContent = DAILY_QUOTES[sessionQuoteIndex] || DAILY_QUOTES[0];
   if (rolledOver) {
@@ -259,6 +282,7 @@ export function renderHomeWaterCard(todayISO = toLocalISODate()) {
   const ml = Math.max(0, Number(state.waterByDate?.[todayISO]) || 0);
   const goalMl = state.settings.waterGoalMl || 2500;
   const pct = clamp((ml / goalMl) * 100, 0, 100);
+  const rawPct = goalMl > 0 ? Math.round((ml / goalMl) * 100) : 0;
   const valEl = document.getElementById('home-water-val');
   const barEl = document.getElementById('home-water-bar');
   const minusBtn = document.getElementById('btn-water-minus');
@@ -271,6 +295,30 @@ export function renderHomeWaterCard(todayISO = toLocalISODate()) {
     barEl.style.width = `${pct}%`;
     barEl.classList.toggle('is-complete', ml >= goalMl);
   }
+
+  // Anillo de fluido 3D animado (v4.0.0)
+  const orbEl = document.getElementById('water-orb');
+  const orbProgEl = document.getElementById('water-orb-progress');
+  const orbValEl = document.getElementById('water-orb-val');
+  const orbGoalEl = document.getElementById('water-orb-goal');
+  const orbPctEl = document.getElementById('water-orb-pct');
+  const orbLeftEl = document.getElementById('water-orb-left');
+  const metaChipValEl = document.getElementById('water-meta-chip-val');
+  if (orbEl) orbEl.style.setProperty('--water-pct', pct.toFixed(1));
+  if (orbProgEl) {
+    const orbCirc = 2 * Math.PI * 94;
+    orbProgEl.style.strokeDashoffset = String(orbCirc * (1 - pct / 100));
+  }
+  if (orbValEl) orbValEl.textContent = formatLiters(ml);
+  if (orbGoalEl) orbGoalEl.textContent = `/ ${formatLiters(goalMl)} L`;
+  if (orbPctEl) orbPctEl.textContent = `${rawPct}% de la meta`;
+  if (orbLeftEl) {
+    orbLeftEl.textContent = ml >= goalMl
+      ? 'Meta cumplida hoy'
+      : `Faltan ${formatLiters(Math.max(0, goalMl - ml))} L`;
+  }
+  if (metaChipValEl) metaChipValEl.textContent = `${formatLiters(goalMl)} Litros`;
+
   if (minusBtn) {
     minusBtn.disabled = ml <= 0;
     const undoAmt = ml > 0 ? Math.min(ml, lastAmount) : 0;
@@ -280,7 +328,7 @@ export function renderHomeWaterCard(todayISO = toLocalISODate()) {
     minusBtn.setAttribute('aria-label', ml > 0 ? `Deshacer última toma de agua de ${undoAmt} ml` : 'Deshacer última toma de agua');
   }
 
-  // Tomas de hoy (orden más reciente primero)
+  // Tomas de hoy con hora exacta e ícono vectorial limpio
   const logCountEl = document.getElementById('home-water-log-count');
   const logListEl = document.getElementById('home-water-log-list');
   if (logCountEl) {
@@ -288,27 +336,29 @@ export function renderHomeWaterCard(todayISO = toLocalISODate()) {
   }
   if (logListEl) {
     if (log.length > 0) {
+      const clockSvg = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>';
       const items = [...log].reverse().map((e) => `
         <div class="water-log-item">
+          <span class="water-log-clock" aria-hidden="true">${clockSvg}</span>
           <span class="water-log-time">${escapeHtml(e.time)}</span>
-          <span class="water-log-sep" aria-hidden="true">·</span>
-          <span class="water-log-label">${escapeHtml(e.label)}</span>
-          <strong class="water-log-ml">+${fmtNum(e.ml, 0)} ml</strong>
+          <span class="water-log-detail">· ${fmtNum(e.ml, 0)} ml · ${escapeHtml(e.label)}</span>
         </div>
       `).join('');
       logListEl.innerHTML = items;
     } else if (ml > 0) {
-      logListEl.innerHTML = `<p class="water-log-empty">Total previo registrado: ${formatLiters(ml)} L (sin detalle horario).</p>`;
+      logListEl.innerHTML = `<p class="water-log-empty">Total previo: ${formatLiters(ml)} L (sin hora).</p>`;
     } else {
       logListEl.innerHTML = '<p class="water-log-empty">Sin tomas registradas hoy.</p>';
     }
   }
 
-  // Resumen últimos 7 días (compatible con totales previos)
+  // Resumen últimos 7 días + encabezado "Hoy (X.X L)"
+  const title7dEl = document.getElementById('home-water-7d-title');
   const grid7dEl = document.getElementById('home-water-7d-grid');
   const sum7dEl = document.getElementById('home-water-7d-summary');
+  if (title7dEl) title7dEl.textContent = `Hoy (${formatLiters(ml)} L)`;
   if (grid7dEl || sum7dEl) {
-    const dayLabels = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
+    const dayLabels = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
     const base = parseISODate(todayISO);
     let metDays = 0;
     let total7d = 0;
@@ -697,17 +747,29 @@ export function bindHomeEvents() {
     showToast(`Última toma eliminada (-${undoAmt} ml)`);
   });
 
-  document.getElementById('btn-water-edit-goal').addEventListener('click', () => {
+  const toggleWaterGoalEditor = () => {
     const editor = document.getElementById('water-goal-editor');
     const btn = document.getElementById('btn-water-edit-goal');
+    if (!editor) return;
     const open = editor.hidden;
     editor.hidden = !open;
-    btn.setAttribute('aria-expanded', String(open));
+    if (btn) btn.setAttribute('aria-expanded', String(open));
     if (open) {
       const inp = document.getElementById('water-goal-input');
-      inp.value = String(state.settings.waterGoalMl || 2500);
-      inp.focus();
+      if (inp) {
+        inp.value = String(state.settings.waterGoalMl || 2500);
+        inp.focus();
+      }
     }
+  };
+
+  document.getElementById('btn-water-edit-goal')?.addEventListener('click', toggleWaterGoalEditor);
+  document.getElementById('btn-water-meta-chip')?.addEventListener('click', toggleWaterGoalEditor);
+
+  document.getElementById('btn-water-detail')?.addEventListener('click', () => {
+    activeHomeFilter = 'hidratacion';
+    applyHomeFilterAndModules();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
   document.getElementById('btn-water-save-goal').addEventListener('click', () => {

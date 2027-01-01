@@ -1,11 +1,11 @@
 /* ==========================================================
-   FITWIN v3 — Service Worker offline-first
+   FITWIN v4 — Service Worker offline-first
    Cachea el núcleo de la app, las imágenes locales y guarda
    en caché las imágenes remotas de free-exercise-db al verlas.
    Al publicar cambios en GitHub Pages, incrementa CACHE_NAME.
    ========================================================== */
 
-const CACHE_NAME = 'fitwin-cache-v3.9.18';
+const CACHE_NAME = 'fitwin-cache-v4.0.0';
 const ASSETS_CACHE = 'fitwin-assets-v2';
 const EX_IMG_CACHE = 'fitwin-ex-img-v1';
 

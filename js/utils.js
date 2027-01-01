@@ -387,7 +387,29 @@ export function calcNutritionPlan({ weightKg, heightCm, age, sex, activity, goal
 }
 
 
-// -------------------- Toast --------------------
+// -------------------- Toast (integrado en #floating-stack y compatible con <dialog> Top Layer) --------------------
+
+function restoreToastToFloatingStack(toastEl) {
+  if (!toastEl) return;
+  const stackEl = document.getElementById('floating-stack');
+  toastEl.classList.remove('is-in-dialog');
+  if (stackEl && toastEl.parentElement !== stackEl) {
+    stackEl.appendChild(toastEl);
+  }
+}
+
+function syncToastParentLayer() {
+  const toastEl = document.getElementById('toast');
+  if (!toastEl) return;
+  const openDialogs = document.querySelectorAll('dialog[open]');
+  const topDialog = openDialogs.length > 0 ? openDialogs[openDialogs.length - 1] : null;
+  if (topDialog && !toastEl.hidden) {
+    if (toastEl.parentElement !== topDialog) topDialog.appendChild(toastEl);
+    toastEl.classList.add('is-in-dialog');
+  } else {
+    restoreToastToFloatingStack(toastEl);
+  }
+}
 
 export function showToast(message, isError = false) {
   const toastEl = document.getElementById('toast');
@@ -395,9 +417,11 @@ export function showToast(message, isError = false) {
   toastEl.textContent = message;
   toastEl.classList.toggle('is-error', isError);
   toastEl.hidden = false;
+  syncToastParentLayer();
   clearTimeout(toastTimeout);
   toastTimeout = setTimeout(() => {
     toastEl.hidden = true;
+    restoreToastToFloatingStack(toastEl);
   }, 2800);
 }
 
@@ -405,6 +429,7 @@ export function showToast(message, isError = false) {
 let lockedScrollY = 0;
 
 export function syncModalScrollLock() {
+  syncToastParentLayer();
   const openCount = document.querySelectorAll('dialog[open]').length;
   if (openCount > 0) {
     if (!document.body.classList.contains('modal-open')) {

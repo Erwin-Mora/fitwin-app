@@ -1,10 +1,11 @@
-/* FITWIN v3.9.0 - css/components.css */
+/* FITWIN v4.0.0 - css/components.css */
 /* ---------- Tarjetas ---------- */
 .card {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 15px;
+  box-shadow: var(--card-shadow);
+  padding: 16px;
   min-width: 0;
 }
 
@@ -129,6 +130,11 @@
 .btn-primary {
   background: var(--accent);
   color: var(--accent-text);
+  box-shadow: 0 6px 18px rgba(200, 245, 59, 0.16);
+}
+
+[data-theme="light"] .btn-primary {
+  box-shadow: 0 4px 12px rgba(132, 204, 22, 0.22);
 }
 
 .btn-primary:hover {
@@ -138,6 +144,7 @@
 .btn-secondary {
   background: var(--surface);
   color: var(--text);
+  border-color: var(--border);
 }
 
 .btn-secondary:hover {
@@ -206,10 +213,11 @@
 .segmented {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  background: var(--surface);
-  border-radius: var(--radius-sm);
-  padding: 3px;
-  gap: 2px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 4px;
+  gap: 4px;
   margin-top: 10px;
 }
 
@@ -224,20 +232,28 @@
 }
 
 .seg-btn {
-  border: none;
+  border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
-  border-radius: 9px;
-  font-size: 0.78rem;
+  border-radius: 10px;
+  font-size: 0.84rem;
   font-weight: 700;
-  min-height: 38px;
+  min-height: 40px;
   padding: 4px 6px;
   white-space: nowrap;
-  transition: background 0.14s ease, color 0.14s ease;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
 }
 
+/* Segmento activo: relleno lima suave + texto lima (maqueta Progreso) */
 .seg-btn.is-active {
+  background: rgba(200, 245, 59, 0.16);
+  border-color: rgba(200, 245, 59, 0.22);
+  color: var(--accent-fg);
+}
+
+[data-theme="light"] .seg-btn.is-active {
   background: var(--accent);
+  border-color: transparent;
   color: var(--accent-text);
 }
 
@@ -246,7 +262,7 @@
   width: 100%;
   min-width: 0;
   background: var(--surface);
-  border: 1px solid transparent;
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 10px 12px;
   font-size: 0.92rem;
@@ -262,6 +278,7 @@
 .input:focus {
   outline: none;
   border-color: var(--accent-fg);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .textarea {
@@ -534,7 +551,8 @@ dialog.modal {
 
 .modal::backdrop {
   background: var(--backdrop);
-  backdrop-filter: blur(4px);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   touch-action: none;
 }
 
@@ -554,20 +572,21 @@ dialog.modal {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 13px 15px;
+  padding: 15px 16px 13px;
   border-bottom: 1px solid var(--border);
 }
 
 .modal-title {
   margin: 0;
-  font-size: 1rem;
-  font-weight: 700;
+  font-size: 1.04rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
 }
 
 .modal-body {
   flex: 1;
   min-height: 0;
-  padding: 14px 15px;
+  padding: 15px 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
@@ -673,34 +692,60 @@ dialog.modal {
   font-size: 0.84rem;
 }
 
-/* ---------- Toast ---------- */
+/* ---------- Toast (v4.0.0: vive dentro de .floating-stack, sin solaparse) ---------- */
 .toast {
-  position: fixed;
-  top: calc(var(--header-h) + env(safe-area-inset-top) + 10px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 120;
-  background: var(--surface);
-  border: 1px solid var(--accent-fg);
+  position: relative;
+  align-self: center;
+  z-index: 1;
+  background: var(--card);
+  border: 1px solid var(--border-strong);
   color: var(--text);
-  padding: 10px 16px;
+  padding: 10px 16px 10px 14px;
   border-radius: 999px;
   font-size: 0.82rem;
   font-weight: 700;
   box-shadow: var(--shadow);
-  max-width: calc(100% - 24px);
+  max-width: 100%;
   text-align: center;
-  animation: toastIn 0.18s ease-out;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  animation: toastIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.toast::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #C8F53B;
+  box-shadow: 0 0 8px rgba(200, 245, 59, 0.7);
+  flex-shrink: 0;
 }
 
 .toast.is-error {
   border-color: var(--danger);
 }
 
+.toast.is-error::before {
+  background: var(--danger);
+  box-shadow: none;
+}
+
+.toast.is-in-dialog {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 18px);
+  transform: translateX(-50%);
+  z-index: 20;
+  max-width: min(calc(100vw - 28px), 360px);
+  animation: none;
+}
+
 @keyframes toastIn {
   from {
     opacity: 0;
-    transform: translate(-50%, -8px);
+    transform: translateY(8px) scale(0.98);
   }
   to {
     opacity: 1;
@@ -1316,23 +1361,21 @@ dialog:focus-visible {
   border-color: var(--accent-fg);
 }
 
-/* ---------- v3.9.6: Mini-barra flotante de descanso, selector de sonido y 1RM ---------- */
+/* ---------- Mini-barras flotantes Descanso / Cardio (v4.0.0: apiladas en .floating-stack) ---------- */
 .floating-rest-pill {
-  position: fixed;
-  left: 50%;
-  top: calc(var(--header-h) + env(safe-area-inset-top) + 8px);
-  transform: translateX(-50%);
-  width: min(calc(100% - 28px), 360px);
-  background: #16181A;
-  border: 1px solid rgba(200, 245, 59, 0.55);
+  position: relative;
+  width: 100%;
+  background: var(--card);
+  border: 1px solid rgba(200, 245, 59, 0.45);
   border-radius: 999px;
-  padding: 6px 8px 6px 14px;
+  padding: 5px 6px 5px 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
-  z-index: 45;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+  z-index: 2;
+  animation: toastIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .floating-rest-pill[hidden] {
@@ -1397,8 +1440,8 @@ dialog:focus-visible {
 }
 
 .floating-rest-icon-btn {
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
   border-radius: 999px;
   border: 1px solid var(--border-strong);
   background: var(--surface);
@@ -1431,8 +1474,9 @@ dialog:focus-visible {
   box-shadow: none;
 }
 
+/* El orden lo resuelve la pila flexible: sin desplazamientos manuales */
 .floating-cardio-pill.is-stacked {
-  top: calc(var(--header-h) + env(safe-area-inset-top) + 60px);
+  top: auto;
 }
 
 .timer-sound-row {

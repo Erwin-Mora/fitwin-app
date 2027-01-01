@@ -1,4 +1,4 @@
-/* FITWIN v3.9.0 - css/views.css */
+/* FITWIN v4.0.0 - css/views.css */
 /* ---------- 1. INICIO (DASHBOARD) ---------- */
 .home-hero {
   background: transparent;
@@ -6260,3 +6260,1011 @@
 }
 
 
+
+
+/* ==========================================================================
+   v4.0.0 — REDISEÑO "LIMA ATLÉTICO" (capa final de vistas)
+   Inicio · Hidratación · Progreso (mapa corporal) · Nutrición · pulidos
+   ========================================================================== */
+
+/* ---------- Inicio: cabecera, KPIs y tarjetas ---------- */
+.home-date {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+}
+
+.home-greeting {
+  font-size: 1.6rem;
+}
+
+.home-kpi-strip {
+  gap: 8px;
+}
+
+.kpi-mini-card {
+  border-radius: 16px;
+  min-height: 84px;
+  padding: 11px 4px 9px;
+  gap: 5px;
+  box-shadow: var(--card-shadow);
+}
+
+.kpi-mini-icon,
+.kpi-mini-icon.icon-amber,
+.kpi-mini-icon.icon-purple,
+.kpi-mini-icon.icon-blue {
+  background: transparent;
+  width: 22px;
+  height: 22px;
+}
+
+.kpi-mini-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.kpi-mini-value {
+  font-size: 1.22rem;
+  letter-spacing: -0.02em;
+}
+
+.kpi-mini-label {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
+.home-filter-bar {
+  gap: 6px;
+}
+
+.home-filter-pill {
+  border: 1px solid var(--border-strong);
+  background: var(--card);
+  min-height: 36px;
+}
+
+.home-filter-pill.is-active {
+  border-color: transparent;
+}
+
+/* Tarjeta destacada TU SESIÓN DE HOY */
+.home-session-card {
+  gap: 10px;
+  padding: 16px;
+}
+
+.home-session-card .home-widget-eyebrow {
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+}
+
+.home-session-card .card-row-header {
+  margin-bottom: 0;
+}
+
+.home-session-title {
+  font-size: 1.1rem;
+  letter-spacing: -0.015em;
+}
+
+#home-session-badge {
+  background: var(--accent-soft);
+  color: var(--accent-fg);
+  border: 1px solid var(--accent-line);
+}
+
+#home-session-badge.is-progress {
+  background: var(--accent-soft);
+  color: var(--accent-fg);
+}
+
+.home-session-muscles .tag {
+  border-radius: 7px;
+  padding: 3px 9px;
+  font-size: 0.7rem;
+}
+
+#btn-home-start-session {
+  min-height: 48px;
+  font-size: 0.9rem;
+  border-radius: 12px;
+  margin-top: 2px;
+}
+
+/* Progreso diario */
+.card-ring {
+  gap: 16px;
+}
+
+#home-progress-card .ring-wrap {
+  width: 96px;
+  height: 96px;
+}
+
+#home-progress-card .ring-fill {
+  filter: drop-shadow(0 0 5px rgba(200, 245, 59, 0.35));
+}
+
+[data-theme="light"] #home-progress-card .ring-fill {
+  filter: none;
+}
+
+.ring-pct {
+  color: var(--accent-fg);
+}
+
+/* ---------- Hidratación: modo compacto (Todo) y modo detalle (filtro Hidratación) ---------- */
+.home-water-card {
+  gap: 12px;
+}
+
+.home-water-card .water-expanded-only {
+  display: none;
+}
+
+.home-water-card.is-expanded .water-expanded-only {
+  display: flex;
+}
+
+.home-water-card.is-expanded .water-compact-only {
+  display: none;
+}
+
+.home-water-card .water-btn-icon {
+  display: none;
+}
+
+.water-track {
+  height: 7px;
+}
+
+.water-progress-fill {
+  background: linear-gradient(90deg, #0284C7, #38BDF8);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+}
+
+.home-water-card:not(.is-expanded) .water-btn-lbl {
+  display: none;
+}
+
+.home-water-card:not(.is-expanded) .water-container-btn {
+  min-height: 44px;
+}
+
+.water-detail-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--blue);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  min-height: 40px;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  padding: 0 8px;
+}
+
+/* Anillo de fluido 3D */
+.water-hero {
+  justify-content: center;
+  padding: 4px 0 0;
+}
+
+.water-orb {
+  --water-pct: 0;
+  position: relative;
+  width: min(60vw, 224px);
+  aspect-ratio: 1;
+}
+
+.water-orb-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  overflow: visible;
+}
+
+.water-orb-track {
+  fill: none;
+  stroke: var(--ring-track);
+  stroke-width: 7;
+}
+
+.water-orb-progress {
+  fill: none;
+  stroke: url(#fw-water-ring-grad);
+  stroke-width: 7;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.6));
+}
+
+.water-orb-globe {
+  position: absolute;
+  inset: 15px;
+  border-radius: 50%;
+  overflow: hidden;
+  isolation: isolate;
+  background: radial-gradient(circle at 36% 28%, rgba(125, 211, 252, 0.18), rgba(8, 47, 73, 0.6) 58%, rgba(3, 17, 29, 0.95) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(125, 211, 252, 0.2),
+    inset 0 14px 30px rgba(0, 0, 0, 0.45),
+    inset 0 -20px 40px rgba(14, 165, 233, 0.22),
+    0 0 44px rgba(56, 189, 248, 0.14);
+}
+
+[data-theme="light"] .water-orb-globe {
+  background: radial-gradient(circle at 36% 28%, #FFFFFF, #E0F2FE 55%, #BAE6FD 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(2, 132, 199, 0.18),
+    inset 0 -16px 30px rgba(14, 165, 233, 0.18),
+    0 10px 30px rgba(2, 132, 199, 0.14);
+}
+
+.water-orb-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(5% + var(--water-pct) * 0.95%);
+  background: linear-gradient(180deg, #38BDF8 0%, #0EA5E9 40%, #0369A1 100%);
+  transition: height 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 1;
+}
+
+.water-wave {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% - 1px);
+  width: 200%;
+  height: 16px;
+  display: block;
+  animation: fwWaveShift 6s linear infinite;
+}
+
+.water-wave path {
+  fill: #38BDF8;
+}
+
+.water-wave.wave-back {
+  height: 20px;
+  opacity: 0.45;
+  animation-duration: 9s;
+  animation-direction: reverse;
+}
+
+.water-wave.wave-back path {
+  fill: #7DD3FC;
+}
+
+@keyframes fwWaveShift {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.water-bubble {
+  position: absolute;
+  bottom: 6%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.12);
+  animation: fwBubbleUp 5.5s ease-in infinite;
+  z-index: 2;
+  opacity: 0;
+}
+
+.water-bubble.b1 { left: 30%; animation-delay: 0.4s; }
+.water-bubble.b2 { left: 62%; width: 4px; height: 4px; animation-delay: 2.1s; animation-duration: 6.5s; }
+.water-bubble.b3 { left: 48%; width: 8px; height: 8px; animation-delay: 3.6s; animation-duration: 7s; }
+
+@keyframes fwBubbleUp {
+  0% { transform: translateY(0); opacity: 0; }
+  15% { opacity: 0.9; }
+  100% { transform: translateY(calc(var(--water-pct) * -1.2px - 20px)); opacity: 0; }
+}
+
+.water-orb-shine {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse 42% 26% at 32% 20%, rgba(255, 255, 255, 0.3), transparent 70%),
+    radial-gradient(ellipse 70% 30% at 50% 110%, rgba(56, 189, 248, 0.25), transparent 70%);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.water-orb-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  z-index: 4;
+  color: #FFFFFF;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+[data-theme="light"] .water-orb-center {
+  color: #0B2A40;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.water-orb-main {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+}
+
+.water-orb-main strong {
+  font-size: 2.35rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.water-orb-main span {
+  font-size: 1rem;
+  font-weight: 700;
+  opacity: 0.82;
+}
+
+.water-orb-pct {
+  font-size: 0.76rem;
+  font-weight: 700;
+  margin-top: 2px;
+  opacity: 0.92;
+}
+
+.water-orb-left {
+  font-size: 0.72rem;
+  font-weight: 600;
+  opacity: 0.78;
+}
+
+.water-meta-chip {
+  appearance: none;
+  align-self: center;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.water-meta-chip strong {
+  color: var(--text);
+}
+
+.water-section-label {
+  font-size: 0.92rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  margin-top: 2px;
+}
+
+/* Botones de toma rápida */
+.water-compact-actions {
+  gap: 8px;
+}
+
+.water-container-btn {
+  border-radius: 14px;
+}
+
+.home-water-card.is-expanded .water-container-btn {
+  min-height: 104px;
+  padding: 12px 4px 10px;
+  gap: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.home-water-card.is-expanded .water-btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  color: var(--blue);
+  margin-bottom: 2px;
+}
+
+.home-water-card.is-expanded .water-container-btn.is-other .water-btn-icon {
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  width: 34px;
+  height: 34px;
+  color: var(--text-secondary);
+}
+
+.home-water-card.is-expanded .water-btn-amt {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.home-water-card.is-expanded .water-btn-lbl {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
+.water-undo-bar-btn {
+  border-radius: 999px;
+  align-self: center;
+}
+
+/* Tarjeta inferior: gráfica semanal + historial con hora exacta */
+.water-insights {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 12px;
+}
+
+.home-water-card.is-expanded .water-insights {
+  display: grid;
+}
+
+.water-insights .water-7d-section,
+.water-insights .water-log-section {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+
+.water-insights .water-log-section {
+  border-left: 1px solid var(--border);
+  padding-left: 10px;
+}
+
+.water-insights .water-sub-head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  margin-bottom: 8px;
+}
+
+.water-insights .water-sub-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.water-insights .water-sub-meta {
+  font-size: 0.64rem;
+}
+
+.water-insights .water-7d-grid {
+  gap: 4px;
+}
+
+.water-insights .water-7d-val {
+  display: none;
+}
+
+.water-insights .water-7d-bar-track {
+  height: 64px;
+  border-radius: 5px;
+}
+
+.water-insights .water-7d-bar-fill {
+  background: linear-gradient(180deg, #7DD3FC, #0284C7);
+  border-radius: 5px;
+  opacity: 0.55;
+}
+
+.water-insights .water-7d-col.is-today .water-7d-bar-fill,
+.water-insights .water-7d-col.is-met .water-7d-bar-fill {
+  opacity: 1;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+}
+
+.water-insights .water-log-list {
+  max-height: 110px;
+  overflow-y: auto;
+  gap: 5px;
+}
+
+.water-insights .water-log-item {
+  display: grid;
+  grid-template-columns: 13px auto minmax(0, 1fr);
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+}
+
+.water-log-clock {
+  color: var(--blue);
+  display: inline-flex;
+}
+
+.water-insights .water-log-time {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.water-insights .water-log-detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .water-wave,
+  .water-bubble {
+    animation: none !important;
+  }
+}
+
+/* ---------- Nutrición: anillo principal + 3 anillos de macros ---------- */
+.nutri-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.ring-wrap.nutri-ring {
+  width: 100%;
+  max-width: 172px;
+  height: auto;
+  aspect-ratio: 1;
+  margin: 0 auto;
+}
+
+.nutri-ring .ring-track,
+.nutri-ring .ring-fill {
+  stroke-width: 9;
+}
+
+.nutri-ring .ring-fill {
+  filter: drop-shadow(0 0 6px rgba(200, 245, 59, 0.4));
+}
+
+[data-theme="light"] .nutri-ring .ring-fill {
+  filter: none;
+}
+
+.nutri-ring-center {
+  inset: 14%;
+  gap: 1px;
+}
+
+.nutri-remaining {
+  font-size: 1.95rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.nutri-remaining-lbl {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.nutri-ring-meta {
+  font-size: 0.6rem;
+  color: var(--text-muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.nutri-macros {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.nutri-macro {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.nutri-macro-ring {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+}
+
+.nutri-macro-ring svg.macro-ring-svg {
+  width: 46px;
+  height: 46px;
+}
+
+.nutri-macro-ring .macro-ring-track {
+  stroke-width: 5;
+}
+
+.nutri-macro-ring .macro-ring-fill {
+  stroke-width: 5;
+  transition: stroke-dashoffset 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nutri-macro-icon {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nutri-macro.is-protein { --macro-c: #8B7CF6; }
+.nutri-macro.is-carbs { --macro-c: #FB923C; }
+.nutri-macro.is-fat { --macro-c: #FBBF24; }
+
+[data-theme="light"] .nutri-macro.is-protein { --macro-c: #7C3AED; }
+[data-theme="light"] .nutri-macro.is-carbs { --macro-c: #EA580C; }
+[data-theme="light"] .nutri-macro.is-fat { --macro-c: #D97706; }
+
+.nutri-macro .macro-ring-fill {
+  stroke: var(--macro-c);
+}
+
+.nutri-macro-icon {
+  color: var(--macro-c);
+}
+
+.nutri-macro-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.nutri-macro-label {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.nutri-macro-label em {
+  font-style: normal;
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: var(--macro-c);
+  font-variant-numeric: tabular-nums;
+}
+
+.nutri-macro-copy strong {
+  font-size: 0.95rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  letter-spacing: -0.01em;
+}
+
+.nutri-macro-copy .macro-ring-sub {
+  font-size: 0.64rem;
+  color: var(--text-muted);
+}
+
+.nutri-hero-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.nutri-hero-foot .kcal-pct-label {
+  color: var(--text-secondary);
+  font-weight: 700;
+}
+
+.nutri-hero-foot .kcal-status {
+  margin: 0;
+  font-size: 0.74rem;
+}
+
+/* Botón + Registrar alimento elegante (superficie + ícono lima) */
+.btn.nutr-register-cta {
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--card-shadow);
+  min-height: 52px;
+  font-size: 0.94rem;
+  border-radius: 14px;
+}
+
+.btn.nutr-register-cta svg {
+  color: var(--accent-fg);
+}
+
+.btn.nutr-register-cta:hover {
+  background: var(--surface);
+}
+
+/* Tarjetas de comidas del día */
+.meal-slot-group {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+  padding: 14px 16px 6px;
+}
+
+.meal-slot-group + .meal-slot-group {
+  margin-top: 12px;
+}
+
+.meal-slot-group-head {
+  margin-bottom: 4px;
+}
+
+.meal-slot-group-title {
+  font-size: 0.96rem;
+  font-weight: 800;
+}
+
+.meal-slot-group .meal-card {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 10px 0;
+  margin: 0;
+}
+
+.meal-slot-group .meal-card + .meal-card {
+  border-top: 1px solid var(--border);
+}
+
+.meal-slot-group .meal-name {
+  font-weight: 600;
+}
+
+/* ---------- Progreso: mapa corporal interactivo ---------- */
+.recovery-map-toolbar {
+  display: flex;
+  justify-content: center;
+  margin: 2px 0 4px;
+}
+
+.recovery-map-toolbar .mini-segmented {
+  margin: 0;
+}
+
+.recovery-map {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.recovery-map svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.body-base {
+  fill: var(--body-base);
+}
+
+.body-head {
+  fill: var(--body-base);
+}
+
+.body-muscle {
+  cursor: pointer;
+  stroke: rgba(0, 0, 0, 0.35);
+  stroke-width: 0.8;
+  transition: opacity 0.2s ease, filter 0.2s ease;
+}
+
+[data-theme="light"] .body-muscle {
+  stroke: rgba(255, 255, 255, 0.9);
+}
+
+.body-muscle.is-ready { fill: var(--rec-ready); fill-opacity: 0.82; }
+.body-muscle.is-mid { fill: var(--rec-mid); fill-opacity: 0.88; }
+.body-muscle.is-low { fill: var(--rec-low); fill-opacity: 0.9; }
+
+.recovery-map.has-selection .body-muscle:not(.is-selected) {
+  opacity: 0.45;
+}
+
+.body-muscle.is-selected {
+  filter: drop-shadow(0 0 5px currentColor);
+  stroke: #FFFFFF;
+  stroke-width: 1.2;
+}
+
+.body-muscle.is-ready.is-selected { color: var(--rec-ready); }
+.body-muscle.is-mid.is-selected { color: var(--rec-mid); }
+.body-muscle.is-low.is-selected { color: var(--rec-low); }
+
+.body-label {
+  cursor: pointer;
+}
+
+.body-label rect {
+  fill: var(--card);
+  stroke-width: 1;
+}
+
+.body-label text {
+  font-size: 10.5px;
+  font-weight: 600;
+  fill: var(--text);
+  font-family: var(--font);
+}
+
+.body-label .body-label-pct {
+  font-weight: 800;
+}
+
+.body-label.is-ready rect { stroke: var(--accent-line); fill: rgba(200, 245, 59, 0.08); }
+.body-label.is-mid rect { stroke: rgba(245, 158, 11, 0.5); fill: rgba(245, 158, 11, 0.08); }
+.body-label.is-low rect { stroke: rgba(248, 113, 113, 0.55); fill: rgba(248, 113, 113, 0.08); }
+
+.body-label.is-ready .body-label-pct { fill: var(--rec-ready); }
+.body-label.is-mid .body-label-pct { fill: var(--rec-mid); }
+.body-label.is-low .body-label-pct { fill: var(--rec-low); }
+
+[data-theme="light"] .body-label.is-ready .body-label-pct { fill: #4D7C0F; }
+[data-theme="light"] .body-label.is-mid .body-label-pct { fill: #B45309; }
+[data-theme="light"] .body-label.is-low .body-label-pct { fill: #B91C1C; }
+
+.body-label.is-selected rect {
+  stroke-width: 1.6;
+}
+
+.recovery-tile {
+  cursor: pointer;
+}
+
+.recovery-tile.is-selected {
+  border-color: var(--accent-fg);
+  box-shadow: 0 0 0 1px var(--accent-line);
+}
+
+.body-leader {
+  stroke-width: 1;
+  fill: none;
+  pointer-events: none;
+}
+
+.body-leader.is-ready { stroke: var(--rec-ready); opacity: 0.6; }
+.body-leader.is-mid { stroke: var(--rec-mid); opacity: 0.7; }
+.body-leader.is-low { stroke: var(--rec-low); opacity: 0.7; }
+
+.body-anchor {
+  pointer-events: none;
+}
+
+.body-anchor.is-ready { fill: var(--rec-ready); }
+.body-anchor.is-mid { fill: var(--rec-mid); }
+.body-anchor.is-low { fill: var(--rec-low); }
+
+.recovery-map-detail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  margin-top: 6px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+
+.recovery-map-detail strong {
+  font-size: 0.86rem;
+}
+
+.recovery-map-detail .rmd-pct {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.recovery-map-detail .rmd-pct.is-ready { color: var(--accent-fg); }
+.recovery-map-detail .rmd-pct.is-mid { color: var(--rec-mid); }
+.recovery-map-detail .rmd-pct.is-low { color: var(--rec-low); }
+
+.recovery-map-legend {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 8px;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  flex-wrap: wrap;
+}
+
+.recovery-map-legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 5px;
+  vertical-align: 0;
+}
+
+.recovery-map-legend .lg-ready { background: var(--rec-ready); }
+.recovery-map-legend .lg-mid { background: var(--rec-mid); }
+.recovery-map-legend .lg-low { background: var(--rec-low); }
+
+.recovery-card #recovery-list {
+  margin-top: 10px;
+}
+
+/* Evolución de fuerza: curva suave con glow lima */
+.chart-card .chart-svg .fw-line-glow {
+  filter: url(#fw-line-glow);
+}
+
+.pr-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+/* Barra inferior de Entreno alineada con la navegación minimal */
+.save-session-bar {
+  border-top-color: var(--border);
+}
+
+/* Título de secciones con más aire */
+.section-top-bar {
+  margin-bottom: 2px;
+}

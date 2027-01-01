@@ -1,4 +1,4 @@
-/* FITWIN v3.9.0 - js/charts.js (Capa 4: gráficas SVG de fuerza/unilateral, energía semanal y dashboard) */
+/* FITWIN v4.0.0 - js/charts.js (Capa 4: gráficas SVG con curvas suaves y glow Lima Atlético, energía semanal y dashboard) */
 import { LB_PER_KG, WEEKDAYS_MON_SHORT } from './constants.js';
 import {
   toLocalISODate, parseISODate, getMondayWeekDates, formatDateLong, formatDateMedium,
@@ -152,6 +152,61 @@ function computeCleanYAxis(values, segments = 3) {
   return { minVal, maxVal, ticks };
 }
 
+function buildSmoothSvgPath(pts, xKey = 'x', yKey = 'y') {
+  const n = Array.isArray(pts) ? pts.length : 0;
+  if (n === 0) return '';
+  if (n === 1) return `M ${pts[0][xKey].toFixed(1)} ${pts[0][yKey].toFixed(1)}`;
+  if (n === 2) {
+    return `M ${pts[0][xKey].toFixed(1)} ${pts[0][yKey].toFixed(1)} L ${pts[1][xKey].toFixed(1)} ${pts[1][yKey].toFixed(1)}`;
+  }
+
+  // Spline cúbico monótono de Fritsch-Carlson (curva suave sin sobreimpulsos artificiales)
+  const xs = pts.map((p) => p[xKey]);
+  const ys = pts.map((p) => p[yKey]);
+  const dxs = [];
+  const ms = [];
+  for (let i = 0; i < n - 1; i++) {
+    const dx = Math.max(0.001, xs[i + 1] - xs[i]);
+    dxs.push(dx);
+    ms.push((ys[i + 1] - ys[i]) / dx);
+  }
+
+  const ts = new Array(n).fill(0);
+  ts[0] = ms[0];
+  ts[n - 1] = ms[n - 2];
+  for (let i = 1; i < n - 1; i++) {
+    if (ms[i - 1] * ms[i] <= 0) ts[i] = 0;
+    else ts[i] = (ms[i - 1] + ms[i]) / 2;
+  }
+
+  for (let i = 0; i < n - 1; i++) {
+    if (Math.abs(ms[i]) < 1e-6) {
+      ts[i] = 0;
+      ts[i + 1] = 0;
+    } else {
+      const a = ts[i] / ms[i];
+      const b = ts[i + 1] / ms[i];
+      const h = Math.hypot(a, b);
+      if (h > 3) {
+        const s = 3 / h;
+        ts[i] = s * a * ms[i];
+        ts[i + 1] = s * b * ms[i];
+      }
+    }
+  }
+
+  let d = `M ${xs[0].toFixed(1)} ${ys[0].toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const dx = dxs[i];
+    const cp1x = xs[i] + dx / 3;
+    const cp1y = ys[i] + (ts[i] * dx) / 3;
+    const cp2x = xs[i + 1] - dx / 3;
+    const cp2y = ys[i + 1] - (ts[i + 1] * dx) / 3;
+    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${xs[i + 1].toFixed(1)} ${ys[i + 1].toFixed(1)}`;
+  }
+  return d;
+}
+
 export function renderProgressChart(points, isUnilateralMode = false) {
   const chartEl = document.getElementById('chart');
   const kpiEl = document.getElementById('chart-kpi');
@@ -287,8 +342,8 @@ export function renderProgressChart(points, isUnilateralMode = false) {
       p
     }));
 
-    const pathL = coords.map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.yL.toFixed(1)}`).join(' ');
-    const pathR = coords.map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.yR.toFixed(1)}`).join(' ');
+    const pathL = buildSmoothSvgPath(coords, 'x', 'yL');
+    const pathR = buildSmoothSvgPath(coords, 'x', 'yR');
     const areaL = coords.length > 1
       ? `${pathL} L ${coords[coords.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${coords[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
       : '';
@@ -325,8 +380,15 @@ export function renderProgressChart(points, isUnilateralMode = false) {
     chartEl.innerHTML = `
       <svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfica unilateral de progreso">
         <defs>
+          <filter id="fw-line-glow" x="-15%" y="-25%" width="130%" height="150%">
+            <feGaussianBlur stdDeviation="3" result="blur"></feGaussianBlur>
+            <feMerge>
+              <feMergeNode in="blur"></feMergeNode>
+              <feMergeNode in="SourceGraphic"></feMergeNode>
+            </feMerge>
+          </filter>
           <linearGradient id="fw-area-left" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#C8F53B" stop-opacity="${sideMode === 'both' ? '0.13' : '0.26'}"></stop>
+            <stop offset="0%" stop-color="#C8F53B" stop-opacity="${sideMode === 'both' ? '0.16' : '0.28'}"></stop>
             <stop offset="100%" stop-color="#C8F53B" stop-opacity="0.01"></stop>
           </linearGradient>
           <linearGradient id="fw-area-right" x1="0" y1="0" x2="0" y2="1">
@@ -337,7 +399,7 @@ export function renderProgressChart(points, isUnilateralMode = false) {
         ${gridSvg}
         ${showLeft && areaL ? `<path d="${areaL}" fill="url(#fw-area-left)"></path>` : ''}
         ${showRight && sideMode === 'right' && areaR ? `<path d="${areaR}" fill="url(#fw-area-right)"></path>` : ''}
-        ${showLeft && coords.length > 1 ? `<path d="${pathL}" fill="none" stroke="#C8F53B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path>` : ''}
+        ${showLeft && coords.length > 1 ? `<path class="fw-line-glow" d="${pathL}" fill="none" stroke="#C8F53B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"></path>` : ''}
         ${showRight && coords.length > 1 ? `<path d="${pathR}" fill="none" stroke="#38BDF8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path>` : ''}
         ${xLabelsSvg}
         ${dotsLeftSvg}
@@ -519,7 +581,7 @@ export function renderProgressChart(points, isUnilateralMode = false) {
   });
 
   const coords = points.map((p, i) => ({ x: xAt(i), y: yAt(vals[i]), v: vals[i], p }));
-  const linePath = coords.map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(' ');
+  const linePath = buildSmoothSvgPath(coords, 'x', 'y');
   const areaPath = coords.length > 1
     ? `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${coords[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
     : '';
@@ -540,7 +602,7 @@ export function renderProgressChart(points, isUnilateralMode = false) {
       cy="${c.y.toFixed(1)}"
       r="4"
       fill="var(--card)"
-      stroke="var(--text-secondary)"
+      stroke="#C8F53B"
       stroke-width="2"
       data-idx="${i}"
     ></circle>
@@ -557,14 +619,21 @@ export function renderProgressChart(points, isUnilateralMode = false) {
   chartEl.innerHTML = `
     <svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfica histórica de progreso">
       <defs>
+        <filter id="fw-line-glow" x="-15%" y="-25%" width="130%" height="150%">
+          <feGaussianBlur stdDeviation="3.2" result="blur"></feGaussianBlur>
+          <feMerge>
+            <feMergeNode in="blur"></feMergeNode>
+            <feMergeNode in="SourceGraphic"></feMergeNode>
+          </feMerge>
+        </filter>
         <linearGradient id="fw-area-grad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#C8F53B" stop-opacity="0.28"></stop>
+          <stop offset="0%" stop-color="#C8F53B" stop-opacity="0.3"></stop>
           <stop offset="100%" stop-color="#C8F53B" stop-opacity="0.01"></stop>
         </linearGradient>
       </defs>
       ${gridSvg}
       ${areaPath ? `<path d="${areaPath}" fill="url(#fw-area-grad)"></path>` : ''}
-      ${coords.length > 1 ? `<path d="${linePath}" fill="none" stroke="#C8F53B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path>` : ''}
+      ${coords.length > 1 ? `<path class="fw-line-glow" d="${linePath}" fill="none" stroke="#C8F53B" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round"></path>` : ''}
       ${xLabelsSvg}
       ${dotsSvg}
       <line id="chart-active-guide" x1="0" y1="0" x2="0" y2="${plotBottom}" stroke="#C8F53B" stroke-opacity="0.6" stroke-dasharray="3 3" stroke-width="1.25"></line>
@@ -883,7 +952,7 @@ export function renderWeeklyEnergyCard() {
     const pillY = Math.max(2, yGoal - 12);
     goalLineSvg = `
       <line x1="${padL}" y1="${yGoal.toFixed(1)}" x2="${W - padR}" y2="${yGoal.toFixed(1)}" stroke="#F59E0B" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.8"/>
-      <rect x="${pillX.toFixed(1)}" y="${pillY.toFixed(1)}" width="${pillW}" height="12" rx="4" fill="rgba(12,13,14,0.88)" stroke="rgba(245,158,11,0.45)" stroke-width="0.6"/>
+      <rect x="${pillX.toFixed(1)}" y="${pillY.toFixed(1)}" width="${pillW}" height="12" rx="4" fill="var(--card)" stroke="rgba(245,158,11,0.5)" stroke-width="0.7"/>
       <text x="${(pillX + pillW / 2).toFixed(1)}" y="${(pillY + 8.8).toFixed(1)}" text-anchor="middle" class="energy-goal-label">${labelText}</text>
     `;
   }

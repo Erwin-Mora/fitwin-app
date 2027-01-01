@@ -1,4 +1,4 @@
-/* FITWIN v3.9.18 - js/main.js (Capa 6: arranque, splash, navegación y conexión de módulos) */
+/* FITWIN v4.0.0 - js/main.js (Capa 6: arranque, splash, navegación Punto minimal y conexión de módulos) */
 import { DAILY_QUOTES, LAST_QUOTE_IDX_KEY, TIMER_SOUNDS } from './constants.js';
 import {
   saveCustomTimerAudio, getCustomTimerAudio, deleteCustomTimerAudio

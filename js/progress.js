@@ -1,4 +1,4 @@
-/* FITWIN v3.9.17 - js/progress.js (Capa 5: pestaña Progreso — fuerza, PRs, historial colapsable, rejilla muscular y fotos IndexedDB) */
+/* FITWIN v4.0.0 - js/progress.js (Capa 5: pestaña Progreso — fuerza, PRs, historial colapsable, mapa corporal interactivo Frente/Espalda y fotos IndexedDB) */
 import {
   HISTORY_PAGE_SIZE, LARGE_MUSCLES, RECOVERY_MUSCLE_KEYS, MUSCLE_LABELS, WEEKDAYS_SHORT_ES, MONTHS_SHORT_ES, icon
 } from './constants.js';
@@ -362,30 +362,142 @@ export function getSessionTimestampMs(ses) {
   return Math.min(d.getTime(), Date.now());
 }
 
+let activeRecoveryBodyView = 'front';
+let selectedRecoveryMuscleKey = '';
+
+const BODY_SILHOUETTE_BASE = `
+  <path class="body-head" d="M170 10 C179 10 184 17 184 26 C184 34 180 40 176 43 L176 50 L164 50 L164 43 C160 40 156 34 156 26 C156 17 161 10 170 10 Z"/>
+  <path class="body-base" d="M145 52 L195 52 L202 74 L192 126 L194 146 L170 154 L146 146 L148 126 L138 74 Z"/>
+  <path class="body-base" d="M142 56 L132 64 L123 94 L116 124 L110 135 L116 138 L122 127 L132 98 L141 74 Z"/>
+  <path class="body-base" d="M198 56 L208 64 L217 94 L224 124 L230 135 L224 138 L218 127 L208 98 L199 74 Z"/>
+  <path class="body-base" d="M147 142 L168 150 L164 202 L161 252 L153 263 L145 261 L151 249 L148 202 Z"/>
+  <path class="body-base" d="M193 142 L172 150 L176 202 L179 252 L187 263 L195 261 L189 249 L192 202 Z"/>
+`;
+
+const BODY_VIEWS_DATA = {
+  front: {
+    muscles: [
+      { key: 'trapecio', paths: ['M163 46 L146 54 L156 58 L165 51 Z', 'M177 46 L194 54 L184 58 L175 51 Z'] },
+      { key: 'hombros', paths: ['M145 54 C136 56 131 63 131 73 C134 76 139 75 143 70 L148 59 Z', 'M195 54 C204 56 209 63 209 73 C206 76 201 75 197 70 L192 59 Z'] },
+      { key: 'pecho', paths: ['M148 58 L169 59 L169 80 C161 82 151 80 145 73 Z', 'M192 58 L171 59 L171 80 C179 82 189 80 195 73 Z'] },
+      { key: 'biceps', paths: ['M132 75 L142 73 L136 96 L126 95 Z', 'M208 75 L198 73 L204 96 L214 95 Z'] },
+      { key: 'antebrazos', paths: ['M125 97 L135 98 L123 125 L116 123 Z', 'M215 97 L205 98 L217 125 L224 123 Z'] },
+      {
+        key: 'abdomen',
+        paths: [
+          'M159 83 L169 83 L169 95 L158 95 Z', 'M171 83 L181 83 L182 95 L171 95 Z',
+          'M158 97 L169 97 L169 109 L158 109 Z', 'M171 97 L182 97 L182 109 L171 109 Z',
+          'M159 111 L169 111 L169 128 L161 126 Z', 'M171 111 L181 111 L179 126 L171 128 Z',
+          'M146 77 L156 83 L156 121 L149 114 Z', 'M194 77 L184 83 L184 121 L191 114 Z'
+        ]
+      },
+      { key: 'cuadriceps', paths: ['M148 143 L167 149 L165 196 C158 200 150 197 147 188 C145 173 145 157 148 143 Z', 'M192 143 L173 149 L175 196 C182 200 190 197 193 188 C195 173 195 157 192 143 Z'] },
+      { key: 'pantorrillas', paths: ['M149 205 L163 205 C165 219 163 235 159 247 L152 247 C148 234 147 219 149 205 Z', 'M191 205 L177 205 C175 219 177 235 181 247 L188 247 C192 234 193 219 191 205 Z'] }
+    ],
+    callouts: [
+      { key: 'trapecio', shortLabel: 'Trapecio', side: 'left', y: 24, ax: 155, ay: 52 },
+      { key: 'pecho', shortLabel: 'Pecho', side: 'left', y: 70, ax: 156, ay: 69 },
+      { key: 'abdomen', shortLabel: 'Abdomen', side: 'left', y: 116, ax: 163, ay: 103 },
+      { key: 'cuadriceps', shortLabel: 'Cuádriceps', side: 'left', y: 172, ax: 156, ay: 170 },
+      { key: 'hombros', shortLabel: 'Hombros', side: 'right', y: 34, ax: 202, ay: 64 },
+      { key: 'biceps', shortLabel: 'Bíceps', side: 'right', y: 80, ax: 206, ay: 85 },
+      { key: 'antebrazos', shortLabel: 'Antebrazos', side: 'right', y: 126, ax: 215, ay: 111 },
+      { key: 'pantorrillas', shortLabel: 'Pantorrilla', side: 'right', y: 214, ax: 185, ay: 224 }
+    ]
+  },
+  back: {
+    muscles: [
+      { key: 'trapecio', paths: ['M170 44 L190 55 L179 78 L170 90 L161 78 L150 55 Z'] },
+      { key: 'hombros', paths: ['M146 54 C136 56 131 63 131 73 L143 72 L149 58 Z', 'M194 54 C204 56 209 63 209 73 L197 72 L191 58 Z'] },
+      { key: 'espalda', paths: ['M147 64 L160 79 L163 111 L150 107 L142 78 Z', 'M193 64 L180 79 L177 111 L190 107 L198 78 Z'] },
+      { key: 'triceps', paths: ['M132 74 L142 73 L136 97 L126 95 Z', 'M208 74 L198 73 L204 97 L214 95 Z'] },
+      { key: 'antebrazos', paths: ['M125 97 L135 98 L123 125 L116 123 Z', 'M215 97 L205 98 L217 125 L224 123 Z'] },
+      { key: 'lumbar', paths: ['M162 93 L169 93 L169 126 L157 123 Z', 'M178 93 L171 93 L171 126 L183 123 Z'] },
+      { key: 'gluteos', paths: ['M150 125 L169 128 L169 152 C158 154 148 148 147 137 Z', 'M190 125 L171 128 L171 152 C182 154 192 148 193 137 Z'] },
+      { key: 'isquiotibiales', paths: ['M148 154 L167 155 L164 198 L148 195 C146 181 146 167 148 154 Z', 'M192 154 L173 155 L176 198 L192 195 C194 181 194 167 192 154 Z'] },
+      { key: 'pantorrillas', paths: ['M149 204 L163 204 C166 218 164 234 159 248 L152 248 C147 234 147 218 149 204 Z', 'M191 204 L177 204 C174 218 176 234 181 248 L188 248 C193 234 193 218 191 204 Z'] }
+    ],
+    callouts: [
+      { key: 'trapecio', shortLabel: 'Trapecio', side: 'left', y: 24, ax: 162, ay: 58 },
+      { key: 'espalda', shortLabel: 'Espalda', side: 'left', y: 70, ax: 152, ay: 88 },
+      { key: 'lumbar', shortLabel: 'Lumbar', side: 'left', y: 114, ax: 164, ay: 112 },
+      { key: 'gluteos', shortLabel: 'Glúteos', side: 'left', y: 158, ax: 158, ay: 140 },
+      { key: 'hombros', shortLabel: 'Hombros', side: 'right', y: 24, ax: 202, ay: 64 },
+      { key: 'triceps', shortLabel: 'Tríceps', side: 'right', y: 68, ax: 206, ay: 85 },
+      { key: 'antebrazos', shortLabel: 'Antebrazos', side: 'right', y: 112, ax: 215, ay: 111 },
+      { key: 'isquiotibiales', shortLabel: 'Isquios', side: 'right', y: 166, ax: 184, ay: 175 },
+      { key: 'pantorrillas', shortLabel: 'Pantorrilla', side: 'right', y: 216, ax: 185, ay: 224 }
+    ]
+  }
+};
+
+function getRecoveryStateClass(pct) {
+  if (pct < 50) return 'is-low';
+  if (pct < 90) return 'is-mid';
+  return 'is-ready';
+}
+
+function formatElapsedWorkoutLabel(hoursElapsed) {
+  if (!Number.isFinite(hoursElapsed) || hoursElapsed < 0) return 'Sin fatiga reciente';
+  if (hoursElapsed < 1) return 'Hace menos de 1 hora';
+  if (hoursElapsed < 48) {
+    const h = Math.max(1, Math.round(hoursElapsed));
+    return `Hace ${h} ${h === 1 ? 'hora' : 'horas'}`;
+  }
+  const d = Math.max(2, Math.round(hoursElapsed / 24));
+  return `Hace ${d} días`;
+}
+
 export function renderMuscleRecoveryCard() {
   const listEl = document.getElementById('recovery-list');
+  const mapEl = document.getElementById('recovery-map');
+  const detailEl = document.getElementById('recovery-map-detail');
+  const subEl = document.getElementById('recovery-subtitle');
   const pillEl = document.getElementById('recovery-ready-pill');
   const toggleBtn = document.getElementById('btn-recovery-toggle');
-  if (!listEl) return;
+  if (!listEl && !mapEl) return;
 
   const nowMs = Date.now();
   const lastTsByMuscle = new Map();
+  let latestAnyWorkoutTs = 0;
   for (const ses of state.sessions) {
     const ts = getSessionTimestampMs(ses);
+    let hasSetsInSession = false;
     for (const en of ses.entries) {
       if (!en.sets || !en.sets.length) continue;
+      hasSetsInSession = true;
       const mKey = resolveEntryMuscleKey(en);
       if (!RECOVERY_MUSCLE_KEYS.includes(mKey)) continue;
       const prev = lastTsByMuscle.get(mKey) || 0;
       if (ts > prev) lastTsByMuscle.set(mKey, ts);
     }
+    if (hasSetsInSession && ts > latestAnyWorkoutTs) latestAnyWorkoutTs = ts;
   }
 
+  if (subEl) {
+    if (latestAnyWorkoutTs > 0) {
+      const globalHours = Math.max(0, (nowMs - latestAnyWorkoutTs) / 3600000);
+      if (globalHours < 1) subEl.textContent = 'Último entrenamiento hace menos de 1 hora';
+      else if (globalHours < 48) {
+        const h = Math.max(1, Math.round(globalHours));
+        subEl.textContent = `Último entrenamiento hace ${h} ${h === 1 ? 'hora' : 'horas'}`;
+      } else {
+        const d = Math.max(2, Math.round(globalHours / 24));
+        subEl.textContent = `Último entrenamiento hace ${d} días`;
+      }
+    } else {
+      subEl.textContent = 'Basado en tus últimas sesiones';
+    }
+  }
+
+  const itemsByKey = new Map();
   const items = RECOVERY_MUSCLE_KEYS.map((key) => {
     const windowHours = LARGE_MUSCLES.has(key) ? 72 : 48;
     const lastTs = lastTsByMuscle.get(key) || 0;
     if (!lastTs) {
-      return { key, label: MUSCLE_LABELS[key] || key, pct: 100, sub: 'Listo', windowHours };
+      const obj = { key, label: MUSCLE_LABELS[key] || key, pct: 100, sub: 'Listo', windowHours, lastTrainedText: `Sin fatiga reciente (${windowHours} h)` };
+      itemsByKey.set(key, obj);
+      return obj;
     }
     const hoursElapsed = Math.max(0, (nowMs - lastTs) / 3600000);
     const pct = clamp(Math.round((hoursElapsed / windowHours) * 100), 0, 100);
@@ -395,7 +507,16 @@ export function renderMuscleRecoveryCard() {
       if (remainingHours < 1) sub = 'Falta < 1 h';
       else sub = `Faltan ${Math.ceil(remainingHours)} h`;
     }
-    return { key, label: MUSCLE_LABELS[key] || key, pct, sub, windowHours };
+    const obj = {
+      key,
+      label: MUSCLE_LABELS[key] || key,
+      pct,
+      sub,
+      windowHours,
+      lastTrainedText: `${formatElapsedWorkoutLabel(hoursElapsed)} · ventana ${windowHours} h`
+    };
+    itemsByKey.set(key, obj);
+    return obj;
   });
 
   items.sort((a, b) => {
@@ -409,28 +530,112 @@ export function renderMuscleRecoveryCard() {
   const readyCount = items.filter((it) => it.pct >= 90).length;
   if (pillEl) pillEl.textContent = `${readyCount}/${items.length} listos`;
 
-  // Rejilla compacta con los 13 grupos musculares siempre visibles
-  if (toggleBtn) toggleBtn.hidden = true;
+  // Sincronizar selector Frente / Espalda
+  document.querySelectorAll('#recovery-body-switch [data-body-view]').forEach((btn) => {
+    const isAct = btn.dataset.bodyView === activeRecoveryBodyView;
+    btn.classList.toggle('is-active', isAct);
+    btn.setAttribute('aria-selected', String(isAct));
+  });
 
-  listEl.innerHTML = items.map((it) => {
-    const stateCls = it.pct < 50 ? 'is-low' : (it.pct < 90 ? 'is-mid' : 'is-ready');
-    const shortSub = it.pct >= 100
-      ? 'Listo'
-      : (it.sub.startsWith('Falta <') ? '< 1 h' : it.sub.replace('Faltan ', ''));
-    return `
-      <div class="recovery-tile ${stateCls}">
-        <div class="recovery-tile-top">
-          <span class="recovery-dot ${stateCls}" aria-hidden="true"></span>
-          <span class="recovery-pct ${stateCls}">${it.pct}%</span>
-        </div>
-        <span class="recovery-tile-name">${escapeHtml(it.label)}</span>
-        <div class="recovery-track">
-          <div class="recovery-fill ${stateCls}" style="width:${it.pct}%"></div>
-        </div>
-        <span class="recovery-tile-sub">${escapeHtml(shortSub)}</span>
-      </div>
+  // Renderizar mapa corporal SVG interactivo (v4.0.0)
+  if (mapEl) {
+    const viewCfg = BODY_VIEWS_DATA[activeRecoveryBodyView] || BODY_VIEWS_DATA.front;
+    const visibleKeys = new Set(viewCfg.muscles.map((m) => m.key));
+    const hasActiveSel = Boolean(selectedRecoveryMuscleKey && visibleKeys.has(selectedRecoveryMuscleKey));
+    mapEl.classList.toggle('has-selection', hasActiveSel);
+
+    const musclesSvg = viewCfg.muscles.map((m) => {
+      const it = itemsByKey.get(m.key) || { label: m.key, pct: 100, sub: 'Listo' };
+      const stCls = getRecoveryStateClass(it.pct);
+      const selCls = selectedRecoveryMuscleKey === m.key ? ' is-selected' : '';
+      return m.paths.map((d) => (
+        `<path class="body-muscle ${stCls}${selCls}" data-muscle="${escapeHtml(m.key)}" d="${d}"><title>${escapeHtml(it.label)}: ${it.pct}% (${escapeHtml(it.sub)})</title></path>`
+      )).join('');
+    }).join('');
+
+    const pillW = 108;
+    const pillH = 22;
+    const calloutsSvg = viewCfg.callouts.map((c) => {
+      const it = itemsByKey.get(c.key) || { label: c.shortLabel, pct: 100, sub: 'Listo' };
+      const stCls = getRecoveryStateClass(it.pct);
+      const selCls = selectedRecoveryMuscleKey === c.key ? ' is-selected' : '';
+      const pillX = c.side === 'left' ? 4 : 228;
+      const lineX = c.side === 'left' ? pillX + pillW : pillX;
+      const lineY = c.y + pillH / 2;
+      return `
+        <line class="body-leader ${stCls}" x1="${lineX}" y1="${lineY.toFixed(1)}" x2="${c.ax}" y2="${c.ay}"/>
+        <circle class="body-anchor ${stCls}" cx="${c.ax}" cy="${c.ay}" r="2.2"/>
+        <g class="body-label ${stCls}${selCls}" data-muscle="${escapeHtml(c.key)}" role="button" tabindex="0" aria-label="${escapeHtml(it.label)}: ${it.pct}% (${escapeHtml(it.sub)})">
+          <rect x="${pillX}" y="${c.y}" width="${pillW}" height="${pillH}" rx="7" ry="7"/>
+          <text x="${(pillX + pillW / 2).toFixed(1)}" y="${(c.y + 14.5).toFixed(1)}" text-anchor="middle" style="font-size:9.6px">${escapeHtml(c.shortLabel)} <tspan class="body-label-pct">${it.pct}%</tspan></text>
+        </g>
+      `;
+    }).join('');
+
+    mapEl.innerHTML = `
+      <svg viewBox="0 0 340 272" role="img" aria-label="Mapa anatómico de recuperación muscular (${activeRecoveryBodyView === 'back' ? 'Espalda' : 'Frente'})">
+        ${BODY_SILHOUETTE_BASE}
+        ${musclesSvg}
+        ${calloutsSvg}
+      </svg>
     `;
-  }).join('');
+  }
+
+  if (detailEl) {
+    const selItem = selectedRecoveryMuscleKey ? itemsByKey.get(selectedRecoveryMuscleKey) : null;
+    if (selItem) {
+      const stCls = getRecoveryStateClass(selItem.pct);
+      detailEl.innerHTML = `
+        <div>
+          <strong>${escapeHtml(selItem.label)}</strong>
+          <span class="muted-text" style="display:block;font-size:0.72rem;">${escapeHtml(selItem.lastTrainedText)}</span>
+        </div>
+        <strong class="rmd-pct ${stCls}">${selItem.pct}% · ${escapeHtml(selItem.sub)}</strong>
+      `;
+    } else {
+      const mostFatigued = items[0] && items[0].pct < 100 ? items[0] : null;
+      if (mostFatigued) {
+        const stCls = getRecoveryStateClass(mostFatigued.pct);
+        detailEl.innerHTML = `
+          <span class="muted-text" style="font-size:0.76rem;">Toca un músculo · Menor: <strong style="color:var(--text)">${escapeHtml(mostFatigued.label)}</strong></span>
+          <strong class="rmd-pct ${stCls}">${mostFatigued.pct}% · ${escapeHtml(mostFatigued.sub)}</strong>
+        `;
+      } else {
+        detailEl.innerHTML = `
+          <span class="muted-text" style="font-size:0.76rem;">Toca cualquier músculo en el mapa para inspeccionar</span>
+          <strong class="rmd-pct is-ready">100% listos</strong>
+        `;
+      }
+    }
+  }
+
+  if (toggleBtn) {
+    toggleBtn.hidden = false;
+    toggleBtn.textContent = recoveryShowAll ? 'Ocultar los 13 músculos' : 'Ver los 13 músculos';
+  }
+  if (listEl) {
+    listEl.hidden = !recoveryShowAll;
+    listEl.innerHTML = items.map((it) => {
+      const stateCls = getRecoveryStateClass(it.pct);
+      const isSel = selectedRecoveryMuscleKey === it.key;
+      const shortSub = it.pct >= 100
+        ? 'Listo'
+        : (it.sub.startsWith('Falta <') ? '< 1 h' : it.sub.replace('Faltan ', ''));
+      return `
+        <div class="recovery-tile ${stateCls}${isSel ? ' is-selected' : ''}" data-muscle="${escapeHtml(it.key)}" role="button" tabindex="0">
+          <div class="recovery-tile-top">
+            <span class="recovery-dot ${stateCls}" aria-hidden="true"></span>
+            <span class="recovery-pct ${stateCls}">${it.pct}%</span>
+          </div>
+          <span class="recovery-tile-name">${escapeHtml(it.label)}</span>
+          <div class="recovery-track">
+            <div class="recovery-fill ${stateCls}" style="width:${it.pct}%"></div>
+          </div>
+          <span class="recovery-tile-sub">${escapeHtml(shortSub)}</span>
+        </div>
+      `;
+    }).join('');
+  }
 }
 
 
@@ -775,7 +980,7 @@ export function renderHistoryList() {
           </div>
           <div class="history-info">
             <div class="history-tags">${groupNames.map((g) => `<span class="tag">${escapeHtml(g)}</span>`).join('')}</div>
-            <p class="history-summary-line">${totalUniqueExercises} ejer · ${totalSets} series · ${formatVolume(totalVolKg)}</p>
+            <p class="history-summary-line">${totalUniqueExercises} ejer · ${totalSets} ${totalSets === 1 ? 'serie' : 'series'} · ${formatVolume(totalVolKg)}</p>
           </div>
           <div class="card-corner-actions">
             <button type="button" class="icon-btn-tiny" data-action="edit-day" data-day-date="${escapeHtml(dayObj.date)}" aria-label="Editar día" title="Editar">${icon('edit', 16)}</button>
@@ -1019,7 +1224,56 @@ export function bindProgressEvents() {
     renderWeeklyEnergyCard();
   });
 
-  // Recuperación muscular (expandir / contraer y ayuda ?)
+  // Recuperación muscular: mapa corporal interactivo Frente / Espalda, expandir / contraer y ayuda ?
+  document.getElementById('recovery-body-switch')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-body-view]');
+    if (!btn) return;
+    const nextView = btn.dataset.bodyView === 'back' ? 'back' : 'front';
+    if (nextView === activeRecoveryBodyView) return;
+    activeRecoveryBodyView = nextView;
+    const visibleOnNext = BODY_VIEWS_DATA[nextView].muscles.some((m) => m.key === selectedRecoveryMuscleKey);
+    if (!visibleOnNext) selectedRecoveryMuscleKey = '';
+    renderMuscleRecoveryCard();
+  });
+
+  const handleMusclePick = (mKey, autoSwitchSide = false) => {
+    if (!mKey) return;
+    if (selectedRecoveryMuscleKey === mKey) {
+      selectedRecoveryMuscleKey = '';
+    } else {
+      selectedRecoveryMuscleKey = mKey;
+      if (autoSwitchSide) {
+        const inCurrent = BODY_VIEWS_DATA[activeRecoveryBodyView].muscles.some((m) => m.key === mKey);
+        if (!inCurrent) {
+          activeRecoveryBodyView = activeRecoveryBodyView === 'front' ? 'back' : 'front';
+        }
+      }
+    }
+    renderMuscleRecoveryCard();
+  };
+
+  const recMapEl = document.getElementById('recovery-map');
+  if (recMapEl) {
+    recMapEl.addEventListener('click', (e) => {
+      const target = e.target.closest('[data-muscle]');
+      if (!target) return;
+      handleMusclePick(target.dataset.muscle, false);
+    });
+    recMapEl.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const target = e.target.closest('[data-muscle]');
+      if (!target) return;
+      e.preventDefault();
+      handleMusclePick(target.dataset.muscle, false);
+    });
+  }
+
+  document.getElementById('recovery-list')?.addEventListener('click', (e) => {
+    const tile = e.target.closest('[data-muscle]');
+    if (!tile) return;
+    handleMusclePick(tile.dataset.muscle, true);
+  });
+
   document.getElementById('btn-recovery-toggle').addEventListener('click', () => {
     setRecoveryShowAll(!recoveryShowAll);
     renderMuscleRecoveryCard();

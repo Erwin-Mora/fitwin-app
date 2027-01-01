@@ -457,7 +457,7 @@ export function updateTrainSummaryBars() {
   if (alertEl) alertEl.hidden = isToday;
   if (alertTxt && !isToday) alertTxt.textContent = `Editando: ${dayPretty}`;
 
-  const word = completedSets === 1 ? 'serie' : 'series';
+  const markedPhrase = completedSets === 1 ? '1 serie marcada' : `${completedSets} series marcadas`;
   const prog = getWorkoutProgressForDate(dateStr);
   const planTarget = getPlannedWorkoutTargetForDate(dateStr);
   let summaryText = '';
@@ -470,7 +470,7 @@ export function updateTrainSummaryBars() {
       }, 0), 0), 0);
     summaryText = `Sesión completada · ${prog.savedSets} ${prog.savedSets === 1 ? 'serie' : 'series'} · ${formatVolume(savedVol + totalVolKg)}`;
   } else if (completedSets > 0) {
-    summaryText = `${completedSets} ${word} marcadas · ${formatVolume(totalVolKg)}`;
+    summaryText = `${markedPhrase} · ${formatVolume(totalVolKg)}`;
   } else if (prog.savedSets > 0) {
     summaryText = `En progreso · ${prog.savedSets} / ${prog.plannedSets} series guardadas`;
   } else {
@@ -479,7 +479,7 @@ export function updateTrainSummaryBars() {
       : (isToday ? 'Sin series registradas hoy' : 'Sin series registradas en esta fecha');
   }
   document.getElementById('train-summary-text').textContent = summaryText;
-  document.getElementById('save-bar-sets').textContent = `${completedSets} ${word} marcadas`;
+  document.getElementById('save-bar-sets').textContent = markedPhrase;
   document.getElementById('save-bar-vol').textContent = `${formatVolume(totalVolKg)} volumen`;
 
   const finishBtn = document.getElementById('btn-finish-workout');

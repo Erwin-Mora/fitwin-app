@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="FITWIN: PWA atlética personal offline para entrenamiento de fuerza, progreso, nutrición y calendario.">
-  <meta name="theme-color" content="#0C0D0E" id="meta-theme-color">
+  <meta name="theme-color" content="#0B0D0F" id="meta-theme-color">
   <meta name="color-scheme" content="dark light">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -218,47 +218,98 @@
             <span class="muted-text" style="font-size:0.78rem;">ml</span>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-water-save-goal">Guardar</button>
           </div>
-          <div class="progress-track water-track">
+          <div class="progress-track water-track water-compact-only">
             <div class="progress-fill water-progress-fill" id="home-water-bar" style="width:0%"></div>
           </div>
+
+          <!-- v4.0.0: Anillo de fluido 3D (vista detalle del filtro Hidratación) -->
+          <div class="water-hero water-expanded-only">
+            <div class="water-orb" id="water-orb" style="--water-pct:0">
+              <svg class="water-orb-ring" viewBox="0 0 200 200" aria-hidden="true">
+                <defs>
+                  <linearGradient id="fw-water-ring-grad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#7DD3FC"/>
+                    <stop offset="100%" stop-color="#2563EB"/>
+                  </linearGradient>
+                </defs>
+                <circle class="water-orb-track" cx="100" cy="100" r="94"/>
+                <circle class="water-orb-progress" id="water-orb-progress" cx="100" cy="100" r="94" stroke-dasharray="590.62" stroke-dashoffset="590.62"/>
+              </svg>
+              <div class="water-orb-globe" aria-hidden="true">
+                <div class="water-orb-fill">
+                  <svg class="water-wave wave-back" viewBox="0 0 400 20" preserveAspectRatio="none"><path d="M0 10 Q50 0 100 10 T200 10 T300 10 T400 10 V20 H0 Z"/></svg>
+                  <svg class="water-wave wave-front" viewBox="0 0 400 16" preserveAspectRatio="none"><path d="M0 8 Q50 16 100 8 T200 8 T300 8 T400 8 V16 H0 Z"/></svg>
+                </div>
+                <span class="water-bubble b1"></span>
+                <span class="water-bubble b2"></span>
+                <span class="water-bubble b3"></span>
+                <div class="water-orb-shine"></div>
+              </div>
+              <div class="water-orb-center" aria-live="polite">
+                <div class="water-orb-main">
+                  <strong id="water-orb-val">0.0</strong>
+                  <span id="water-orb-goal">/ 2.5 L</span>
+                </div>
+                <span class="water-orb-pct" id="water-orb-pct">0% de la meta</span>
+                <span class="water-orb-left" id="water-orb-left">Faltan 2.5 L</span>
+              </div>
+            </div>
+          </div>
+          <button type="button" class="water-meta-chip water-expanded-only" id="btn-water-meta-chip" aria-label="Editar meta diaria de agua">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>
+            <span>Meta diaria: <strong id="water-meta-chip-val">2.5 Litros</strong></span>
+          </button>
+          <span class="water-section-label water-expanded-only">Añadir agua rápidamente</span>
+
           <div class="water-compact-actions" role="group" aria-label="Añadir agua">
             <button type="button" class="water-quick-btn water-container-btn" data-water-add="250" data-water-label="Vaso" aria-label="Sumar un vaso de 250 ml">
+              <span class="water-btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l-1.6 17.1a1.6 1.6 0 0 1-1.6 1.4H9.2a1.6 1.6 0 0 1-1.6-1.4L6 3z"/><path d="M6.7 10h10.6"/></svg></span>
               <span class="water-btn-amt">+250 ml</span>
               <span class="water-btn-lbl">Vaso</span>
             </button>
             <button type="button" class="water-quick-btn water-container-btn" data-water-add="500" data-water-label="Botella" aria-label="Sumar una botella de 500 ml">
+              <span class="water-btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4v3l2 3v12a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V8l2-3z"/><path d="M8 12h8"/><path d="M8 16h8"/></svg></span>
               <span class="water-btn-amt">+500 ml</span>
               <span class="water-btn-lbl">Botella</span>
             </button>
             <button type="button" class="water-quick-btn water-container-btn" data-water-add="750" data-water-label="Termo" aria-label="Sumar un termo de 750 ml">
+              <span class="water-btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="5.5" width="10" height="16.5" rx="2.5"/><path d="M9 2h6v3.5H9z"/><path d="M7 10.5h10"/></svg></span>
               <span class="water-btn-amt">+750 ml</span>
               <span class="water-btn-lbl">Termo</span>
             </button>
             <button type="button" class="water-quick-btn water-container-btn is-other" id="btn-water-custom" aria-label="Sumar otra cantidad de agua en ml">
+              <span class="water-btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>
               <span class="water-btn-amt">+ Otro</span>
-              <span class="water-btn-lbl">Manual</span>
+              <span class="water-btn-lbl">Personalizado</span>
             </button>
           </div>
           <button type="button" class="water-undo-bar-btn" id="btn-water-minus" aria-label="Deshacer última toma de agua" disabled>
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
             <span id="btn-water-minus-label">Deshacer último</span>
           </button>
-          <div class="water-log-section" id="home-water-log-section">
-            <div class="water-sub-head">
-              <span class="water-sub-title">Tomas de hoy</span>
-              <span class="water-sub-meta" id="home-water-log-count">0 tomas</span>
+          <!-- v4.0.0: tarjeta inferior combinada (gráfica semanal + historial con hora exacta) -->
+          <div class="water-insights water-expanded-only">
+            <div class="water-7d-section" id="home-water-7d-section">
+              <div class="water-sub-head">
+                <span class="water-sub-title" id="home-water-7d-title">Hoy (0 L)</span>
+                <span class="water-sub-meta" id="home-water-7d-summary">0 / 7 en meta</span>
+              </div>
+              <div class="water-7d-grid" id="home-water-7d-grid" role="list" aria-label="Hidratación de los últimos 7 días"></div>
             </div>
-            <div class="water-log-list" id="home-water-log-list">
-              <p class="water-log-empty">Sin tomas registradas hoy.</p>
+            <div class="water-log-section" id="home-water-log-section">
+              <div class="water-sub-head">
+                <span class="water-sub-title">Historial de hoy</span>
+                <span class="water-sub-meta" id="home-water-log-count">0 tomas</span>
+              </div>
+              <div class="water-log-list" id="home-water-log-list">
+                <p class="water-log-empty">Sin tomas registradas hoy.</p>
+              </div>
             </div>
           </div>
-          <div class="water-7d-section" id="home-water-7d-section">
-            <div class="water-sub-head">
-              <span class="water-sub-title">Últimos 7 días</span>
-              <span class="water-sub-meta" id="home-water-7d-summary">0 / 7 en meta</span>
-            </div>
-            <div class="water-7d-grid" id="home-water-7d-grid" role="list" aria-label="Hidratación de los últimos 7 días"></div>
-          </div>
+          <button type="button" class="water-detail-btn water-compact-only" id="btn-water-detail">
+            <span>Ver detalle de hidratación</span>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
         </div>
 
         <div class="card" id="home-week-activity-card">
@@ -635,8 +686,22 @@
               </div>
               <span class="mini-pill recovery-ready-pill" id="recovery-ready-pill">13/13 listos</span>
             </div>
-            <div class="recovery-list" id="recovery-list"></div>
-            <button type="button" class="btn btn-secondary btn-sm btn-block" id="btn-recovery-toggle" hidden>Ver los 13 músculos</button>
+            <!-- v4.0.0: mapa corporal interactivo Frente / Espalda -->
+            <div class="recovery-map-toolbar">
+              <div class="mini-segmented" id="recovery-body-switch" role="tablist" aria-label="Vista del mapa corporal">
+                <button type="button" class="mini-seg-btn is-active" data-body-view="front" role="tab" aria-selected="true">Frente</button>
+                <button type="button" class="mini-seg-btn" data-body-view="back" role="tab" aria-selected="false">Espalda</button>
+              </div>
+            </div>
+            <div class="recovery-map" id="recovery-map" aria-label="Mapa corporal de recuperación muscular"></div>
+            <div class="recovery-map-detail" id="recovery-map-detail" aria-live="polite"></div>
+            <div class="recovery-map-legend" aria-hidden="true">
+              <span><i class="lg-ready"></i>Listo (90%+)</span>
+              <span><i class="lg-mid"></i>Recuperando</span>
+              <span><i class="lg-low"></i>Fatigado</span>
+            </div>
+            <div class="recovery-list" id="recovery-list" hidden></div>
+            <button type="button" class="btn btn-secondary btn-sm btn-block" id="btn-recovery-toggle">Ver los 13 músculos</button>
           </div>
 
           <!-- Fotos de progreso (IndexedDB) -->
@@ -756,61 +821,68 @@
               </button>
             </div>
           </div>
-          <div class="nutrition-hero">
-            <div class="ring-wrap ring-wrap-lg">
-              <svg class="ring-svg" viewBox="0 0 140 140" width="128" height="128" aria-hidden="true">
+          <!-- v4.0.0: anillo grande de kcal restantes + 3 anillos de macros con íconos -->
+          <div class="nutri-hero">
+            <div class="ring-wrap nutri-ring">
+              <svg class="ring-svg" viewBox="0 0 140 140" aria-hidden="true">
                 <circle class="ring-track" cx="70" cy="70" r="58"/>
                 <circle class="ring-fill" id="kcal-ring-fill" cx="70" cy="70" r="58" stroke-dasharray="364.42" stroke-dashoffset="364.42"/>
               </svg>
-              <div class="ring-center">
-                <strong class="ring-kcal" id="kcal-consumed">0</strong>
-                <span class="ring-sub" id="kcal-target">/ 2400</span>
+              <div class="ring-center nutri-ring-center">
+                <strong class="nutri-remaining" id="kcal-remaining">2400</strong>
+                <span class="nutri-remaining-lbl" id="kcal-remaining-label">kcal restantes</span>
+                <span class="nutri-ring-meta"><span id="kcal-consumed">0</span> kcal consumidos</span>
+                <span class="nutri-ring-meta" id="kcal-target">/ 2400 kcal meta</span>
               </div>
             </div>
-            <div class="nutrition-meta">
-              <div class="kcal-head-row">
-                <span class="kcal-pct-label" id="kcal-percent">0% de la meta</span>
+            <div class="nutri-macros" aria-label="Macronutrientes del día">
+              <div class="nutri-macro is-protein">
+                <div class="nutri-macro-ring">
+                  <svg class="macro-ring-svg" viewBox="0 0 64 64" aria-hidden="true">
+                    <circle class="macro-ring-track" cx="32" cy="32" r="25"/>
+                    <circle class="macro-ring-fill is-protein" id="ring-protein" cx="32" cy="32" r="25" stroke-dasharray="157.08" stroke-dashoffset="157.08"/>
+                  </svg>
+                  <span class="nutri-macro-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c3.6 0 6 5.2 6 9.6a6 6 0 0 1-12 0C6 8.2 8.4 3 12 3z"/><path d="M9.5 13.5a2.6 2.6 0 0 0 2 2.3"/></svg></span>
+                </div>
+                <div class="nutri-macro-copy">
+                  <span class="nutri-macro-label">Proteína <em id="ring-protein-pct">0%</em></span>
+                  <strong id="macro-protein-val">0 / 160 g</strong>
+                  <span class="macro-ring-sub" id="macro-protein-range"></span>
+                </div>
               </div>
-              <p class="kcal-status" id="kcal-status-text">Faltan 2400 kcal</p>
+              <div class="nutri-macro is-carbs">
+                <div class="nutri-macro-ring">
+                  <svg class="macro-ring-svg" viewBox="0 0 64 64" aria-hidden="true">
+                    <circle class="macro-ring-track" cx="32" cy="32" r="25"/>
+                    <circle class="macro-ring-fill is-carbs" id="ring-carbs" cx="32" cy="32" r="25" stroke-dasharray="157.08" stroke-dashoffset="157.08"/>
+                  </svg>
+                  <span class="nutri-macro-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22V8"/><path d="M12 8c-2.2-.8-3.4-2.6-3.4-5 2.2.3 3.4 1.8 3.4 4"/><path d="M12 8c2.2-.8 3.4-2.6 3.4-5-2.2.3-3.4 1.8-3.4 4"/><path d="M12 14c-2.4-.6-3.9-2.2-4.1-4.6 2.3.2 3.8 1.6 4.1 3.8"/><path d="M12 14c2.4-.6 3.9-2.2 4.1-4.6-2.3.2-3.8 1.6-4.1 3.8"/></svg></span>
+                </div>
+                <div class="nutri-macro-copy">
+                  <span class="nutri-macro-label">Carbos <em id="ring-carbs-pct">0%</em></span>
+                  <strong id="macro-carbs-val">0 / 260 g</strong>
+                  <span class="macro-ring-sub" id="macro-carbs-range"></span>
+                </div>
+              </div>
+              <div class="nutri-macro is-fat">
+                <div class="nutri-macro-ring">
+                  <svg class="macro-ring-svg" viewBox="0 0 64 64" aria-hidden="true">
+                    <circle class="macro-ring-track" cx="32" cy="32" r="25"/>
+                    <circle class="macro-ring-fill is-fat" id="ring-fat" cx="32" cy="32" r="25" stroke-dasharray="157.08" stroke-dashoffset="157.08"/>
+                  </svg>
+                  <span class="nutri-macro-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s-6 7-6 11.2a6 6 0 0 0 12 0C18 10 12 3 12 3z"/></svg></span>
+                </div>
+                <div class="nutri-macro-copy">
+                  <span class="nutri-macro-label">Grasas <em id="ring-fat-pct">0%</em></span>
+                  <strong id="macro-fat-val">0 / 75 g</strong>
+                  <span class="macro-ring-sub" id="macro-fat-range"></span>
+                </div>
+              </div>
             </div>
           </div>
-          <div class="macro-rings-grid" aria-label="Macronutrientes del día">
-            <div class="macro-ring-item">
-              <div class="macro-ring-wrap">
-                <svg class="macro-ring-svg" viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">
-                  <circle class="macro-ring-track" cx="32" cy="32" r="25"/>
-                  <circle class="macro-ring-fill is-protein" id="ring-protein" cx="32" cy="32" r="25" stroke-dasharray="157.08" stroke-dashoffset="157.08"/>
-                </svg>
-                <span class="macro-ring-pct" id="ring-protein-pct">0%</span>
-              </div>
-              <span class="macro-ring-label">Proteínas</span>
-              <strong class="macro-ring-val" id="macro-protein-val">0 / 160 g</strong>
-              <span class="macro-ring-sub" id="macro-protein-range"></span>
-            </div>
-            <div class="macro-ring-item">
-              <div class="macro-ring-wrap">
-                <svg class="macro-ring-svg" viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">
-                  <circle class="macro-ring-track" cx="32" cy="32" r="25"/>
-                  <circle class="macro-ring-fill is-carbs" id="ring-carbs" cx="32" cy="32" r="25" stroke-dasharray="157.08" stroke-dashoffset="157.08"/>
-                </svg>
-                <span class="macro-ring-pct" id="ring-carbs-pct">0%</span>
-              </div>
-              <span class="macro-ring-label">Carbos</span>
-              <strong class="macro-ring-val" id="macro-carbs-val">0 / 260 g</strong>
-              <span class="macro-ring-sub" id="macro-carbs-range"></span>
-            </div>
-            <div class="macro-ring-item">
-              <div class="macro-ring-wrap">
-                <svg class="macro-ring-svg" viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">
-                  <circle class="macro-ring-track" cx="32" cy="32" r="25"/>
-                  <circle class="macro-ring-fill is-fat" id="ring-fat" cx="32" cy="32" r="25" stroke-dasharray="157.08" stroke-dashoffset="157.08"/>
-                </svg>
-                <span class="macro-ring-pct" id="ring-fat-pct">0%</span>
-              </div>
-              <span class="macro-ring-label">Grasas</span>
-              <strong class="macro-ring-val" id="macro-fat-val">0 / 75 g</strong>
-              <span class="macro-ring-sub" id="macro-fat-range"></span>
-            </div>
+          <div class="nutri-hero-foot">
+            <span class="kcal-pct-label" id="kcal-percent">0% de la meta</span>
+            <p class="kcal-status" id="kcal-status-text">Faltan 2400 kcal</p>
           </div>
         </div>
 
@@ -896,6 +968,8 @@
       </button>
     </nav>
 
+    <!-- v4.0.0: pila flotante ordenada (toasts + píldoras Descanso / Cardio), sin solaparse -->
+    <div class="floating-stack" id="floating-stack">
     <!-- Mini-barra flotante interna del cronómetro de descanso (v3.9.6) -->
     <div class="floating-rest-pill" id="floating-rest-pill" role="region" aria-label="Descanso activo" hidden>
       <button type="button" class="floating-rest-main" id="btn-float-timer-open" aria-label="Volver a Entreno">
@@ -929,10 +1003,11 @@
         </button>
       </div>
     </div>
-  </div>
 
-  <!-- Toast de notificaciones -->
-  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+    <!-- Toast de notificaciones (encima de las píldoras dentro de la pila) -->
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+    </div>
+  </div>
 
   <!-- ==================== ONBOARDING PASO A PASO ==================== -->
   <div class="onboarding-overlay" id="onboarding-overlay" hidden role="dialog" aria-modal="true" aria-label="Bienvenida FITWIN">
@@ -1371,7 +1446,7 @@
               </div>
               <p class="settings-hint">FITWIN · Almacenamiento local offline. Los pesos se guardan internamente en kg y se convierten automáticamente entre kg y lb.</p>
               <div class="app-version-footer" aria-label="Versión de la aplicación">
-                <span class="app-version-badge">FITWIN v3.9.18</span>
+                <span class="app-version-badge">FITWIN v4.0.0</span>
               </div>
             </div>
           </div>

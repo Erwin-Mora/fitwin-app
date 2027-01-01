@@ -1116,8 +1116,16 @@ export function renderNutritionView() {
   if (totals.kcal > 0 && kcalPct >= 90 && kcalPct <= 110) statusText = 'Meta calórica cumplida';
   else if (kcalPct > 110) statusText = `Excedente de ${fmtNum(Math.abs(diff), 0)} kcal`;
 
+  const remEl = document.getElementById('kcal-remaining');
+  const remLblEl = document.getElementById('kcal-remaining-label');
+  if (remEl) {
+    remEl.textContent = diff >= 0 ? fmtNum(diff, 0) : `+${fmtNum(Math.abs(diff), 0)}`;
+  }
+  if (remLblEl) {
+    remLblEl.textContent = diff >= 0 ? 'kcal restantes' : 'kcal excedidas';
+  }
   document.getElementById('kcal-consumed').textContent = fmtNum(totals.kcal, 0);
-  document.getElementById('kcal-target').textContent = `/ ${fmtNum(goal.kcal, 0)} kcal`;
+  document.getElementById('kcal-target').textContent = `/ ${fmtNum(goal.kcal, 0)} kcal meta`;
   document.getElementById('kcal-percent').textContent = `${kcalPct}% de la meta`;
   document.getElementById('kcal-status-text').textContent = statusText;
 
@@ -1127,9 +1135,9 @@ export function renderNutritionView() {
   ring.classList.toggle('is-warn', kcalPct > 110 && kcalPct <= 120);
   ring.classList.toggle('is-over', kcalPct > 120);
 
-  document.getElementById('macro-protein-val').textContent = `${fmtNum(totals.protein, 0)} / ${goal.protein} g`;
-  document.getElementById('macro-carbs-val').textContent = `${fmtNum(totals.carbs, 0)} / ${goal.carbs} g`;
-  document.getElementById('macro-fat-val').textContent = `${fmtNum(totals.fat, 0)} / ${goal.fat} g`;
+  document.getElementById('macro-protein-val').textContent = `${fmtNum(totals.protein, 0)}g / ${goal.protein}g`;
+  document.getElementById('macro-carbs-val').textContent = `${fmtNum(totals.carbs, 0)}g / ${goal.carbs}g`;
+  document.getElementById('macro-fat-val').textContent = `${fmtNum(totals.fat, 0)}g / ${goal.fat}g`;
 
   const miniCirc = 2 * Math.PI * 25; // 157.08
   const updateMacroRing = (ringId, pctId, consumed, target) => {
@@ -1175,7 +1183,11 @@ export function renderNutritionView() {
 
   const meals = getMealsForDate(nutritionDate);
   const mealsCountEl = document.getElementById('meals-count');
-  if (mealsCountEl) mealsCountEl.textContent = String(meals.length);
+  if (mealsCountEl) {
+    mealsCountEl.textContent = meals.length > 0
+      ? `${fmtNum(totals.kcal, 0)} kcal · ${fmtNum(totals.protein, 0)} g prot`
+      : '0 comidas';
+  }
 
   const mealsEl = document.getElementById('meals-list');
   if (!meals.length) {
