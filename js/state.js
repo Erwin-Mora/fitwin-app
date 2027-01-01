@@ -257,6 +257,26 @@ export function requestRoutineSwitch(newRoutineId, sourceSelectEl = null) {
 }
 
 // -------------------- Estado inicial por defecto v3.3.0 --------------------
+export const DEFAULT_HOME_ORDER = ['session', 'progress', 'hydration', 'week', 'pr', 'photos'];
+
+export function normalizeHomeOrder(rawOrder) {
+  const valid = new Set(DEFAULT_HOME_ORDER);
+  const seen = new Set();
+  const out = [];
+  if (Array.isArray(rawOrder)) {
+    for (const key of rawOrder) {
+      if (typeof key === 'string' && valid.has(key) && !seen.has(key)) {
+        seen.add(key);
+        out.push(key);
+      }
+    }
+  }
+  for (const key of DEFAULT_HOME_ORDER) {
+    if (!seen.has(key)) out.push(key);
+  }
+  return out;
+}
+
 export function createDefaultState() {
   const today = toLocalISODate();
   const defaultRoutineId = 'ppl_ul';
@@ -280,7 +300,8 @@ export function createDefaultState() {
         hydration: true,
         pr: true,
         photos: true
-      }
+      },
+      homeOrder: [...DEFAULT_HOME_ORDER]
     },
     profile: {
       name: '',
@@ -462,7 +483,8 @@ export function sanitizeState(raw) {
       hydration: raw.settings?.homeModules?.hydration !== false,
       pr: raw.settings?.homeModules?.pr !== false,
       photos: raw.settings?.homeModules?.photos !== false
-    }
+    },
+    homeOrder: normalizeHomeOrder(raw.settings?.homeOrder)
   };
 
   const rp = raw.profile || {};

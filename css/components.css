@@ -710,13 +710,16 @@ dialog.modal {
   font-size: 0.84rem;
 }
 
-/* ---------- Toast (v4.0.0: vive dentro de .floating-stack, sin solaparse) ---------- */
+/* ---------- Toast (siempre en la pila superior debajo del header) ---------- */
 .toast {
   position: relative;
   align-self: center;
   z-index: 1;
-  background: var(--card);
+  background: var(--nav-bg);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
   border: 1px solid var(--border-strong);
+  border-top-color: var(--border-top);
   color: var(--text);
   padding: 10px 16px 10px 14px;
   border-radius: 999px;
@@ -728,7 +731,7 @@ dialog.modal {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  animation: toastIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: toastInTop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .toast::before {
@@ -736,8 +739,8 @@ dialog.modal {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #C8F53B;
-  box-shadow: 0 0 8px rgba(200, 245, 59, 0.7);
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(200, 255, 0, 0.72);
   flex-shrink: 0;
 }
 
@@ -753,11 +756,34 @@ dialog.modal {
 .toast.is-in-dialog {
   position: fixed;
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom) + 18px);
+  top: calc(env(safe-area-inset-top) + 14px);
+  bottom: auto;
   transform: translateX(-50%);
-  z-index: 20;
-  max-width: min(calc(100vw - 28px), 360px);
-  animation: none;
+  z-index: 30;
+  max-width: min(calc(100vw - 28px), 380px);
+  animation: toastInDialogTop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes toastInTop {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes toastInDialogTop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
 }
 
 @keyframes toastIn {

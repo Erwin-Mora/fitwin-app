@@ -39,6 +39,12 @@
   --danger: #F87171;
   --danger-soft: rgba(248, 113, 113, 0.14);
 
+  /* Paleta unificada de macronutrientes (Nutrición, Calendario y calculadoras) */
+  --macro-kcal: #C8FF00;
+  --macro-protein: #38BDF8;
+  --macro-carbs: #FB923C;
+  --macro-fat: #A855F7;
+
   /* Estados de recuperación muscular */
   --rec-ready: #C8FF00;
   --rec-mid: #F59E0B;
@@ -88,6 +94,12 @@
   --purple-soft: rgba(124, 58, 237, 0.11);
   --danger: #DC2626;
   --danger-soft: rgba(220, 38, 38, 0.1);
+
+  /* Paleta unificada de macronutrientes (modo claro) */
+  --macro-kcal: #65A30D;
+  --macro-protein: #0284C7;
+  --macro-carbs: #EA580C;
+  --macro-fat: #9333EA;
 
   --rec-ready: #65A30D;
   --rec-mid: #D97706;

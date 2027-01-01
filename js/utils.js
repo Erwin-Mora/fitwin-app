@@ -387,11 +387,11 @@ export function calcNutritionPlan({ weightKg, heightCm, age, sex, activity, goal
 }
 
 
-// -------------------- Toast (integrado en #floating-stack y compatible con <dialog> Top Layer) --------------------
+// -------------------- Toast (siempre en #toast-stack-top debajo del header y compatible con <dialog>) --------------------
 
-function restoreToastToFloatingStack(toastEl) {
+function restoreToastToTopStack(toastEl) {
   if (!toastEl) return;
-  const stackEl = document.getElementById('floating-stack');
+  const stackEl = document.getElementById('toast-stack-top') || document.getElementById('floating-stack');
   toastEl.classList.remove('is-in-dialog');
   if (stackEl && toastEl.parentElement !== stackEl) {
     stackEl.appendChild(toastEl);
@@ -407,7 +407,7 @@ function syncToastParentLayer() {
     if (toastEl.parentElement !== topDialog) topDialog.appendChild(toastEl);
     toastEl.classList.add('is-in-dialog');
   } else {
-    restoreToastToFloatingStack(toastEl);
+    restoreToastToTopStack(toastEl);
   }
 }
 
@@ -418,10 +418,13 @@ export function showToast(message, isError = false) {
   toastEl.classList.toggle('is-error', isError);
   toastEl.hidden = false;
   syncToastParentLayer();
+  toastEl.style.animation = 'none';
+  void toastEl.offsetWidth;
+  toastEl.style.animation = '';
   clearTimeout(toastTimeout);
   toastTimeout = setTimeout(() => {
     toastEl.hidden = true;
-    restoreToastToFloatingStack(toastEl);
+    restoreToastToTopStack(toastEl);
   }, 2800);
 }
 

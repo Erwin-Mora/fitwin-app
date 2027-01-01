@@ -7,6 +7,7 @@ import {
 } from './utils.js';
 import {
   state, activeTab, sessionQuoteIndex, lastHomeSessionGroupId, lastHomePrExerciseId, progressPhotosCache,
+  DEFAULT_HOME_ORDER, normalizeHomeOrder,
   setLastHomeSessionGroupId, setLastHomePrExerciseId, setTrainGroupFilter,
   setActiveProgressTab, setSelectedProgressExerciseId,
   setNutritionDate, setCalYear, setCalMonth, setSelectedCalendarDate, saveState,
@@ -20,6 +21,15 @@ let activeHomeFilter = 'todo';
 let lastRenderedWaterMl = null;
 let waterSplashTimer = null;
 
+const HOME_SECTIONS_META = {
+  session: { id: 'home-session-card', label: 'Entreno (Sesión de hoy)', moduleKey: null },
+  progress: { id: 'home-progress-card', label: 'Progreso diario', moduleKey: 'progress' },
+  hydration: { id: 'home-water-card', label: 'Hidratación', moduleKey: 'hydration' },
+  week: { id: 'home-week-activity-card', label: 'Actividad semanal', moduleKey: null },
+  pr: { id: 'home-pr-card', label: 'Último récord (PR)', moduleKey: 'pr' },
+  photos: { id: 'home-photos-card', label: 'Fotos de progreso', moduleKey: 'photos' }
+};
+
 function getHomeModulesConfig() {
   const m = state.settings?.homeModules || {};
   return {
@@ -28,6 +38,58 @@ function getHomeModulesConfig() {
     pr: m.pr !== false,
     photos: m.photos !== false
   };
+}
+
+function getHomeSectionOrder() {
+  return normalizeHomeOrder(state.settings?.homeOrder);
+}
+
+function applyHomeSectionOrder() {
+  const stack = document.getElementById('home-sections-stack');
+  if (!stack) return;
+  const order = getHomeSectionOrder();
+  for (const key of order) {
+    const meta = HOME_SECTIONS_META[key];
+    const el = meta ? document.getElementById(meta.id) : null;
+    if (el && el.parentElement === stack) {
+      stack.appendChild(el);
+    }
+  }
+}
+
+function saveHomeSectionOrder(nextOrder) {
+  state.settings.homeOrder = normalizeHomeOrder(nextOrder);
+  saveState();
+  applyHomeSectionOrder();
+}
+
+function renderHomeReorderList() {
+  const listEl = document.getElementById('home-reorder-list');
+  if (!listEl) return;
+  const order = getHomeSectionOrder();
+  const mods = getHomeModulesConfig();
+  const gripSvg = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="9" x2="18" y2="9"/><line x1="6" y1="15" x2="18" y2="15"/></svg>';
+  const upSvg = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>';
+  const downSvg = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
+
+  listEl.innerHTML = order.map((key, idx) => {
+    const meta = HOME_SECTIONS_META[key];
+    if (!meta) return '';
+    const isHidden = Boolean(meta.moduleKey && !mods[meta.moduleKey]);
+    return `
+      <div class="home-reorder-item" role="listitem" data-section-key="${escapeHtml(key)}">
+        <button type="button" class="home-reorder-grip" data-reorder-grip aria-label="Arrastrar ${escapeHtml(meta.label)}">${gripSvg}</button>
+        <div class="home-reorder-info">
+          <span class="home-reorder-name">${escapeHtml(meta.label)}</span>
+          ${isHidden ? '<span class="home-reorder-hidden-badge">Oculto</span>' : ''}
+        </div>
+        <div class="home-reorder-controls">
+          <button type="button" class="home-reorder-move-btn" data-reorder-move="up" data-reorder-idx="${idx}" aria-label="Subir ${escapeHtml(meta.label)}" ${idx === 0 ? 'disabled' : ''}>${upSvg}</button>
+          <button type="button" class="home-reorder-move-btn" data-reorder-move="down" data-reorder-idx="${idx}" aria-label="Bajar ${escapeHtml(meta.label)}" ${idx === order.length - 1 ? 'disabled' : ''}>${downSvg}</button>
+        </div>
+      </div>
+    `;
+  }).join('');
 }
 
 export function applyHomeFilterAndModules() {
@@ -42,6 +104,7 @@ export function applyHomeFilterAndModules() {
   const kpisEl = document.getElementById('home-kpis');
   const greetEl = document.getElementById('home-greeting');
   const quoteEl = document.getElementById('home-quote');
+  const todoBar = document.getElementById('home-todo-bar');
   const sessionCard = document.getElementById('home-session-card');
   const progressCard = document.getElementById('home-progress-card');
   const waterCard = document.getElementById('home-water-card');
@@ -50,9 +113,17 @@ export function applyHomeFilterAndModules() {
   const photosCard = document.getElementById('home-photos-card');
   const customBtn = document.getElementById('btn-home-customize-modules');
 
+  const isAllView = activeHomeFilter === 'todo';
+  applyHomeSectionOrder();
   if (waterCard) waterCard.classList.toggle('is-expanded', isHydrationView);
-  if (kpisEl) kpisEl.hidden = isHydrationView;
-  if (quoteEl) quoteEl.hidden = isHydrationView;
+  if (kpisEl) {
+    kpisEl.hidden = false;
+    kpisEl.classList.toggle('is-collapsed', !isAllView);
+    kpisEl.setAttribute('aria-hidden', String(!isAllView));
+    if ('inert' in kpisEl) kpisEl.inert = !isAllView;
+  }
+  if (quoteEl) quoteEl.hidden = false;
+  if (todoBar) todoBar.hidden = !isAllView;
   if (greetEl) {
     if (isHydrationView) {
       greetEl.textContent = 'Hidratación diaria';
@@ -677,6 +748,93 @@ export function bindHomeEvents() {
     requestAnimationFrame(() => {
       document.getElementById('btn-add-photo')?.click();
     });
+  });
+
+  // Reordenar secciones en vista Todo (botones subir/bajar + arrastre táctil)
+  document.getElementById('btn-home-reorder')?.addEventListener('click', () => {
+    renderHomeReorderList();
+    openDialog('modal-home-reorder');
+  });
+
+  const reorderListEl = document.getElementById('home-reorder-list');
+  reorderListEl?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-reorder-move]');
+    if (!btn || btn.disabled) return;
+    const idx = Number(btn.dataset.reorderIdx);
+    const dir = btn.dataset.reorderMove === 'up' ? -1 : 1;
+    const order = getHomeSectionOrder();
+    const targetIdx = idx + dir;
+    if (!Number.isInteger(idx) || targetIdx < 0 || targetIdx >= order.length) return;
+    const [moved] = order.splice(idx, 1);
+    order.splice(targetIdx, 0, moved);
+    saveHomeSectionOrder(order);
+    renderHomeReorderList();
+  });
+
+  let activeDragItem = null;
+  let activeDragPointerId = null;
+
+  const commitDragOrder = () => {
+    if (!reorderListEl || !activeDragItem) return;
+    activeDragItem.classList.remove('is-dragging');
+    const nextOrder = [...reorderListEl.querySelectorAll('.home-reorder-item')]
+      .map((el) => el.dataset.sectionKey)
+      .filter(Boolean);
+    activeDragItem = null;
+    activeDragPointerId = null;
+    if (nextOrder.length) {
+      saveHomeSectionOrder(nextOrder);
+      renderHomeReorderList();
+    }
+  };
+
+  reorderListEl?.addEventListener('pointerdown', (e) => {
+    const grip = e.target.closest('[data-reorder-grip]');
+    if (!grip) return;
+    const item = grip.closest('.home-reorder-item');
+    if (!item) return;
+    e.preventDefault();
+    activeDragItem = item;
+    activeDragPointerId = e.pointerId;
+    item.classList.add('is-dragging');
+    try { reorderListEl.setPointerCapture(e.pointerId); } catch (_) { /* noop */ }
+  });
+
+  reorderListEl?.addEventListener('pointermove', (e) => {
+    if (!activeDragItem || e.pointerId !== activeDragPointerId) return;
+    e.preventDefault();
+    const siblings = [...reorderListEl.querySelectorAll('.home-reorder-item')];
+    for (const sib of siblings) {
+      if (sib === activeDragItem) continue;
+      const rect = sib.getBoundingClientRect();
+      const midY = rect.top + rect.height / 2;
+      const dragIdx = siblings.indexOf(activeDragItem);
+      const sibIdx = siblings.indexOf(sib);
+      if (dragIdx < sibIdx && e.clientY > midY) {
+        reorderListEl.insertBefore(activeDragItem, sib.nextSibling);
+        break;
+      }
+      if (dragIdx > sibIdx && e.clientY < midY) {
+        reorderListEl.insertBefore(activeDragItem, sib);
+        break;
+      }
+    }
+  });
+
+  reorderListEl?.addEventListener('pointerup', (e) => {
+    if (activeDragItem && e.pointerId === activeDragPointerId) commitDragOrder();
+  });
+  reorderListEl?.addEventListener('pointercancel', (e) => {
+    if (activeDragItem && e.pointerId === activeDragPointerId) commitDragOrder();
+  });
+  reorderListEl?.addEventListener('lostpointercapture', (e) => {
+    if (activeDragItem && e.pointerId === activeDragPointerId) commitDragOrder();
+  });
+
+  document.getElementById('btn-home-reorder-reset')?.addEventListener('click', () => {
+    saveHomeSectionOrder(DEFAULT_HOME_ORDER);
+    renderHomeReorderList();
+    showToast('Orden de Inicio restablecido');
   });
 
   // Personalización de módulos visibles en Todo (v3.9.17)

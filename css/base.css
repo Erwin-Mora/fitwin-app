@@ -415,7 +415,26 @@ input[type="number"] {
   outline-offset: -3px;
 }
 
-/* ---------- Pila flotante ordenada (v4.0.0): toasts + píldoras Descanso / Cardio ---------- */
+/* ---------- Pila superior de toasts y avisos globales (siempre debajo del header) ---------- */
+.toast-stack-top {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(var(--header-h) + env(safe-area-inset-top) + 10px);
+  width: min(calc(100% - 24px), 380px);
+  z-index: 160;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toast-stack-top > * {
+  pointer-events: auto;
+}
+
+/* ---------- Pila flotante ordenada (v4.0.0): píldoras Descanso / Cardio ---------- */
 .floating-stack {
   position: fixed;
   left: 50%;

@@ -91,6 +91,30 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
+  max-height: 112px;
+  opacity: 1;
+  transform: translateY(0);
+  margin-bottom: 0;
+  overflow: hidden;
+  transition:
+    max-height 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.22s ease,
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    margin-bottom 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.home-kpi-strip.is-collapsed {
+  max-height: 0;
+  opacity: 0;
+  transform: translateY(-6px);
+  margin-bottom: -14px;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-kpi-strip {
+    transition: none;
+  }
 }
 
 .kpi-mini-card {
@@ -1700,19 +1724,19 @@
 }
 
 .fill-protein {
-  background: var(--blue);
+  background: var(--macro-protein);
 }
 
 .fill-carbs {
-  background: var(--amber);
+  background: var(--macro-carbs);
 }
 
 .fill-fat {
-  background: var(--purple);
+  background: var(--macro-fat);
 }
 
 .fill-kcal {
-  background: #C8F53B;
+  background: var(--macro-kcal);
 }
 
 /* Base de alimentos (scroll natural de la página, sin doble scroll) */
@@ -1863,19 +1887,31 @@
 }
 
 .macro-chip-kcal {
-  border-top-color: #C8F53B;
+  border-top-color: var(--macro-kcal);
 }
 
 .macro-chip-protein {
-  border-top-color: var(--blue);
+  border-top-color: var(--macro-protein);
 }
 
 .macro-chip-carbs {
-  border-top-color: var(--amber);
+  border-top-color: var(--macro-carbs);
 }
 
 .macro-chip-fat {
-  border-top-color: var(--purple);
+  border-top-color: var(--macro-fat);
+}
+
+.macro-chip-protein .macro-chip-label {
+  color: var(--macro-protein);
+}
+
+.macro-chip-carbs .macro-chip-label {
+  color: var(--macro-carbs);
+}
+
+.macro-chip-fat .macro-chip-label {
+  color: var(--macro-fat);
 }
 
 .macro-chip-label {
@@ -1913,7 +1949,7 @@
 }
 
 [data-theme="light"] .macro-chip-kcal {
-  border-top-color: #84CC16;
+  border-top-color: var(--macro-kcal);
 }
 
 /* Acordeón manual */
@@ -5913,6 +5949,188 @@
   flex-shrink: 0;
 }
 
+/* Reordenación de secciones en Inicio (vista Todo) */
+.home-todo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: -4px 0;
+}
+
+.home-todo-bar[hidden] {
+  display: none;
+}
+
+.home-todo-bar-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.home-reorder-trigger {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.home-reorder-trigger:hover,
+.home-reorder-trigger:focus-visible {
+  border-color: var(--accent-fg);
+  color: var(--text);
+  outline: none;
+}
+
+.home-reorder-trigger:active {
+  transform: scale(0.96);
+}
+
+.home-sections-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.home-reorder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.home-reorder-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 6px 8px 6px 6px;
+  border-radius: 13px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.home-reorder-item.is-dragging {
+  border-color: var(--accent-line);
+  background: var(--card-elevated);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.36);
+  position: relative;
+  z-index: 2;
+}
+
+.home-reorder-grip {
+  width: 38px;
+  height: 40px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: grab;
+  touch-action: none;
+}
+
+.home-reorder-grip:active {
+  cursor: grabbing;
+  color: var(--accent-fg);
+}
+
+.home-reorder-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.home-reorder-name {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.home-reorder-hidden-badge {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 7px;
+  flex-shrink: 0;
+}
+
+.home-reorder-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.home-reorder-move-btn {
+  appearance: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.home-reorder-move-btn:not(:disabled):hover,
+.home-reorder-move-btn:not(:disabled):focus-visible {
+  border-color: var(--accent-fg);
+  color: var(--accent-fg);
+  background: var(--accent-soft);
+  outline: none;
+}
+
+.home-reorder-move-btn:not(:disabled):active {
+  transform: scale(0.94);
+}
+
+.home-reorder-move-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.home-reorder-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.home-reorder-footer .btn-primary {
+  flex: 1;
+}
+
 /* 3 mini anillos SVG de macronutrientes (Nutrición) */
 .macro-rings-grid {
   display: grid;
@@ -5961,15 +6179,15 @@
 }
 
 .macro-ring-fill.is-protein {
-  stroke: var(--blue);
+  stroke: var(--macro-protein);
 }
 
 .macro-ring-fill.is-carbs {
-  stroke: var(--amber);
+  stroke: var(--macro-carbs);
 }
 
 .macro-ring-fill.is-fat {
-  stroke: var(--purple);
+  stroke: var(--macro-fat);
 }
 
 .macro-ring-pct {
@@ -7203,17 +7421,17 @@
 
 .nutri-macro.is-protein .macro-ring-fill {
   transition-delay: 0.05s;
-  filter: drop-shadow(0 0 4px rgba(139, 124, 246, 0.35));
+  filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.38));
 }
 
 .nutri-macro.is-carbs .macro-ring-fill {
   transition-delay: 0.11s;
-  filter: drop-shadow(0 0 4px rgba(251, 146, 60, 0.35));
+  filter: drop-shadow(0 0 4px rgba(251, 146, 60, 0.38));
 }
 
 .nutri-macro.is-fat .macro-ring-fill {
   transition-delay: 0.17s;
-  filter: drop-shadow(0 0 4px rgba(251, 191, 36, 0.35));
+  filter: drop-shadow(0 0 4px rgba(168, 85, 247, 0.38));
 }
 
 [data-theme="light"] .nutri-macro .macro-ring-fill {
@@ -7228,13 +7446,11 @@
   justify-content: center;
 }
 
-.nutri-macro.is-protein { --macro-c: #8B7CF6; }
-.nutri-macro.is-carbs { --macro-c: #FB923C; }
-.nutri-macro.is-fat { --macro-c: #FBBF24; }
+.nutri-macro.is-protein { --macro-c: var(--macro-protein); }
+.nutri-macro.is-carbs { --macro-c: var(--macro-carbs); }
+.nutri-macro.is-fat { --macro-c: var(--macro-fat); }
 
-[data-theme="light"] .nutri-macro.is-protein { --macro-c: #7C3AED; }
-[data-theme="light"] .nutri-macro.is-carbs { --macro-c: #EA580C; }
-[data-theme="light"] .nutri-macro.is-fat { --macro-c: #D97706; }
+.cal-macro-kcal { color: var(--accent-fg); font-weight: 700; }
 
 .nutri-macro .macro-ring-fill {
   stroke: var(--macro-c);

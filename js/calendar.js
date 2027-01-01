@@ -172,7 +172,7 @@ export function renderCalendarDayDetail(iso) {
               <div class="cal-group-entry-row">
                 <div class="cal-group-entry-main">
                   <strong>${escapeHtml(m.name)}</strong>
-                  <span class="cal-meal-row-macros">${fmtNum(m.kcal, 0)} kcal · Prot ${fmtNum(m.protein, 0)} g · Carbos ${fmtNum(m.carbs, 0)} g · Grasas ${fmtNum(m.fat, 0)} g</span>
+                  <span class="cal-meal-row-macros"><span class="cal-macro-kcal">${fmtNum(m.kcal, 0)} kcal</span> · Prot ${fmtNum(m.protein, 0)} g · Carbos ${fmtNum(m.carbs, 0)} g · Grasas ${fmtNum(m.fat, 0)} g</span>
                 </div>
                 <div class="card-corner-actions">
                   <button type="button" class="icon-btn-tiny" data-cal-edit-meal="${escapeHtml(m.id)}" data-cal-meal-date="${iso}" aria-label="Editar ${escapeHtml(m.name)}">${icon('edit', 15)}</button>
