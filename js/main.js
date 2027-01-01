@@ -195,6 +195,30 @@ function refreshMuscleViews() {
 }
 
 
+function updateBottomNavIndicator(immediate = false) {
+  const nav = document.querySelector('.bottom-nav');
+  const indicator = document.getElementById('bottom-nav-indicator');
+  const activeBtn = nav?.querySelector('.nav-item.is-active');
+  if (!nav || !indicator || !activeBtn) return;
+
+  const x = activeBtn.offsetLeft;
+  const w = activeBtn.offsetWidth;
+  if (!w) return;
+
+  const wasReady = indicator.classList.contains('is-ready');
+  const skipAnim = immediate || !wasReady;
+
+  if (skipAnim) indicator.classList.add('is-no-anim');
+  indicator.style.width = `${w}px`;
+  indicator.style.transform = `translate3d(${x}px, 0, 0)`;
+  if (!wasReady) indicator.classList.add('is-ready');
+
+  if (skipAnim) {
+    void indicator.offsetWidth;
+    indicator.classList.remove('is-no-anim');
+  }
+}
+
 function switchTab(tabName) {
   setActiveTab(tabName);
   document.body.dataset.activeTab = tabName;
@@ -203,6 +227,7 @@ function switchTab(tabName) {
     btn.classList.toggle('is-active', isActive);
     btn.setAttribute('aria-selected', String(isActive));
   });
+  updateBottomNavIndicator(false);
   document.querySelectorAll('.tab-view').forEach((section) => {
     const isActive = section.id === `view-${tabName}`;
     const wasHidden = section.hidden;
@@ -511,6 +536,17 @@ function bindGlobalEvents() {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
 
+  const syncNavIndicator = () => updateBottomNavIndicator(true);
+  window.addEventListener('resize', syncNavIndicator, { passive: true });
+  window.addEventListener('orientationchange', () => {
+    requestAnimationFrame(syncNavIndicator);
+  }, { passive: true });
+  const bottomNav = document.querySelector('.bottom-nav');
+  if (bottomNav && typeof ResizeObserver !== 'undefined') {
+    const navResizeObs = new ResizeObserver(() => updateBottomNavIndicator(true));
+    navResizeObs.observe(bottomNav);
+  }
+
   bindCustomSelectEvents();
   bindHomeEvents();
   bindOnboardingAndProfileEvents();
@@ -562,6 +598,7 @@ function init() {
       initSplashOverlay(false);
       switchTab('inicio');
     }
+    requestAnimationFrame(() => updateBottomNavIndicator(true));
     syncAllCustomSelects();
     syncTimerPrefsUI();
     loadFoodDatabase();
