@@ -7697,7 +7697,7 @@
 
 .recovery-map svg.recovery-body-svg {
   width: 100%;
-  max-height: 302px;
+  max-height: 296px;
   height: auto;
   margin: 0 auto;
   display: block;
@@ -7706,11 +7706,28 @@
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Eliminar cualquier borde/outline blanco nativo al tocar o enfocar músculos y etiquetas */
+.recovery-body-svg *,
+.body-label,
+.body-label:focus,
+.body-label:focus-visible,
+.body-muscle,
+.body-muscle:focus,
+.body-muscle:focus-visible,
+.recovery-tile:focus,
+.recovery-tile:focus-visible {
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* touch-action: none únicamente en la figura/músculos centrales; costados y etiquetas conservan pan-y */
 .body-central-figure,
 .body-silhouette-group,
+.body-base-part,
 .body-hitboxes-layer,
 .body-muscle-hit,
 .body-muscles-group,
@@ -7743,54 +7760,49 @@
   }
 }
 
-.body-head-shell {
+/* Partes anatómicas no entrenables (cabeza, pelo, cuello, manos, rodillas, tobillos, pies) */
+.body-base-part {
+  stroke: rgba(255, 255, 255, 0.1);
+  stroke-width: 0.7;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.body-part-head {
   fill: url(#fw-body-head-grad);
   stroke: rgba(255, 255, 255, 0.14);
-  stroke-width: 0.75;
-  stroke-linejoin: round;
 }
 
-.body-torso-shell {
-  fill: url(#fw-body-torso-grad);
-  stroke: rgba(255, 255, 255, 0.1);
-  stroke-width: 0.75;
-  stroke-linejoin: round;
+.body-part-hair {
+  fill: url(#fw-body-hair-grad);
+  stroke: rgba(255, 255, 255, 0.08);
 }
 
-.body-limb-shell {
+.body-part-limb {
   fill: url(#fw-body-limb-grad);
-  stroke: rgba(255, 255, 255, 0.11);
-  stroke-width: 0.75;
-  stroke-linejoin: round;
 }
 
-.body-tendon-plate {
-  fill: url(#fw-tendon-grad);
-  pointer-events: none;
-}
-
-.body-anat-line {
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.14);
-  stroke-width: 0.65;
-  stroke-linecap: round;
-  pointer-events: none;
-}
-
-[data-theme="light"] .body-head-shell,
-[data-theme="light"] .body-torso-shell,
-[data-theme="light"] .body-limb-shell {
+[data-theme="light"] .body-base-part {
   stroke: rgba(15, 23, 42, 0.18);
 }
 
-[data-theme="light"] .body-anat-line {
-  stroke: rgba(15, 23, 42, 0.16);
+[data-theme="light"] .body-part-head {
+  fill: #CBD5E1;
+}
+
+[data-theme="light"] .body-part-hair {
+  fill: #64748B;
+}
+
+[data-theme="light"] .body-part-limb {
+  fill: #CBD5E1;
 }
 
 .body-muscle-hit {
   fill: transparent;
   stroke: transparent;
-  stroke-width: 12;
+  stroke-width: 11;
+  vector-effect: non-scaling-stroke;
   stroke-linejoin: round;
   stroke-linecap: round;
   pointer-events: all;
@@ -7805,23 +7817,12 @@
 .body-muscle-belly {
   stroke-linejoin: round;
   stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
   transition: stroke 0.18s ease, stroke-width 0.18s ease;
 }
 
 .body-muscle-sheen {
   pointer-events: none;
-}
-
-.body-muscle-fiber {
-  fill: none;
-  stroke: rgba(12, 18, 8, 0.24);
-  stroke-width: 0.65;
-  stroke-linecap: round;
-  pointer-events: none;
-}
-
-[data-theme="light"] .body-muscle-fiber {
-  stroke: rgba(15, 23, 42, 0.18);
 }
 
 .body-muscle.is-ready .body-muscle-belly {
@@ -7934,7 +7935,7 @@
 }
 
 .body-label text {
-  font-size: 9.9px;
+  font-size: 10.2px;
   font-weight: 600;
   fill: var(--text);
   font-family: var(--font);
