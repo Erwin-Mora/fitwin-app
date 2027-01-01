@@ -7621,6 +7621,7 @@
 
 /* ---------- Progreso: mapa corporal anatómico de alta precisión (v4.0.0) ---------- */
 .recovery-card {
+  padding: 12px 14px;
   --rec-mid: #FB923C;
   --body-shell-crown: #38404E;
   --body-shell-hi: #222833;
@@ -7658,20 +7659,20 @@
 .recovery-map-toolbar {
   display: flex;
   justify-content: center;
-  margin: 6px 0 8px;
+  margin: 4px 0 4px;
 }
 
 .recovery-map-toolbar .mini-segmented {
   margin: 0;
-  padding: 3px;
+  padding: 2.5px;
   background: var(--surface);
   border: 1px solid var(--border-strong);
 }
 
 .recovery-map-toolbar .mini-seg-btn {
-  min-height: 33px;
-  padding: 0 18px;
-  font-size: 0.78rem;
+  min-height: 30px;
+  padding: 0 16px;
+  font-size: 0.76rem;
   font-weight: 800;
   transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.14s ease;
 }
@@ -7688,20 +7689,41 @@
 
 .recovery-map {
   position: relative;
-  width: calc(100% + 12px);
-  max-width: 444px;
-  margin: 2px -6px 0;
+  width: 100%;
+  max-width: 340px;
+  margin: 0 auto;
+  touch-action: pan-y;
 }
 
 .recovery-map svg.recovery-body-svg {
   width: 100%;
+  max-height: 302px;
   height: auto;
+  margin: 0 auto;
   display: block;
   overflow: visible;
-  touch-action: none;
+  touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+
+/* touch-action: none únicamente en la figura/músculos centrales; costados y etiquetas conservan pan-y */
+.body-central-figure,
+.body-silhouette-group,
+.body-hitboxes-layer,
+.body-muscle-hit,
+.body-muscles-group,
+.body-muscle,
+.body-muscle-belly {
+  touch-action: none;
+}
+
+.body-callouts-group,
+.body-label,
+.body-label-hit,
+.body-label-bg {
+  touch-action: pan-y;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -7912,7 +7934,7 @@
 }
 
 .body-label text {
-  font-size: 9.1px;
+  font-size: 9.9px;
   font-weight: 600;
   fill: var(--text);
   font-family: var(--font);
@@ -8037,15 +8059,15 @@
 
 /* Tarjeta fija de inspección debajo del mapa corporal */
 .recovery-map-detail {
-  margin-top: 8px;
+  margin-top: 5px;
 }
 
 .rmi-card {
   display: flex;
   flex-direction: column;
-  gap: 11px;
-  padding: 13px 15px;
-  border-radius: 16px;
+  gap: 8px;
+  padding: 10px 13px;
+  border-radius: 14px;
   background: linear-gradient(180deg, rgba(25, 32, 43, 0.94) 0%, rgba(17, 22, 30, 0.97) 100%);
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 22px rgba(0, 0, 0, 0.28);
@@ -8221,9 +8243,9 @@
 .recovery-map-legend {
   display: flex;
   justify-content: center;
-  gap: 14px;
-  margin-top: 11px;
-  font-size: 0.72rem;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 0.7rem;
   font-weight: 600;
   color: var(--text-secondary);
   flex-wrap: wrap;
@@ -8258,14 +8280,14 @@
 }
 
 .recovery-map-hint {
-  margin: 6px 0 4px;
+  margin: 3px 0 2px;
   text-align: center;
-  font-size: 0.73rem;
+  font-size: 0.7rem;
   color: var(--text-muted);
 }
 
 .recovery-card #recovery-list {
-  margin-top: 10px;
+  margin-top: 8px;
 }
 
 /* Evolución de fuerza: curva suave con animación de trazado progresivo y glow lima */

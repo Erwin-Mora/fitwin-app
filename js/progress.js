@@ -459,10 +459,10 @@ const BODY_SVG_DEFS = `
 `;
 
 const BODY_LEFT_LIMBS_SILHOUETTE = [
-  // Brazo atlético grueso + antebrazo robusto + muñeca + mano estilizada de 5 dedos
-  'M134 71 C119 73.5, 106.5 84.5, 107.2 103.5 C107.5 110, 108.8 114.5, 108.2 117.5 C100.5 126, 97.2 141.5, 100.8 158.5 C91.2 168.5, 83.4 188, 81.8 214 C78 218.2, 72.5 223.2, 69.5 226.8 C68.2 228.5, 69.8 230.5, 71.8 229.2 L77.8 225.2 L72 240.5 C71.3 242.4, 73.4 243.4, 74.6 241.5 L80.2 230.4 L76.6 245.5 C76.1 247.6, 78.4 248.3, 79.4 246.2 L83.8 232.4 L82.4 246.2 C82.2 248.2, 84.5 248.5, 85.2 246.4 L87.8 232.8 L88 243.6 C88 245.5, 90.2 245.5, 90.6 243.5 C91.8 235.5, 92.5 224.5, 91.2 215.2 C100.2 197.5, 110.2 180.5, 115.8 164.5 C122.4 153.5, 127.8 137.5, 130.5 120.5 Z',
-  // Pierna atlética ancha + rodilla esculpida + gemelo + tobillo + pie firme
-  'M134 202 C121.5 226, 119.5 264, 128.5 303 C128.2 310.5, 128.5 317.5, 130 323.5 C124.8 338, 125.5 356, 134.5 373 C134.2 376.5, 130.5 380.5, 126.2 384.5 C123.5 387, 124.5 389.5, 129.5 390 C136.5 390.8, 147.5 389.8, 150.8 386.5 C152.2 384.2, 150.5 379.5, 149.5 374.5 C148.8 371, 149.5 367.5, 151.2 364 C162.5 349, 166.2 331, 160.2 319.5 C160.5 313, 161.5 307, 163.5 301 C170.5 276, 175.8 247, 178.6 226 Z'
+  // Brazo atlético intacto + antebrazo + muñeca + mano estilizada de 5 dedos
+  'M134 71 C119 73.5, 106.5 84.5, 107.2 103.5 C107.5 110, 108.8 114.5, 108.2 117.5 C100.5 126, 97.2 141.5, 100.8 158.5 C91.2 168.5, 83.4 188, 81.8 214 C78 218.2, 72.5 223.2, 69.5 226.8 C68.2 228.5, 69.8 230.5, 71.8 229.2 L77.8 225.2 L72 240.5 C71.3 242.4, 73.4 243.4, 74.6 241.5 L80.2 230.4 L76.6 245.5 C76.1 247.6, 78.4 248.3, 79.4 246.2 L83.8 232.4 L82.4 246.2 C82.2 248.2, 84.5 248.5, 85.2 246.4 L87.8 232.8 L88 243.6 C88 245.5, 90.2 245.5, 90.6 243.5 C91.8 235.5, 92.5 224.5, 91.2 215.2 C100.2 197.5, 110.2 180.5, 115.8 164.5 C122.4 153.5, 127.8 137.5, 138.5 118.5 Z',
+  // Pierna atlética estilizada y proporcionada respecto a los brazos
+  'M144.5 204 C135.2 228, 133.5 264, 140.2 301.5 C140 308.5, 140.4 315.5, 141.6 321.5 C137.5 335.5, 138.2 353.5, 144.8 370.5 C144.5 374.5, 141.2 378.5, 137.5 382.5 C135.2 385, 136 387.5, 140.5 388 C146.8 388.6, 156 387.8, 158.8 384.8 C160 382.5, 158.6 377.8, 157.6 372.8 C157 369.5, 157.6 366, 159 362.5 C166.8 348, 169.2 331, 164.5 319.5 C164.8 313, 165.5 307, 167 301 C172.2 276.5, 176.4 247.5, 178.6 226.5 Z'
 ];
 
 function buildBodySilhouetteSvg(isBack = false) {
@@ -471,25 +471,25 @@ function buildBodySilhouetteSvg(isBack = false) {
     .join('');
 
   const headAndTorso = `
-    <path class="body-torso-shell" d="M167.5 53.5 C157.5 59.5, 143.5 65.5, 133 71.5 C125.5 87, 126.5 107, 131.5 125 C132.5 145, 134.5 167, 133.5 188 C132.5 200, 132.8 210, 135 218 C146 232, 164 239.5, 180 239.5 C196 239.5, 214 232, 225 218 C227.2 210, 227.5 200, 226.5 188 C225.5 167, 227.5 145, 228.5 125 C233.5 107, 234.5 87, 227 71.5 C216.5 65.5, 202.5 59.5, 192.5 53.5 Z"/>
-    <path class="body-head-shell" d="M180 7.5 C191.2 7.5, 197.8 15.5, 197.6 27.2 C200.2 28, 200.4 35.4, 197.4 37.6 C195.8 46.5, 190 53.6, 187.4 56 L191.8 69.5 C185.2 73.2, 174.8 73.2, 168.2 69.5 L172.6 56 C170 53.6, 164.2 46.5, 162.6 37.6 C159.6 35.4, 159.8 28, 162.4 27.2 C162.2 15.5, 168.8 7.5, 180 7.5 Z"/>
+    <path class="body-torso-shell" d="M168.5 54 C158.5 59.8, 145 65.8, 135 71.5 C130.5 86, 132 105, 138.5 122.5 C141.8 142, 144.8 164, 144.2 185 C143.6 196.5, 143.8 206, 145.8 214.5 C154.5 227.5, 167.5 234.5, 180 234.5 C192.5 234.5, 205.5 227.5, 214.2 214.5 C216.2 206, 216.4 196.5, 215.8 185 C215.2 164, 218.2 142, 221.5 122.5 C228 105, 229.5 86, 225 71.5 C215 65.8, 201.5 59.8, 191.5 54 Z"/>
+    <path class="body-head-shell" d="M180 7.5 C190.6 7.5, 197 15.2, 196.8 26.8 C199.4 27.6, 199.6 34.8, 196.6 37 C195 45.8, 189.4 52.8, 186.8 55.2 L191 68.5 C184.8 72.2, 175.2 72.2, 169 68.5 L173.2 55.2 C170.6 52.8, 165 45.8, 163.4 37 C160.4 34.8, 160.6 27.6, 163.2 26.8 C163 15.2, 169.4 7.5, 180 7.5 Z"/>
   `;
 
   const anatomicalDetails = isBack
     ? `
-      <path class="body-anat-line" d="M180 56 L180 194"/>
+      <path class="body-anat-line" d="M180 56 L180 192"/>
       <path class="body-tendon-plate" d="${pairPaths([
-        'M142.5 348 C145.2 348, 147.2 359, 147.2 377 L143.2 377 C143.2 359, 141 351, 142.5 348 Z'
+        'M149.8 347 C152.2 347, 153.8 358, 153.8 375 L150.2 375 C150.2 358, 148.4 350, 149.8 347 Z'
       ]).join(' ')}"/>
     `
     : `
-      <path class="body-anat-line" d="M169.5 54.5 L178.2 75.5 M190.5 54.5 L181.8 75.5"/>
-      <path class="body-anat-line" d="M136 73.2 C149 76.8, 164.5 77.2, 177.8 75.4 M224 73.2 C211 76.8, 195.5 77.2, 182.2 75.4"/>
+      <path class="body-anat-line" d="M170 54.5 L178.2 75.5 M190 54.5 L181.8 75.5"/>
+      <path class="body-anat-line" d="M137 73.2 C149.5 76.6, 164.5 77, 177.8 75.4 M223 73.2 C210.5 76.6, 195.5 77, 182.2 75.4"/>
       <path class="body-tendon-plate" d="${pairPaths([
-        'M136.5 301.5 C141.5 298.5, 149.5 298.8, 153.2 304 C154.2 310.5, 151.5 318.5, 145.2 322 C139.2 319, 135.2 310.5, 136.5 301.5 Z',
-        'M142.8 323 L146.5 323 L144.8 370 L141.4 370 Z',
-        'M136 332 C133.5 344, 133.8 357, 137.5 369',
-        'M154.5 330 C157.5 342, 156.8 355, 151.5 367'
+        'M145.5 300.5 C149.8 297.8, 156.5 298, 159.5 303 C160.4 309, 158.2 316.5, 152.8 319.8 C147.8 317, 144.4 309, 145.5 300.5 Z',
+        'M150.5 321.5 L153.5 321.5 L152.2 368.5 L149.4 368.5 Z',
+        'M144.5 331 C142.5 343, 142.8 355, 145.8 367',
+        'M159.8 329 C162.2 341, 161.6 353, 157.5 365'
       ]).join(' ')}"/>
     `;
 
@@ -509,10 +509,10 @@ const BODY_VIEWS_DATA = {
       {
         key: 'trapecio',
         paths: pairPaths([
-          'M169.5 56.5 C159.5 61.5, 146.5 66.8, 135.5 72.2 C146.2 75.4, 161.2 75.2, 173.2 71.5 Z'
+          'M169.8 56.5 C160.2 61.5, 147.5 66.8, 136.5 72.2 C146.8 75.2, 161.4 75, 173.4 71.5 Z'
         ]),
         fibers: pairPaths([
-          'M167.8 62.2 C159.5 66, 149.8 69.5, 141.5 72'
+          'M168.2 62.2 C160.2 66, 150.8 69.5, 142.5 72'
         ])
       },
       {
@@ -528,18 +528,18 @@ const BODY_VIEWS_DATA = {
       {
         key: 'pecho',
         paths: pairPaths([
-          'M136.2 76.8 C148.5 73.6, 166.5 74.8, 178.4 78.6 L178.4 116.5 C171.2 125.2, 148.8 126.4, 135.8 117.8 C128.8 112.2, 127.8 90.5, 136.2 76.8 Z'
+          'M138.2 76.8 C149.5 73.8, 166.8 75, 178.4 78.6 L178.4 114.2 C171.8 122.2, 152.2 123.2, 140.2 115.2 C133.6 110.2, 131.8 90.2, 138.2 76.8 Z'
         ]),
         fibers: pairPaths([
-          'M135.5 88.5 C147.8 86.5, 164.5 88.2, 177.2 92.2',
-          'M133.5 100.5 C147.2 100.2, 164.2 101.5, 177.2 103.5',
-          'M136.8 111.5 C148.5 113.5, 163.8 114.2, 176.8 112.5'
+          'M138.5 87.8 C149.5 86, 165 87.8, 177.2 91.5',
+          'M137.5 99.2 C149.2 99, 164.8 100.2, 177.2 102.2',
+          'M140.5 109.8 C150.8 111.6, 164.4 112.2, 176.8 110.5'
         ])
       },
       {
         key: 'biceps',
         paths: pairPaths([
-          // Bíceps braquial voluminoso + braquial externo
+          // Bíceps intacto
           'M125.8 112.5 C119.2 114.8, 113.2 120.8, 109.5 130.5 C105.5 141.5, 105.5 153.8, 109.8 160.8 C115.2 163.2, 121.8 157.2, 125.8 145.2 C129.4 134.5, 130.2 120.5, 125.8 112.5 Z',
           'M112.2 120.5 C106.2 124.5, 100.8 134.5, 100.5 146.5 C100.4 153.5, 103.2 158.8, 106.8 159.5 C104.5 151.5, 105.2 139.5, 112.2 120.5 Z'
         ]),
@@ -550,7 +550,7 @@ const BODY_VIEWS_DATA = {
       {
         key: 'antebrazos',
         paths: pairPaths([
-          // Doble vientre: supinador largo (externo) + flexores del antebrazo (interno)
+          // Antebrazo intacto
           'M103.5 160.5 C94.2 166.5, 86.8 184.5, 83.4 211.5 C85.4 213.2, 87.8 212.5, 89.8 207.5 C95.4 191.5, 101.4 176.5, 105.8 164.5 C105.8 161.2, 104.8 159.8, 103.5 160.5 Z',
           'M108.4 164.5 C103.8 176.5, 97.6 192.5, 91.2 211.8 C93.2 213.5, 95.8 212.8, 98.4 207.8 C106.2 193.5, 112.8 179.5, 115.4 167.8 C114.2 164.2, 111.2 163.2, 108.4 164.5 Z'
         ]),
@@ -562,53 +562,53 @@ const BODY_VIEWS_DATA = {
       {
         key: 'abdomen',
         paths: pairPaths([
-          // 4 bloques del recto abdominal + serratos + oblicuo externo
-          'M161.2 125.5 C166.8 123, 173.8 123.8, 178.4 125.8 L178.4 145.2 C171.2 146.6, 162.8 145.2, 159.8 141.5 C158.6 135.8, 159.4 129.5, 161.2 125.5 Z',
-          'M159.6 148.6 C165.8 150, 172.8 150, 178.4 148.6 L178.4 169 C171.2 170.4, 162.5 169, 159.6 165.2 C158.5 159.5, 158.5 153.5, 159.6 148.6 Z',
-          'M160.2 172.4 C166.2 173.8, 172.8 173.8, 178.4 172.4 L178.4 192.5 C171.5 193.8, 163.2 192.4, 160.4 188.6 C159.4 183.2, 159.4 177.2, 160.2 172.4 Z',
-          'M161.2 196 C166.8 197.4, 173 197.4, 178.4 196 L178.4 232.5 C171.2 230.2, 164.5 218.5, 161.6 205.8 C160.8 201.5, 160.6 198.2, 161.2 196 Z',
-          'M135.2 123.5 C142.8 126.2, 151.8 131.5, 155.8 140.5 C155.8 159.5, 156.4 180.5, 158.5 203.5 C158.8 210.5, 157.5 216.5, 154.5 217.5 C146.5 212.5, 140.5 198.5, 137.8 178.5 C135.5 160.5, 132.8 135.5, 135.2 123.5 Z'
+          // Core estilizado: 4 pares de recto abdominal + oblicuos atléticos con cintura en V
+          'M164.4 123.5 C169 121.2, 174.6 122, 178.4 123.8 L178.4 142.8 C172.4 144, 165.6 142.8, 163.2 139.2 C162.2 133.8, 162.8 127.5, 164.4 123.5 Z',
+          'M163.2 146.2 C168.2 147.4, 173.8 147.4, 178.4 146.2 L178.4 166 C172.4 167.2, 165.5 166, 163.2 162.4 C162.2 157, 162.2 151, 163.2 146.2 Z',
+          'M163.6 169.4 C168.5 170.6, 173.8 170.6, 178.4 169.4 L178.4 189 C172.6 190.2, 166 188.8, 163.8 185.2 C162.8 180, 162.8 174.2, 163.6 169.4 Z',
+          'M164.5 192.5 C169 193.8, 174 193.8, 178.4 192.5 L178.4 227 C172.4 224.8, 167.2 213.8, 164.8 201.8 C164.2 197.8, 164 194.5, 164.5 192.5 Z',
+          'M142.2 121.8 C148.6 124.4, 156.2 129.4, 159.6 138 C159.6 156.5, 160.2 177, 161.8 199 C162 205.5, 160.8 211.2, 158.4 212.2 C151.8 207.5, 147.4 194, 145.6 174.8 C144 157.5, 140.4 133.5, 142.2 121.8 Z'
         ]),
         fibers: pairPaths([
-          'M136.5 135.5 L153.5 144.5',
-          'M137.2 149.5 L154.2 158.5',
-          'M138.5 164.5 L154.8 173.5',
-          'M140.2 180.5 L155.8 191.5'
+          'M143.5 133.5 L157.6 142',
+          'M144.8 147.5 L158.2 156',
+          'M146.2 162.5 L158.8 171',
+          'M147.6 178.5 L159.5 188.5'
         ])
       },
       {
         key: 'cuadriceps',
         paths: pairPaths([
-          // Vasto lateral amplio + Recto femoral central + Vasto medial (gota VMO)
-          'M136.2 222.5 C124.8 244.5, 121.8 272.5, 129.8 301.5 C133.5 302.5, 137.5 294.5, 139.8 278.5 C142.2 259.5, 143.2 238.5, 141.8 225.5 C139.8 222.5, 137.8 221.5, 136.2 222.5 Z',
-          'M145.4 215.5 C143.8 236.5, 142.2 263.5, 140.8 290.5 C142.5 296.8, 147.2 297.2, 149.8 290.5 C153.5 264.5, 156.2 239.5, 156.8 219.5 C153.2 215.8, 148.8 214.5, 145.4 215.5 Z',
-          'M159.2 242.5 C156.8 260.5, 153.8 279.5, 151.8 296.5 C151.5 303.8, 156.5 307.8, 161.2 303.8 C166.4 295.5, 170.8 272.5, 172.2 248.5 C168.5 243.5, 163.2 241.8, 159.2 242.5 Z'
+          // Cuádriceps atléticos y estilizados (3 cabezas definidas sin exceso de anchura)
+          'M144.5 220.5 C136.8 242, 135 270, 141.4 298.5 C144.5 299.4, 147.5 291.5, 149.2 276 C151 257.5, 151.6 237, 150.4 224 C148.6 221, 146.2 219.8, 144.5 220.5 Z',
+          'M152.8 214.5 C151.6 235, 150.4 261.5, 149.4 288 C150.8 294, 154.6 294.4, 156.8 288 C159.6 262.5, 161.6 238, 162 218.5 C159 215, 155.5 213.6, 152.8 214.5 Z',
+          'M163.6 241.5 C161.8 259, 159.4 277.5, 157.8 294 C157.6 301, 161.8 304.8, 165.6 301 C169.8 293, 173.4 270.5, 174.5 247.5 C171.5 242.8, 167 240.8, 163.6 241.5 Z'
         ]),
         fibers: pairPaths([
-          'M149.5 227 L145.8 283',
-          'M133.5 244 C130.2 262, 130.2 279, 132.4 294',
-          'M163.5 254 C162.5 271, 160.5 286, 157.8 298'
+          'M156 226 L153.2 281',
+          'M142.8 243 C140.2 260, 140.2 277, 142 291',
+          'M167.2 253 C166.4 269, 164.8 284, 162.6 295'
         ])
       },
       {
         key: 'pantorrillas',
         paths: pairPaths([
-          // Tibial anterior / peroneo externo + gemelo interno
-          'M131.5 322.5 C127.2 336.5, 127.8 353.5, 134.2 368.5 C136.8 369.5, 139.2 365.5, 139.8 354.5 C140.5 341.5, 140.2 329.5, 137.8 322 C135.8 320.8, 133.2 321.2, 131.5 322.5 Z',
-          'M148.8 320.8 C147.8 333.5, 147.8 348.5, 149.2 363.5 C151.8 364.5, 156.2 358.8, 159.5 346.5 C162.4 334.5, 160.8 324.8, 155.8 320.5 C153.5 319.5, 150.6 319.5, 148.8 320.8 Z'
+          // Tibial anterior externo + gemelo interno estilizados
+          'M140.8 321 C137.4 334.8, 137.8 351.5, 143.2 366 C145.4 367, 147.4 363.2, 147.8 352.5 C148.4 339.8, 148.2 328, 146.2 320.6 C144.5 319.5, 142.2 319.8, 140.8 321 Z',
+          'M155.2 319.5 C154.4 332, 154.4 346.8, 155.6 361.5 C157.8 362.4, 161.4 356.8, 164.2 344.8 C166.5 333, 165.2 323.5, 161 319.2 C159 318.2, 156.6 318.2, 155.2 319.5 Z'
         ]),
         fibers: []
       }
     ],
     callouts: [
-      { key: 'trapecio', shortLabel: 'Trapecio', side: 'left', y: 28, ax: 155, ay: 67 },
-      { key: 'pecho', shortLabel: 'Pecho', side: 'left', y: 88, ax: 155, ay: 99 },
-      { key: 'abdomen', shortLabel: 'Abdomen', side: 'left', y: 152, ax: 168, ay: 160 },
-      { key: 'cuadriceps', shortLabel: 'Cuádriceps', side: 'left', y: 258, ax: 147, ay: 262 },
+      { key: 'trapecio', shortLabel: 'Trapecio', side: 'left', y: 28, ax: 156, ay: 67 },
+      { key: 'pecho', shortLabel: 'Pecho', side: 'left', y: 86, ax: 158, ay: 98 },
+      { key: 'abdomen', shortLabel: 'Abdomen', side: 'left', y: 152, ax: 170, ay: 158 },
+      { key: 'cuadriceps', shortLabel: 'Cuádriceps', side: 'left', y: 258, ax: 153, ay: 260 },
       { key: 'hombros', shortLabel: 'Hombros', side: 'right', y: 34, ax: 239, ay: 95 },
       { key: 'biceps', shortLabel: 'Bíceps', side: 'right', y: 116, ax: 244, ay: 138 },
-      { key: 'antebrazos', shortLabel: 'Antebrazos', side: 'right', y: 174, ax: 263, ay: 186 },
-      { key: 'pantorrillas', shortLabel: 'Pantorrilla', side: 'right', y: 328, ax: 207, ay: 340 }
+      { key: 'antebrazos', shortLabel: 'Antebrazos', side: 'right', y: 162, ax: 261, ay: 183 },
+      { key: 'pantorrillas', shortLabel: 'Pantorrilla', side: 'right', y: 328, ax: 201, ay: 339 }
     ]
   },
   back: {
@@ -617,11 +617,11 @@ const BODY_VIEWS_DATA = {
       {
         key: 'trapecio',
         paths: pairPaths([
-          'M178.6 53.5 C167.2 58.2, 150.2 65.2, 136.5 72.5 C146.5 81.5, 156.8 95.5, 165.8 114.5 C170.5 125.2, 174.8 134.8, 178.6 141.5 Z'
+          'M178.6 53.5 C167.8 58.2, 151.5 65.2, 138.2 72.5 C147.8 81.2, 157.8 94.8, 166.5 113.5 C171 124, 175 133.5, 178.6 140 Z'
         ]),
         fibers: pairPaths([
-          'M177.2 70.5 C165.5 73.8, 153.5 76.2, 143.5 76.5',
-          'M177.5 91.5 C168.5 92.2, 159.5 90.8, 152 87.8'
+          'M177.2 70.5 C166.2 73.8, 154.8 76, 145 76.4',
+          'M177.5 91 C169 91.8, 160.5 90.4, 153.2 87.5'
         ])
       },
       {
@@ -636,18 +636,18 @@ const BODY_VIEWS_DATA = {
       {
         key: 'espalda',
         paths: pairPaths([
-          // Redondo mayor + dorsal ancho en V (cobra lats)
-          'M132.5 96.5 C141.5 91.5, 152.5 99.8, 161.5 117.5 C166.8 130.5, 168.2 148.5, 164.2 167.5 C154.5 164.8, 145.5 153.5, 139.8 137.5 C133.8 120.5, 129.2 106.2, 132.5 96.5 Z'
+          // Dorsales en V estilizados hacia la cintura
+          'M136.8 95.5 C144.8 91.2, 154.8 99.5, 162.8 116.5 C167.5 129.5, 168.8 146.5, 165.5 164.5 C157.5 161.8, 149.8 151.2, 144.8 136 C139.5 119.5, 134.5 105, 136.8 95.5 Z'
         ]),
         fibers: pairPaths([
-          'M135.5 109.5 C144.8 118.5, 154.2 131.5, 161.5 147.5',
-          'M139.2 127.5 C147.2 136.5, 155.2 148.5, 161.5 160.5'
+          'M139.5 108.5 C147.8 117.5, 156.2 130, 162.8 145.5',
+          'M143.2 126 C150.2 135, 157.2 146.5, 162.8 158'
         ])
       },
       {
         key: 'triceps',
         paths: pairPaths([
-          // Cabeza lateral + cabeza larga del tríceps (herradura)
+          // Tríceps intacto
           'M126.5 108.5 C118.5 111.5, 110.5 118.5, 106.5 129.5 C101.8 141.5, 102.5 154.5, 106.5 160.5 C110.2 161.5, 113.5 155.5, 115.2 144.5 C117.2 132.5, 122.2 119.5, 126.5 108.5 Z',
           'M128.2 111.5 C124.2 121.5, 120.5 133.5, 118.5 146.5 C117.5 155.5, 119.8 161.5, 123.5 160.5 C128.2 152.5, 131.2 137.5, 131.2 121.5 C130.8 116.5, 129.8 113.2, 128.2 111.5 Z'
         ]),
@@ -658,6 +658,7 @@ const BODY_VIEWS_DATA = {
       {
         key: 'antebrazos',
         paths: pairPaths([
+          // Antebrazo intacto
           'M103.5 160.5 C94.2 166.5, 86.8 184.5, 83.4 211.5 C85.4 213.2, 87.8 212.5, 89.8 207.5 C95.4 191.5, 101.4 176.5, 105.8 164.5 C105.8 161.2, 104.8 159.8, 103.5 160.5 Z',
           'M108.4 164.5 C103.8 176.5, 97.6 192.5, 91.2 211.8 C93.2 213.5, 95.8 212.8, 98.4 207.8 C106.2 193.5, 112.8 179.5, 115.4 167.8 C114.2 164.2, 111.2 163.2, 108.4 164.5 Z'
         ]),
@@ -669,51 +670,51 @@ const BODY_VIEWS_DATA = {
       {
         key: 'lumbar',
         paths: pairPaths([
-          'M167.8 143.5 C172.8 143.5, 176.8 147.2, 178.4 152.5 L178.4 193.5 C169.2 193.5, 158.2 188.2, 155.2 178.5 C153.5 168.5, 161.2 152.5, 167.8 143.5 Z'
+          'M169.2 142.5 C173.5 142.5, 177 146, 178.4 151 L178.4 190.5 C170.5 190.5, 161.5 185.5, 159.2 176.5 C157.8 167, 163.8 151.2, 169.2 142.5 Z'
         ]),
         fibers: pairPaths([
-          'M170.5 151 L168.8 188'
+          'M171.5 150 L170 185.5'
         ])
       },
       {
         key: 'gluteos',
         paths: pairPaths([
-          'M146.5 193.5 C157.5 191.5, 170.5 196.8, 178.6 204.2 L178.6 241.5 C165.5 248.5, 144.8 243.5, 138.2 227.5 C134.2 215.5, 138.8 199.2, 146.5 193.5 Z'
+          'M150.5 191.5 C159.8 189.8, 171.2 194.8, 178.6 201.8 L178.6 235.5 C167.5 241.8, 150.2 237.5, 144.8 223 C141.5 212, 144.5 196.8, 150.5 191.5 Z'
         ]),
         fibers: pairPaths([
-          'M143.5 210.5 C153.5 207.5, 165.5 211.5, 174.5 220.5'
+          'M148 207.5 C156.5 204.8, 166.8 208.5, 174.8 216.8'
         ])
       },
       {
         key: 'isquiotibiales',
         paths: pairPaths([
-          'M138.8 244.5 C130.5 262.5, 130.5 285.5, 136.2 306.5 C140.5 306.5, 145.5 298.5, 148.2 280.5 C150.2 265.5, 150.2 251.5, 146.8 244.5 Z',
-          'M151.8 245.5 C151.8 263.5, 150.5 285.5, 148.8 305.5 C153.8 305.5, 159.2 294.5, 167.2 264.5 L170.2 245.5 C163.8 246.8, 157.2 246.8, 151.8 245.5 Z'
+          'M145.5 239.5 C139.2 257.5, 139.2 280.5, 143.8 301.5 C147.2 301.5, 151.2 293.5, 153.2 275.5 C154.8 260.5, 154.8 246.5, 152 239.5 Z',
+          'M156.2 240.5 C156.2 258.5, 155.2 280.5, 153.8 300.5 C157.8 300.5, 162.2 289.5, 168.8 260 L171.2 240.5 C166 241.8, 160.6 241.8, 156.2 240.5 Z'
         ]),
         fibers: pairPaths([
-          'M141.5 255 L139.8 296',
-          'M159.5 255 L154.8 296'
+          'M147.8 250 L146.5 291',
+          'M162.5 250 L158.8 291'
         ])
       },
       {
         key: 'pantorrillas',
         paths: pairPaths([
-          'M133.2 315.5 C127.2 327.5, 127.2 344.5, 133.5 359.5 C137.2 359.5, 140.2 348.5, 141.2 331.5 L140 315.5 Z',
-          'M143.5 315.5 L143.2 332.5 C143.5 349.5, 146.5 361.2, 150.2 359.5 C156.8 345.5, 156.8 328.5, 151.2 315.5 Z'
+          'M142.2 314.5 C137.4 326.5, 137.4 343, 142.5 357.5 C145.5 357.5, 148 346.8, 148.8 330 L147.8 314.5 Z',
+          'M151 314.5 L150.8 331 C151 347.8, 153.4 359, 156.5 357.5 C161.8 343.8, 161.8 327.2, 157.2 314.5 Z'
         ]),
         fibers: []
       }
     ],
     callouts: [
-      { key: 'trapecio', shortLabel: 'Trapecio', side: 'left', y: 28, ax: 162, ay: 82 },
-      { key: 'espalda', shortLabel: 'Espalda', side: 'left', y: 96, ax: 147, ay: 128 },
-      { key: 'lumbar', shortLabel: 'Lumbar', side: 'left', y: 158, ax: 168, ay: 170 },
-      { key: 'gluteos', shortLabel: 'Glúteos', side: 'left', y: 256, ax: 156, ay: 222 },
+      { key: 'trapecio', shortLabel: 'Trapecio', side: 'left', y: 28, ax: 163, ay: 82 },
+      { key: 'espalda', shortLabel: 'Espalda', side: 'left', y: 96, ax: 152, ay: 127 },
+      { key: 'lumbar', shortLabel: 'Lumbar', side: 'left', y: 158, ax: 170, ay: 168 },
+      { key: 'gluteos', shortLabel: 'Glúteos', side: 'left', y: 256, ax: 161, ay: 217 },
       { key: 'hombros', shortLabel: 'Hombros', side: 'right', y: 32, ax: 239, ay: 93 },
       { key: 'triceps', shortLabel: 'Tríceps', side: 'right', y: 114, ax: 247, ay: 136 },
-      { key: 'antebrazos', shortLabel: 'Antebrazos', side: 'right', y: 172, ax: 263, ay: 186 },
-      { key: 'isquiotibiales', shortLabel: 'Isquios', side: 'right', y: 268, ax: 211, ay: 276 },
-      { key: 'pantorrillas', shortLabel: 'Pantorrilla', side: 'right', y: 328, ax: 214, ay: 336 }
+      { key: 'antebrazos', shortLabel: 'Antebrazos', side: 'right', y: 162, ax: 261, ay: 183 },
+      { key: 'isquiotibiales', shortLabel: 'Isquios', side: 'right', y: 268, ax: 204, ay: 272 },
+      { key: 'pantorrillas', shortLabel: 'Pantorrilla', side: 'right', y: 328, ax: 206, ay: 336 }
     ]
   }
 };
@@ -1012,14 +1013,14 @@ export function renderMuscleRecoveryCard(options = {}) {
         `;
       }).join('');
 
-      const pillW = 92;
-      const pillH = 22;
+      const pillW = 95;
+      const pillH = 22.5;
       const calloutsSvg = viewCfg.callouts.map((c) => {
         const it = itemsByKey.get(c.key) || { label: c.shortLabel, pct: 100, sub: 'Listo' };
         const stCls = getRecoveryStateClass(it.pct);
         const isSel = selectedRecoveryMuscleKey === c.key;
         const selCls = isSel ? ' is-selected' : '';
-        const pillX = c.side === 'left' ? 2 : 266;
+        const pillX = c.side === 'left' ? 1 : 264;
         const lineX = c.side === 'left' ? pillX + pillW : pillX;
         const lineY = c.y + pillH / 2;
         return `
@@ -1027,19 +1028,21 @@ export function renderMuscleRecoveryCard(options = {}) {
           <circle class="body-anchor-halo ${stCls}${selCls}" data-halo-for="${escapeHtml(c.key)}" cx="${c.ax}" cy="${c.ay}" r="5.6"/>
           <circle class="body-anchor ${stCls}${selCls}" data-anchor-for="${escapeHtml(c.key)}" cx="${c.ax}" cy="${c.ay}" r="2.5"/>
           <g class="body-label ${stCls}${selCls}" data-muscle="${escapeHtml(c.key)}" role="button" tabindex="0" aria-pressed="${isSel}" aria-label="${escapeHtml(it.label)}: ${it.pct}% (${escapeHtml(it.sub)})">
-            <rect class="body-label-hit" x="${c.side === 'left' ? 0 : pillX - 4}" y="${c.y - 5}" width="${pillW + 6}" height="${pillH + 10}" rx="14" ry="14"/>
-            <rect class="body-label-bg" x="${pillX}" y="${c.y}" width="${pillW}" height="${pillH}" rx="11" ry="11"/>
-            <text x="${(pillX + pillW / 2).toFixed(1)}" y="${(c.y + 14.3).toFixed(1)}" text-anchor="middle">${escapeHtml(c.shortLabel)} <tspan class="body-label-pct">${it.pct}%</tspan></text>
+            <rect class="body-label-hit" x="${c.side === 'left' ? 0 : pillX - 4}" y="${c.y - 5}" width="${pillW + 5}" height="${pillH + 10}" rx="14" ry="14"/>
+            <rect class="body-label-bg" x="${pillX}" y="${c.y}" width="${pillW}" height="${pillH}" rx="11.2" ry="11.2"/>
+            <text x="${(pillX + pillW / 2).toFixed(1)}" y="${(c.y + 14.7).toFixed(1)}" text-anchor="middle">${escapeHtml(c.shortLabel)} <tspan class="body-label-pct">${it.pct}%</tspan></text>
           </g>
         `;
       }).join('');
 
       mapEl.innerHTML = `
-        <svg class="recovery-body-svg${viewSwitched ? ' is-view-entering' : ''}" viewBox="0 0 360 392" role="img" aria-label="Mapa anatómico de recuperación muscular (${activeRecoveryBodyView === 'back' ? 'Espalda' : 'Frente'})">
+        <svg class="recovery-body-svg${viewSwitched ? ' is-view-entering' : ''}" viewBox="0 0 360 390" role="img" aria-label="Mapa anatómico de recuperación muscular (${activeRecoveryBodyView === 'back' ? 'Espalda' : 'Frente'})">
           ${BODY_SVG_DEFS}
-          ${buildBodySilhouetteSvg(activeRecoveryBodyView === 'back')}
-          <g class="body-hitboxes-layer">${hitboxesSvg}</g>
-          <g class="body-muscles-group">${musclesSvg}</g>
+          <g class="body-central-figure" data-body-central="1">
+            ${buildBodySilhouetteSvg(activeRecoveryBodyView === 'back')}
+            <g class="body-hitboxes-layer">${hitboxesSvg}</g>
+            <g class="body-muscles-group">${musclesSvg}</g>
+          </g>
           <g class="body-callouts-group">${calloutsSvg}</g>
         </svg>
       `;
@@ -1717,7 +1720,7 @@ export function bindProgressEvents() {
     };
 
     recMapEl.addEventListener('contextmenu', (e) => {
-      if (e.target.closest('.recovery-body-svg')) e.preventDefault();
+      if (e.target.closest('[data-body-central]')) e.preventDefault();
     });
 
     recMapEl.addEventListener('touchmove', (e) => {
@@ -1726,8 +1729,9 @@ export function bindProgressEvents() {
 
     recMapEl.addEventListener('pointerdown', (e) => {
       if (e.button && e.button !== 0) return;
-      const svgEl = e.target.closest('.recovery-body-svg');
-      if (!svgEl) return;
+      // Solo activar arrastre continuo sobre la figura/músculos centrales; costados y etiquetas mantienen scroll vertical normal (pan-y)
+      const centralBodyEl = e.target.closest('[data-body-central]');
+      if (!centralBodyEl) return;
       activeScrubPointerId = e.pointerId;
       scrubHandledSelection = false;
       try { recMapEl.setPointerCapture(e.pointerId); } catch (_) { /* noop */ }
