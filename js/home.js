@@ -7,7 +7,7 @@ import {
 } from './utils.js';
 import {
   state, activeTab, sessionQuoteIndex, lastHomeSessionGroupId, lastHomePrExerciseId, progressPhotosCache,
-  DEFAULT_HOME_ORDER, normalizeHomeOrder,
+  DEFAULT_HOME_ORDER, DEFAULT_HOME_FILTER_ORDER, normalizeHomeOrder, normalizeHomeFilterOrder,
   setLastHomeSessionGroupId, setLastHomePrExerciseId, setTrainGroupFilter,
   setActiveProgressTab, setSelectedProgressExerciseId,
   setNutritionDate, setCalYear, setCalMonth, setSelectedCalendarDate, saveState,
@@ -20,6 +20,85 @@ import { renderHomeProgressRing, renderHomeWeekBars } from './charts.js';
 let activeHomeFilter = 'todo';
 let lastRenderedWaterMl = null;
 let waterSplashTimer = null;
+
+// Giroscopio para efecto marea en el orbe de Hidratación
+let waterTiltTarget = 0;
+let waterTiltCurrent = 0;
+let waterTiltRafId = null;
+let gyroListenerBound = false;
+let gyroPermissionAttempted = false;
+
+function isReducedMotion() {
+  return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+}
+
+function stepWaterTilt() {
+  waterTiltRafId = null;
+  if (activeHomeFilter !== 'hidratacion' || document.hidden || isReducedMotion()) return;
+  const tiltEl = document.getElementById('water-orb-tilt');
+  if (!tiltEl) return;
+  const diff = waterTiltTarget - waterTiltCurrent;
+  if (Math.abs(diff) < 0.05) {
+    waterTiltCurrent = waterTiltTarget;
+    tiltEl.style.setProperty('--water-tilt', `${waterTiltCurrent.toFixed(2)}deg`);
+    return;
+  }
+  waterTiltCurrent += diff * 0.14;
+  tiltEl.style.setProperty('--water-tilt', `${waterTiltCurrent.toFixed(2)}deg`);
+  waterTiltRafId = requestAnimationFrame(stepWaterTilt);
+}
+
+function handleDeviceOrientation(e) {
+  if (activeHomeFilter !== 'hidratacion' || activeTab !== 'inicio' || document.hidden || isReducedMotion()) return;
+  if (typeof e?.gamma !== 'number' || !Number.isFinite(e.gamma)) return;
+  // Invertimos el signo para que el líquido permanezca horizontal respecto a la gravedad
+  waterTiltTarget = clamp(-e.gamma * 0.45, -18, 18);
+  if (!waterTiltRafId) {
+    waterTiltRafId = requestAnimationFrame(stepWaterTilt);
+  }
+}
+
+function bindGyroscopeListener() {
+  if (gyroListenerBound || typeof window === 'undefined' || typeof window.DeviceOrientationEvent === 'undefined') return;
+  try {
+    window.addEventListener('deviceorientation', handleDeviceOrientation, { passive: true });
+    gyroListenerBound = true;
+  } catch (_) { /* dispositivo sin soporte */ }
+}
+
+function requestGyroPermissionIfNeeded() {
+  if (gyroPermissionAttempted || typeof window === 'undefined') return;
+  gyroPermissionAttempted = true;
+  const DOE = window.DeviceOrientationEvent;
+  if (!DOE) return;
+  if (typeof DOE.requestPermission === 'function') {
+    try {
+      DOE.requestPermission()
+        .then((res) => { if (res === 'granted') bindGyroscopeListener(); })
+        .catch(() => { /* sin permiso, mantiene animación normal */ });
+    } catch (_) { /* noop */ }
+  } else {
+    bindGyroscopeListener();
+  }
+}
+
+function syncWaterGyroState() {
+  if (activeHomeFilter === 'hidratacion' && !isReducedMotion()) {
+    const DOE = typeof window !== 'undefined' ? window.DeviceOrientationEvent : null;
+    if (DOE && typeof DOE.requestPermission !== 'function') {
+      bindGyroscopeListener();
+    }
+    return;
+  }
+  if (waterTiltRafId) {
+    cancelAnimationFrame(waterTiltRafId);
+    waterTiltRafId = null;
+  }
+  waterTiltTarget = 0;
+  waterTiltCurrent = 0;
+  const tiltEl = document.getElementById('water-orb-tilt');
+  if (tiltEl) tiltEl.style.setProperty('--water-tilt', '0deg');
+}
 
 const HOME_SECTIONS_META = {
   session: { id: 'home-session-card', label: 'Entreno (Sesión de hoy)', moduleKey: null },
@@ -44,16 +123,42 @@ function getHomeSectionOrder() {
   return normalizeHomeOrder(state.settings?.homeOrder);
 }
 
+function getHomeFilterOrder() {
+  return normalizeHomeFilterOrder(state.settings?.homeFilterOrder);
+}
+
 function applyHomeSectionOrder() {
   const stack = document.getElementById('home-sections-stack');
   if (!stack) return;
   const order = getHomeSectionOrder();
-  for (const key of order) {
-    const meta = HOME_SECTIONS_META[key];
-    const el = meta ? document.getElementById(meta.id) : null;
-    if (el && el.parentElement === stack) {
-      stack.appendChild(el);
-    }
+  const desiredEls = order
+    .map((key) => {
+      const meta = HOME_SECTIONS_META[key];
+      return meta ? document.getElementById(meta.id) : null;
+    })
+    .filter((el) => el && el.parentElement === stack);
+  const currentEls = [...stack.children];
+  const alreadyOrdered = desiredEls.length === currentEls.length
+    && desiredEls.every((el, idx) => currentEls[idx] === el);
+  if (alreadyOrdered) return;
+  for (const el of desiredEls) {
+    stack.appendChild(el);
+  }
+}
+
+function applyHomeFilterOrder() {
+  const bar = document.getElementById('home-filter-bar');
+  if (!bar) return;
+  const fullOrder = ['todo', ...getHomeFilterOrder()];
+  const desiredEls = fullOrder
+    .map((key) => bar.querySelector(`[data-home-filter="${key}"]`))
+    .filter((el) => el && el.parentElement === bar);
+  const currentEls = [...bar.children];
+  const alreadyOrdered = desiredEls.length === currentEls.length
+    && desiredEls.every((el, idx) => currentEls[idx] === el);
+  if (alreadyOrdered) return;
+  for (const el of desiredEls) {
+    bar.appendChild(el);
   }
 }
 
@@ -61,6 +166,12 @@ function saveHomeSectionOrder(nextOrder) {
   state.settings.homeOrder = normalizeHomeOrder(nextOrder);
   saveState();
   applyHomeSectionOrder();
+}
+
+function saveHomeFilterOrder(nextOrder) {
+  state.settings.homeFilterOrder = normalizeHomeFilterOrder(nextOrder);
+  saveState();
+  applyHomeFilterOrder();
 }
 
 function renderHomeReorderList() {
@@ -95,6 +206,7 @@ function renderHomeReorderList() {
 export function applyHomeFilterAndModules() {
   const mods = getHomeModulesConfig();
   const isHydrationView = activeHomeFilter === 'hidratacion';
+  applyHomeFilterOrder();
   document.querySelectorAll('#home-filter-bar [data-home-filter]').forEach((btn) => {
     const isAct = btn.dataset.homeFilter === activeHomeFilter;
     btn.classList.toggle('is-active', isAct);
@@ -115,6 +227,7 @@ export function applyHomeFilterAndModules() {
 
   const isAllView = activeHomeFilter === 'todo';
   applyHomeSectionOrder();
+  syncWaterGyroState();
   if (waterCard) waterCard.classList.toggle('is-expanded', isHydrationView);
   if (kpisEl) {
     kpisEl.hidden = false;
@@ -437,7 +550,7 @@ export function renderHomeWaterCard(todayISO = toLocalISODate()) {
     }
   }
 
-  // Resumen últimos 7 días + encabezado "Hoy (X.X L)"
+  // Resumen últimos 7 días + encabezado "Hoy (X.X L)" (actualización en sitio para evitar parpadeos)
   const title7dEl = document.getElementById('home-water-7d-title');
   const grid7dEl = document.getElementById('home-water-7d-grid');
   const sum7dEl = document.getElementById('home-water-7d-summary');
@@ -447,7 +560,7 @@ export function renderHomeWaterCard(todayISO = toLocalISODate()) {
     const base = parseISODate(todayISO);
     let metDays = 0;
     let total7d = 0;
-    const colsHtml = [];
+    const daysData = [];
     for (let i = 6; i >= 0; i -= 1) {
       const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() - i);
       const iso = toLocalISODate(d);
@@ -456,24 +569,53 @@ export function renderHomeWaterCard(todayISO = toLocalISODate()) {
       const isMet = dayMl >= goalMl;
       if (isMet) metDays += 1;
       total7d += dayMl;
-      const isTodayCol = iso === todayISO;
-      const litersShort = dayMl > 0 ? formatLiters(dayMl) : '0';
-      colsHtml.push(`
-        <div class="water-7d-col${isTodayCol ? ' is-today' : ''}${isMet ? ' is-met' : ''}" role="listitem" title="${escapeHtml(formatDateShort(iso))}: ${formatLiters(dayMl)} L">
-          <div class="water-7d-bar-track">
-            <div class="water-7d-bar-fill" style="height:${dayPct}%"></div>
-          </div>
-          <span class="water-7d-day">${dayLabels[d.getDay()]}</span>
-          <span class="water-7d-val">${escapeHtml(litersShort)}</span>
-        </div>
-      `);
+      daysData.push({
+        iso,
+        dayMl,
+        dayPct,
+        isMet,
+        isTodayCol: iso === todayISO,
+        dayLabel: dayLabels[d.getDay()],
+        litersShort: dayMl > 0 ? formatLiters(dayMl) : '0'
+      });
     }
-    if (grid7dEl) grid7dEl.innerHTML = colsHtml.join('');
+    if (grid7dEl) {
+      const existingCols = grid7dEl.querySelectorAll('.water-7d-col');
+      if (grid7dEl.dataset.baseDate === todayISO && existingCols.length === daysData.length) {
+        daysData.forEach((item, idx) => {
+          const col = existingCols[idx];
+          col.classList.toggle('is-today', item.isTodayCol);
+          col.classList.toggle('is-met', item.isMet);
+          col.title = `${formatDateShort(item.iso)}: ${formatLiters(item.dayMl)} L`;
+          const fill = col.querySelector('.water-7d-bar-fill');
+          if (fill) fill.style.height = `${item.dayPct}%`;
+          const val = col.querySelector('.water-7d-val');
+          if (val) val.textContent = item.litersShort;
+        });
+      } else {
+        grid7dEl.dataset.baseDate = todayISO;
+        grid7dEl.innerHTML = daysData.map((item) => `
+          <div class="water-7d-col${item.isTodayCol ? ' is-today' : ''}${item.isMet ? ' is-met' : ''}" role="listitem" title="${escapeHtml(formatDateShort(item.iso))}: ${formatLiters(item.dayMl)} L">
+            <div class="water-7d-bar-track">
+              <div class="water-7d-bar-fill" style="height:${item.dayPct}%"></div>
+            </div>
+            <span class="water-7d-day">${item.dayLabel}</span>
+            <span class="water-7d-val">${escapeHtml(item.litersShort)}</span>
+          </div>
+        `).join('');
+      }
+    }
     if (sum7dEl) {
       const avgL = formatLiters(Math.round(total7d / 7));
       sum7dEl.textContent = `${metDays}/7 en meta · prom. ${avgL} L`;
     }
   }
+}
+
+// Actualización quirúrgica de agua sin reconstruir ni re-animar la vista de Inicio
+function syncWaterChangeUI(todayISO = toLocalISODate()) {
+  renderHomeWaterCard(todayISO);
+  renderHomeProgressRing(todayISO, new Date());
 }
 
 function addWaterEntry(amountMl, label = null) {
@@ -498,7 +640,7 @@ function addWaterEntry(amountMl, label = null) {
     state.waterLogByDate[todayISO] = state.waterLogByDate[todayISO].slice(-40);
   }
   saveState();
-  renderHomeView();
+  syncWaterChangeUI(todayISO);
   if (prev < goal && next >= goal) showToast('Meta de hidratación cumplida');
 }
 
@@ -676,9 +818,9 @@ export function bindHomeEvents() {
     if (targetTab) hooks.switchTab(targetTab);
   });
 
-  // Barra de píldoras de filtro en Inicio (v3.9.17)
+  // Barra de píldoras de filtro en Inicio (v3.9.17 + reordenación táctil v4.0.0)
   const triggerHomeFilterAnimation = (isHydrationEnter = false) => {
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (isReducedMotion()) return;
     const cards = [
       document.getElementById('home-session-card'),
       document.getElementById('home-progress-card'),
@@ -692,6 +834,9 @@ export function bindHomeEvents() {
       el.classList.remove('fw-panel-enter');
       void el.offsetWidth;
       el.classList.add('fw-panel-enter');
+      const cleanup = () => el.classList.remove('fw-panel-enter');
+      el.addEventListener('animationend', cleanup, { once: true });
+      setTimeout(cleanup, 340);
     });
     if (isHydrationEnter) {
       const orbEl = document.getElementById('water-orb');
@@ -715,12 +860,144 @@ export function bindHomeEvents() {
     }
   };
 
-  document.getElementById('home-filter-bar')?.addEventListener('click', (e) => {
+  const filterBarEl = document.getElementById('home-filter-bar');
+  let chipHoldTimer = null;
+  let chipPressTarget = null;
+  let chipPressPointerId = null;
+  let chipPressStartX = 0;
+  let chipPressStartY = 0;
+  let chipDraggingEl = null;
+  let chipDragBaseX = 0;
+  let chipInitialOrderKey = '';
+  let suppressNextFilterClick = false;
+
+  const cancelChipHold = () => {
+    if (chipHoldTimer) {
+      clearTimeout(chipHoldTimer);
+      chipHoldTimer = null;
+    }
+    chipPressTarget = null;
+  };
+
+  const finishChipDrag = () => {
+    cancelChipHold();
+    if (!filterBarEl || !chipDraggingEl) return;
+    chipDraggingEl.classList.remove('is-dragging-chip');
+    chipDraggingEl.style.removeProperty('--chip-drag-x');
+    filterBarEl.classList.remove('is-reordering-chips');
+    const nextOrder = [...filterBarEl.querySelectorAll('[data-home-filter]')]
+      .map((el) => el.dataset.homeFilter)
+      .filter((key) => key && key !== 'todo');
+    const changed = nextOrder.join(',') !== chipInitialOrderKey;
+    chipDraggingEl = null;
+    chipPressPointerId = null;
+    if (nextOrder.length) {
+      saveHomeFilterOrder(nextOrder);
+      if (changed) showToast('Orden de filtros guardado');
+    }
+    setTimeout(() => { suppressNextFilterClick = false; }, 120);
+  };
+
+  filterBarEl?.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+  });
+
+  filterBarEl?.addEventListener('touchmove', (e) => {
+    if (chipDraggingEl) e.preventDefault();
+  }, { passive: false });
+
+  filterBarEl?.addEventListener('pointerdown', (e) => {
+    if (e.button && e.button !== 0) return;
+    const pill = e.target.closest('[data-home-filter]');
+    if (!pill || pill.dataset.homeFilter === 'todo') return;
+    cancelChipHold();
+    chipPressTarget = pill;
+    chipPressPointerId = e.pointerId;
+    chipPressStartX = e.clientX;
+    chipPressStartY = e.clientY;
+    chipHoldTimer = setTimeout(() => {
+      chipHoldTimer = null;
+      if (!chipPressTarget || !filterBarEl) return;
+      chipDraggingEl = chipPressTarget;
+      chipDragBaseX = chipPressStartX;
+      chipInitialOrderKey = getHomeFilterOrder().join(',');
+      suppressNextFilterClick = true;
+      filterBarEl.classList.add('is-reordering-chips');
+      chipDraggingEl.classList.add('is-dragging-chip');
+      chipDraggingEl.style.setProperty('--chip-drag-x', '0px');
+      try { filterBarEl.setPointerCapture(chipPressPointerId); } catch (_) { /* noop */ }
+      try { navigator.vibrate?.(12); } catch (_) { /* noop */ }
+    }, 260);
+  });
+
+  filterBarEl?.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== chipPressPointerId) return;
+    if (!chipDraggingEl) {
+      if (chipHoldTimer) {
+        const movedX = Math.abs(e.clientX - chipPressStartX);
+        const movedY = Math.abs(e.clientY - chipPressStartY);
+        if (movedX > 10 || movedY > 10) cancelChipHold();
+      }
+      return;
+    }
+    e.preventDefault();
+    const dx = e.clientX - chipDragBaseX;
+    chipDraggingEl.style.setProperty('--chip-drag-x', `${dx}px`);
+    const movable = [...filterBarEl.querySelectorAll('[data-home-filter]:not([data-home-filter="todo"])')];
+    for (const sib of movable) {
+      if (sib === chipDraggingEl) continue;
+      const rect = sib.getBoundingClientRect();
+      const midX = rect.left + rect.width / 2;
+      const dragIdx = movable.indexOf(chipDraggingEl);
+      const sibIdx = movable.indexOf(sib);
+      if (dragIdx < sibIdx && e.clientX > midX) {
+        const beforeLeft = chipDraggingEl.getBoundingClientRect().left;
+        filterBarEl.insertBefore(chipDraggingEl, sib.nextSibling);
+        const afterLeft = chipDraggingEl.getBoundingClientRect().left;
+        chipDragBaseX += (afterLeft - beforeLeft);
+        chipDraggingEl.style.setProperty('--chip-drag-x', `${e.clientX - chipDragBaseX}px`);
+        break;
+      }
+      if (dragIdx > sibIdx && e.clientX < midX) {
+        const beforeLeft = chipDraggingEl.getBoundingClientRect().left;
+        filterBarEl.insertBefore(chipDraggingEl, sib);
+        const afterLeft = chipDraggingEl.getBoundingClientRect().left;
+        chipDragBaseX += (afterLeft - beforeLeft);
+        chipDraggingEl.style.setProperty('--chip-drag-x', `${e.clientX - chipDragBaseX}px`);
+        break;
+      }
+    }
+  });
+
+  filterBarEl?.addEventListener('pointerup', (e) => {
+    if (e.pointerId !== chipPressPointerId) return;
+    if (chipDraggingEl) finishChipDrag();
+    else cancelChipHold();
+  });
+  filterBarEl?.addEventListener('pointercancel', (e) => {
+    if (e.pointerId !== chipPressPointerId) return;
+    if (chipDraggingEl) finishChipDrag();
+    else cancelChipHold();
+  });
+  filterBarEl?.addEventListener('lostpointercapture', (e) => {
+    if (e.pointerId !== chipPressPointerId) return;
+    if (chipDraggingEl) finishChipDrag();
+    else cancelChipHold();
+  });
+
+  filterBarEl?.addEventListener('click', (e) => {
+    if (suppressNextFilterClick) {
+      e.preventDefault();
+      e.stopPropagation();
+      suppressNextFilterClick = false;
+      return;
+    }
     const pill = e.target.closest('[data-home-filter]');
     if (!pill) return;
     const next = pill.dataset.homeFilter;
     if (!['todo', 'entreno', 'hidratacion', 'progreso'].includes(next) || next === activeHomeFilter) return;
     activeHomeFilter = next;
+    if (next === 'hidratacion') requestGyroPermissionIfNeeded();
     applyHomeFilterAndModules();
     triggerHomeFilterAnimation(next === 'hidratacion');
   });
@@ -773,10 +1050,12 @@ export function bindHomeEvents() {
 
   let activeDragItem = null;
   let activeDragPointerId = null;
+  let dragOffsetBaseY = 0;
 
   const commitDragOrder = () => {
     if (!reorderListEl || !activeDragItem) return;
     activeDragItem.classList.remove('is-dragging');
+    activeDragItem.style.removeProperty('--drag-y');
     const nextOrder = [...reorderListEl.querySelectorAll('.home-reorder-item')]
       .map((el) => el.dataset.sectionKey)
       .filter(Boolean);
@@ -788,21 +1067,33 @@ export function bindHomeEvents() {
     }
   };
 
+  reorderListEl?.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+  });
+
+  reorderListEl?.addEventListener('touchmove', (e) => {
+    if (activeDragItem) e.preventDefault();
+  }, { passive: false });
+
   reorderListEl?.addEventListener('pointerdown', (e) => {
-    const grip = e.target.closest('[data-reorder-grip]');
-    if (!grip) return;
-    const item = grip.closest('.home-reorder-item');
+    if (e.button && e.button !== 0) return;
+    if (e.target.closest('[data-reorder-move]')) return;
+    const item = e.target.closest('.home-reorder-item');
     if (!item) return;
     e.preventDefault();
     activeDragItem = item;
     activeDragPointerId = e.pointerId;
+    dragOffsetBaseY = e.clientY;
     item.classList.add('is-dragging');
+    item.style.setProperty('--drag-y', '0px');
     try { reorderListEl.setPointerCapture(e.pointerId); } catch (_) { /* noop */ }
   });
 
   reorderListEl?.addEventListener('pointermove', (e) => {
     if (!activeDragItem || e.pointerId !== activeDragPointerId) return;
     e.preventDefault();
+    const dy = e.clientY - dragOffsetBaseY;
+    activeDragItem.style.setProperty('--drag-y', `${dy}px`);
     const siblings = [...reorderListEl.querySelectorAll('.home-reorder-item')];
     for (const sib of siblings) {
       if (sib === activeDragItem) continue;
@@ -811,11 +1102,19 @@ export function bindHomeEvents() {
       const dragIdx = siblings.indexOf(activeDragItem);
       const sibIdx = siblings.indexOf(sib);
       if (dragIdx < sibIdx && e.clientY > midY) {
+        const beforeTop = activeDragItem.getBoundingClientRect().top;
         reorderListEl.insertBefore(activeDragItem, sib.nextSibling);
+        const afterTop = activeDragItem.getBoundingClientRect().top;
+        dragOffsetBaseY += (afterTop - beforeTop);
+        activeDragItem.style.setProperty('--drag-y', `${e.clientY - dragOffsetBaseY}px`);
         break;
       }
       if (dragIdx > sibIdx && e.clientY < midY) {
+        const beforeTop = activeDragItem.getBoundingClientRect().top;
         reorderListEl.insertBefore(activeDragItem, sib);
+        const afterTop = activeDragItem.getBoundingClientRect().top;
+        dragOffsetBaseY += (afterTop - beforeTop);
+        activeDragItem.style.setProperty('--drag-y', `${e.clientY - dragOffsetBaseY}px`);
         break;
       }
     }
@@ -901,6 +1200,7 @@ export function bindHomeEvents() {
   });
 
   document.getElementById('home-water-card').addEventListener('click', (e) => {
+    requestGyroPermissionIfNeeded();
     const addBtn = e.target.closest('[data-water-add]');
     if (!addBtn) return;
     addWaterEntry(Number(addBtn.dataset.waterAdd), addBtn.dataset.waterLabel || null);
@@ -954,7 +1254,7 @@ export function bindHomeEvents() {
     }
     if (log.length === 0 && state.waterLogByDate[todayISO]) delete state.waterLogByDate[todayISO];
     saveState();
-    renderHomeView();
+    syncWaterChangeUI(todayISO);
     showToast(`Última toma eliminada (-${undoAmt} ml)`);
   });
 
@@ -979,6 +1279,7 @@ export function bindHomeEvents() {
 
   document.getElementById('btn-water-detail')?.addEventListener('click', () => {
     activeHomeFilter = 'hidratacion';
+    requestGyroPermissionIfNeeded();
     applyHomeFilterAndModules();
     triggerHomeFilterAnimation(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -994,8 +1295,15 @@ export function bindHomeEvents() {
     saveState();
     document.getElementById('water-goal-editor').hidden = true;
     document.getElementById('btn-water-edit-goal').setAttribute('aria-expanded', 'false');
-    renderHomeView();
+    syncWaterChangeUI();
     showToast(`Meta de agua: ${formatLiters(state.settings.waterGoalMl)} L`);
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && waterTiltRafId) {
+      cancelAnimationFrame(waterTiltRafId);
+      waterTiltRafId = null;
+    }
   });
 
   document.getElementById('home-pr-card').addEventListener('click', () => {

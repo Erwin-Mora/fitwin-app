@@ -258,6 +258,7 @@ export function requestRoutineSwitch(newRoutineId, sourceSelectEl = null) {
 
 // -------------------- Estado inicial por defecto v3.3.0 --------------------
 export const DEFAULT_HOME_ORDER = ['session', 'progress', 'hydration', 'week', 'pr', 'photos'];
+export const DEFAULT_HOME_FILTER_ORDER = ['entreno', 'hidratacion', 'progreso'];
 
 export function normalizeHomeOrder(rawOrder) {
   const valid = new Set(DEFAULT_HOME_ORDER);
@@ -272,6 +273,24 @@ export function normalizeHomeOrder(rawOrder) {
     }
   }
   for (const key of DEFAULT_HOME_ORDER) {
+    if (!seen.has(key)) out.push(key);
+  }
+  return out;
+}
+
+export function normalizeHomeFilterOrder(rawOrder) {
+  const valid = new Set(DEFAULT_HOME_FILTER_ORDER);
+  const seen = new Set();
+  const out = [];
+  if (Array.isArray(rawOrder)) {
+    for (const key of rawOrder) {
+      if (typeof key === 'string' && valid.has(key) && !seen.has(key)) {
+        seen.add(key);
+        out.push(key);
+      }
+    }
+  }
+  for (const key of DEFAULT_HOME_FILTER_ORDER) {
     if (!seen.has(key)) out.push(key);
   }
   return out;
@@ -301,7 +320,8 @@ export function createDefaultState() {
         pr: true,
         photos: true
       },
-      homeOrder: [...DEFAULT_HOME_ORDER]
+      homeOrder: [...DEFAULT_HOME_ORDER],
+      homeFilterOrder: [...DEFAULT_HOME_FILTER_ORDER]
     },
     profile: {
       name: '',
@@ -484,7 +504,8 @@ export function sanitizeState(raw) {
       pr: raw.settings?.homeModules?.pr !== false,
       photos: raw.settings?.homeModules?.photos !== false
     },
-    homeOrder: normalizeHomeOrder(raw.settings?.homeOrder)
+    homeOrder: normalizeHomeOrder(raw.settings?.homeOrder),
+    homeFilterOrder: normalizeHomeFilterOrder(raw.settings?.homeFilterOrder)
   };
 
   const rp = raw.profile || {};

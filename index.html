@@ -18,11 +18,11 @@
   <link rel="icon" type="image/png" sizes="512x512" href="icon-fw-512.png?v=399">
   <link rel="apple-touch-icon" sizes="192x192" href="icon-fw-192.png?v=399">
   <link rel="apple-touch-icon" sizes="512x512" href="icon-fw-512.png?v=399">
-  <link rel="stylesheet" href="css/tokens.css?v=404">
-  <link rel="stylesheet" href="css/base.css?v=404">
-  <link rel="stylesheet" href="css/components.css?v=404">
-  <link rel="stylesheet" href="css/onboarding.css?v=404">
-  <link rel="stylesheet" href="css/views.css?v=404">
+  <link rel="stylesheet" href="css/tokens.css?v=405">
+  <link rel="stylesheet" href="css/base.css?v=405">
+  <link rel="stylesheet" href="css/components.css?v=405">
+  <link rel="stylesheet" href="css/onboarding.css?v=405">
+  <link rel="stylesheet" href="css/views.css?v=405">
 </head>
 <body>
   <!-- ==================== SPLASH IN-APP (v3.8.7 SVG animado) ==================== -->
@@ -259,19 +259,21 @@
                 <circle class="water-orb-progress" id="water-orb-progress" cx="100" cy="100" r="94" stroke-dasharray="590.62" stroke-dashoffset="590.62"/>
               </svg>
               <div class="water-orb-globe" aria-hidden="true">
-                <div class="water-orb-fill">
-                  <svg class="water-wave wave-back" viewBox="0 0 400 26" preserveAspectRatio="none">
-                    <path d="M0 13 C33 3, 67 3, 100 13 C133 23, 167 23, 200 13 C233 3, 267 3, 300 13 C333 23, 367 23, 400 13 V26 H0 Z"/>
-                  </svg>
-                  <svg class="water-wave wave-front" viewBox="0 0 400 22" preserveAspectRatio="none">
-                    <path class="wave-front-body" d="M0 11 C33 21, 67 21, 100 11 C133 1, 167 1, 200 11 C233 21, 267 21, 300 11 C333 1, 367 1, 400 11 V22 H0 Z"/>
-                    <path class="wave-front-crest" d="M0 11 C33 21, 67 21, 100 11 C133 1, 167 1, 200 11 C233 21, 267 21, 300 11 C333 1, 367 1, 400 11"/>
-                  </svg>
-                  <span class="water-bubble b1"></span>
-                  <span class="water-bubble b2"></span>
-                  <span class="water-bubble b3"></span>
-                  <span class="water-bubble b4"></span>
-                  <span class="water-bubble b5"></span>
+                <div class="water-orb-tilt" id="water-orb-tilt">
+                  <div class="water-orb-fill">
+                    <svg class="water-wave wave-back" viewBox="0 0 400 26" preserveAspectRatio="none">
+                      <path d="M0 13 C33 3, 67 3, 100 13 C133 23, 167 23, 200 13 C233 3, 267 3, 300 13 C333 23, 367 23, 400 13 V26 H0 Z"/>
+                    </svg>
+                    <svg class="water-wave wave-front" viewBox="0 0 400 22" preserveAspectRatio="none">
+                      <path class="wave-front-body" d="M0 11 C33 21, 67 21, 100 11 C133 1, 167 1, 200 11 C233 21, 267 21, 300 11 C333 1, 367 1, 400 11 V22 H0 Z"/>
+                      <path class="wave-front-crest" d="M0 11 C33 21, 67 21, 100 11 C133 1, 167 1, 200 11 C233 21, 267 21, 300 11 C333 1, 367 1, 400 11"/>
+                    </svg>
+                    <span class="water-bubble b1"></span>
+                    <span class="water-bubble b2"></span>
+                    <span class="water-bubble b3"></span>
+                    <span class="water-bubble b4"></span>
+                    <span class="water-bubble b5"></span>
+                  </div>
                 </div>
                 <div class="water-orb-shine"></div>
               </div>
@@ -2884,7 +2886,7 @@
         </button>
       </div>
       <div class="modal-body">
-        <p class="modal-text">Usa las flechas o arrastra desde el ícono izquierdo para definir el orden en <strong>Todo</strong>.</p>
+        <p class="modal-text">Arrastra cualquier fila con el dedo o usa las flechas para definir el orden en <strong>Todo</strong>.</p>
         <div class="home-reorder-list" id="home-reorder-list" role="list" aria-label="Orden de secciones de Inicio"></div>
         <div class="modal-footer home-reorder-footer">
           <button type="button" class="btn btn-secondary btn-sm" id="btn-home-reorder-reset">Restablecer</button>
@@ -2894,6 +2896,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="js/main.js?v=404"></script>
+  <script type="module" src="js/main.js?v=405"></script>
 </body>
 </html>
