@@ -828,14 +828,14 @@ export function renderMuscleRecoveryCard(options = {}) {
         `;
       }).join('');
 
-      const pillW = 96;
-      const pillH = 23.5;
+      const pillW = 114;
+      const pillH = 28.5;
       const calloutsSvg = viewCfg.callouts.map((c) => {
         const it = itemsByKey.get(c.key) || { label: c.shortLabel, pct: 100, sub: 'Listo' };
         const stCls = getRecoveryStateClass(it.pct);
         const isSel = selectedRecoveryMuscleKey === c.key;
         const selCls = isSel ? ' is-selected' : '';
-        const pillX = c.side === 'left' ? 1 : 263;
+        const pillX = c.side === 'left' ? -10 : 256;
         const lineX = c.side === 'left' ? pillX + pillW : pillX;
         const lineY = c.y + pillH / 2;
         return `
@@ -843,9 +843,9 @@ export function renderMuscleRecoveryCard(options = {}) {
           <circle class="body-anchor-halo ${stCls}${selCls}" data-halo-for="${escapeHtml(c.key)}" cx="${c.ax}" cy="${c.ay}" r="5.4"/>
           <circle class="body-anchor ${stCls}${selCls}" data-anchor-for="${escapeHtml(c.key)}" cx="${c.ax}" cy="${c.ay}" r="2.4"/>
           <g class="body-label ${stCls}${selCls}" data-muscle="${escapeHtml(c.key)}" role="button" tabindex="0" aria-pressed="${isSel}" aria-label="${escapeHtml(it.label)}: ${it.pct}% (${escapeHtml(it.sub)})">
-            <rect class="body-label-hit" x="${c.side === 'left' ? 0 : pillX - 4}" y="${c.y - 5}" width="${pillW + 5}" height="${pillH + 10}" rx="14" ry="14"/>
-            <rect class="body-label-bg" x="${pillX}" y="${c.y}" width="${pillW}" height="${pillH}" rx="11.75" ry="11.75"/>
-            <text x="${(pillX + pillW / 2).toFixed(1)}" y="${(c.y + 15.2).toFixed(1)}" text-anchor="middle">${escapeHtml(c.shortLabel)} <tspan class="body-label-pct">${it.pct}%</tspan></text>
+            <rect class="body-label-hit" x="${c.side === 'left' ? pillX - 2 : pillX - 4}" y="${c.y - 4}" width="${pillW + 6}" height="${pillH + 8}" rx="16" ry="16"/>
+            <rect class="body-label-bg" x="${pillX}" y="${c.y}" width="${pillW}" height="${pillH}" rx="14.25" ry="14.25"/>
+            <text x="${(pillX + pillW / 2).toFixed(1)}" y="${(c.y + 18.6).toFixed(1)}" text-anchor="middle">${escapeHtml(c.shortLabel)} <tspan class="body-label-pct">${it.pct}%</tspan></text>
           </g>
         `;
       }).join('');
