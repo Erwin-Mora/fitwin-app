@@ -1775,6 +1775,87 @@ dialog:focus-visible {
   line-height: 1.3;
 }
 
+dialog.modal#modal-profile {
+  position: fixed;
+  inset: auto;
+  top: calc(12px + env(safe-area-inset-top));
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  left: auto;
+  margin: 0;
+  width: min(340px, calc(100vw - 24px));
+  max-width: none;
+  height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  max-height: none;
+  border-radius: 24px;
+  overflow: hidden;
+  transform: translate3d(110%, 0, 0);
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+dialog.modal#modal-profile[open].is-drawer-open {
+  transform: translate3d(0, 0, 0);
+}
+
+dialog.modal#modal-profile.is-drawer-dragging {
+  transition: none !important;
+}
+
+dialog.modal#modal-profile::backdrop {
+  background: rgba(4, 6, 9, 0.58);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity 280ms ease;
+}
+
+dialog.modal#modal-profile[open].is-drawer-open::backdrop {
+  opacity: 1;
+}
+
+[data-theme="light"] dialog.modal#modal-profile::backdrop {
+  background: rgba(11, 15, 23, 0.34);
+}
+
+#modal-profile .modal-content {
+  height: 100%;
+  max-height: 100%;
+  border-radius: 24px;
+  background: rgba(18, 22, 28, 0.82);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.62), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+}
+
+[data-theme="light"] #modal-profile .modal-content {
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow: 0 24px 52px rgba(15, 23, 42, 0.18);
+}
+
+#modal-profile .modal-header {
+  flex-shrink: 0;
+}
+
+#modal-profile .modal-sticky-footer {
+  background: rgba(18, 22, 28, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+[data-theme="light"] #modal-profile .modal-sticky-footer {
+  background: rgba(255, 255, 255, 0.78);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.modal#modal-profile,
+  dialog.modal#modal-profile::backdrop {
+    transition: none !important;
+  }
+}
+
 #modal-profile .custom-select-trigger {
   height: auto;
 }

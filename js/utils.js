@@ -450,15 +450,28 @@ export function syncModalScrollLock() {
   }
 }
 
+let profileDrawerCloseTimer = null;
+
 export function openDialog(id) {
   const dialog = document.getElementById(id);
   if (!dialog) return;
+  if (id === 'modal-profile' && profileDrawerCloseTimer) {
+    clearTimeout(profileDrawerCloseTimer);
+    profileDrawerCloseTimer = null;
+  }
   if (!dialog.hasAttribute('tabindex')) dialog.setAttribute('tabindex', '-1');
   const wasOpen = Boolean(dialog.open || dialog.hasAttribute('open'));
   if (typeof dialog.showModal === 'function') {
     if (!dialog.open) dialog.showModal();
   } else {
     dialog.setAttribute('open', '');
+  }
+  if (id === 'modal-profile') {
+    dialog.classList.remove('is-drawer-dragging');
+    dialog.style.transform = '';
+    requestAnimationFrame(() => {
+      if (dialog.open) dialog.classList.add('is-drawer-open');
+    });
   }
   syncModalScrollLock();
   if (!wasOpen && dialog.open && !dialog.contains(document.activeElement)) {
@@ -469,6 +482,46 @@ export function openDialog(id) {
 export function closeDialog(dialog) {
   if (!dialog) return;
   if (dialog.id === 'modal-technique') utilsHooks.stopTechAnimInterval();
+
+  if (dialog.id === 'modal-profile' && dialog.open) {
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    dialog.classList.remove('is-drawer-dragging');
+    void dialog.offsetWidth;
+    dialog.classList.remove('is-drawer-open');
+    dialog.style.transform = '';
+    if (reduced) {
+      if (typeof dialog.close === 'function') dialog.close();
+      else dialog.removeAttribute('open');
+      syncModalScrollLock();
+      return;
+    }
+    if (profileDrawerCloseTimer) clearTimeout(profileDrawerCloseTimer);
+    const finishClose = () => {
+      if (profileDrawerCloseTimer) {
+        clearTimeout(profileDrawerCloseTimer);
+        profileDrawerCloseTimer = null;
+      }
+      if (dialog.classList.contains('is-drawer-open')) return;
+      if (typeof dialog.close === 'function') {
+        if (dialog.open) dialog.close();
+      } else {
+        dialog.removeAttribute('open');
+      }
+      syncModalScrollLock();
+    };
+    const onEnd = (e) => {
+      if (e.target !== dialog || e.propertyName !== 'transform') return;
+      dialog.removeEventListener('transitionend', onEnd);
+      finishClose();
+    };
+    dialog.addEventListener('transitionend', onEnd);
+    profileDrawerCloseTimer = setTimeout(() => {
+      dialog.removeEventListener('transitionend', onEnd);
+      finishClose();
+    }, 320);
+    return;
+  }
+
   if (typeof dialog.close === 'function') {
     if (dialog.open) dialog.close();
   } else {
@@ -504,7 +557,12 @@ export function setupDialogs() {
       if (dialog.id === 'modal-technique') utilsHooks.stopTechAnimInterval();
       syncModalScrollLock();
     });
-    dialog.addEventListener('cancel', () => {
+    dialog.addEventListener('cancel', (e) => {
+      if (dialog.id === 'modal-profile') {
+        e.preventDefault();
+        closeDialog(dialog);
+        return;
+      }
       if (dialog.id === 'modal-technique') utilsHooks.stopTechAnimInterval();
       setTimeout(syncModalScrollLock, 0);
     });

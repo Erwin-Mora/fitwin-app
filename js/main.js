@@ -6,7 +6,7 @@ import {
 import {
   utilsHooks, showToast, setupDialogs, setupNumericGuards,
   syncAllCustomSelects, openCustomSelectSheet, bindCustomSelectEvents,
-  unitLabel, formatWeight, getAvatarMarkup, fmtNum
+  unitLabel, formatWeight, getAvatarMarkup, fmtNum, closeDialog
 } from './utils.js';
 import {
   state, restTimer, activeTab, activeNutritionTab, activeProgressTab, activeCalendarSubTab,
@@ -376,6 +376,83 @@ function bindGlobalEvents() {
     renderProfileSummaryCard();
     setProfileAccordion(null);
   });
+
+  // Gesto táctil swipe-right para cerrar el panel flotante de Perfil y ajustes
+  const profileDialog = document.getElementById('modal-profile');
+  const profileContent = profileDialog?.querySelector('.modal-content');
+  if (profileDialog && profileContent) {
+    const swipe = {
+      active: false,
+      pointerId: null,
+      startX: 0,
+      startY: 0,
+      lastX: 0,
+      startTime: 0,
+      dragging: false
+    };
+
+    const endProfileSwipe = (e) => {
+      if (!swipe.active || e.pointerId !== swipe.pointerId) return;
+      const wasDragging = swipe.dragging;
+      const dx = Math.max(0, swipe.lastX - swipe.startX);
+      const dt = Math.max(1, performance.now() - swipe.startTime);
+      const velocity = dx / dt;
+      swipe.active = false;
+      swipe.pointerId = null;
+      swipe.dragging = false;
+      profileDialog.classList.remove('is-drawer-dragging');
+      try {
+        if (profileContent.hasPointerCapture?.(e.pointerId)) {
+          profileContent.releasePointerCapture(e.pointerId);
+        }
+      } catch (_err) { /* ignorar */ }
+      if (!wasDragging) return;
+      const width = profileDialog.offsetWidth || 340;
+      if (e.type === 'pointerup' && (dx > width * 0.28 || (dx > 48 && velocity > 0.45))) {
+        closeDialog(profileDialog);
+      } else {
+        void profileDialog.offsetWidth;
+        profileDialog.style.transform = '';
+      }
+    };
+
+    profileContent.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      if (e.target.closest('input, textarea, select, [contenteditable]')) return;
+      swipe.active = true;
+      swipe.pointerId = e.pointerId;
+      swipe.startX = e.clientX;
+      swipe.startY = e.clientY;
+      swipe.lastX = e.clientX;
+      swipe.startTime = performance.now();
+      swipe.dragging = false;
+    });
+
+    profileContent.addEventListener('pointermove', (e) => {
+      if (!swipe.active || e.pointerId !== swipe.pointerId) return;
+      const dx = e.clientX - swipe.startX;
+      const dy = e.clientY - swipe.startY;
+      if (!swipe.dragging) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+          swipe.active = false;
+          return;
+        }
+        if (dx > 12 && dx > Math.abs(dy) * 1.2) {
+          swipe.dragging = true;
+          profileDialog.classList.add('is-drawer-dragging');
+          try { profileContent.setPointerCapture(e.pointerId); } catch (_err) { /* ignorar */ }
+        } else {
+          return;
+        }
+      }
+      const offsetX = Math.max(0, dx);
+      swipe.lastX = e.clientX;
+      profileDialog.style.transform = `translate3d(${offsetX}px, 0, 0)`;
+    });
+
+    profileContent.addEventListener('pointerup', endProfileSwipe);
+    profileContent.addEventListener('pointercancel', endProfileSwipe);
+  }
 
   // Acordeón exclusivo de Perfil y ajustes (v3.9.7)
   document.getElementById('profile-accordion')?.addEventListener('click', (e) => {
