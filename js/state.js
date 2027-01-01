@@ -1126,7 +1126,7 @@ export function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', state.theme);
   const metaTheme = document.getElementById('meta-theme-color');
   if (metaTheme) {
-    metaTheme.setAttribute('content', state.theme === 'dark' ? '#0B0D0F' : '#F4F5F7');
+    metaTheme.setAttribute('content', state.theme === 'dark' ? '#080A0D' : '#F2F4F8');
   }
   const optDark = document.getElementById('theme-opt-dark');
   const optLight = document.getElementById('theme-opt-light');

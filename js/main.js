@@ -205,8 +205,13 @@ function switchTab(tabName) {
   });
   document.querySelectorAll('.tab-view').forEach((section) => {
     const isActive = section.id === `view-${tabName}`;
+    const wasHidden = section.hidden;
     section.hidden = !isActive;
     section.classList.toggle('is-active', isActive);
+    if (isActive && (wasHidden || !section.dataset.bootRendered)) {
+      section.dataset.justEntered = '1';
+      section.dataset.bootRendered = '1';
+    }
   });
   saveNavState();
   refreshAll();
@@ -517,8 +522,17 @@ function bindGlobalEvents() {
 
 function registerServiceWorker() {
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
+    let refreshing = false;
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    });
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => { /* ignorar */ });
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+        .then((reg) => reg.update().catch(() => { /* ignorar */ }))
+        .catch(() => { /* ignorar */ });
     });
   }
 }

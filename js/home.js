@@ -17,6 +17,8 @@ import {
 import { renderHomeProgressRing, renderHomeWeekBars } from './charts.js';
 
 let activeHomeFilter = 'todo';
+let lastRenderedWaterMl = null;
+let waterSplashTimer = null;
 
 function getHomeModulesConfig() {
   const m = state.settings?.homeModules || {};
@@ -304,7 +306,19 @@ export function renderHomeWaterCard(todayISO = toLocalISODate()) {
   const orbPctEl = document.getElementById('water-orb-pct');
   const orbLeftEl = document.getElementById('water-orb-left');
   const metaChipValEl = document.getElementById('water-meta-chip-val');
-  if (orbEl) orbEl.style.setProperty('--water-pct', pct.toFixed(1));
+  if (orbEl) {
+    orbEl.style.setProperty('--water-pct', pct.toFixed(1));
+    if (lastRenderedWaterMl !== null && lastRenderedWaterMl !== ml) {
+      orbEl.classList.remove('is-splashing');
+      void orbEl.offsetWidth;
+      orbEl.classList.add('is-splashing');
+      clearTimeout(waterSplashTimer);
+      waterSplashTimer = setTimeout(() => {
+        orbEl.classList.remove('is-splashing');
+      }, 760);
+    }
+  }
+  lastRenderedWaterMl = ml;
   if (orbProgEl) {
     const orbCirc = 2 * Math.PI * 94;
     orbProgEl.style.strokeDashoffset = String(orbCirc * (1 - pct / 100));
@@ -592,13 +606,52 @@ export function bindHomeEvents() {
   });
 
   // Barra de píldoras de filtro en Inicio (v3.9.17)
+  const triggerHomeFilterAnimation = (isHydrationEnter = false) => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const cards = [
+      document.getElementById('home-session-card'),
+      document.getElementById('home-progress-card'),
+      document.getElementById('home-water-card'),
+      document.getElementById('home-week-activity-card'),
+      document.getElementById('home-pr-card'),
+      document.getElementById('home-photos-card')
+    ];
+    cards.forEach((el) => {
+      if (!el || el.hidden) return;
+      el.classList.remove('fw-panel-enter');
+      void el.offsetWidth;
+      el.classList.add('fw-panel-enter');
+    });
+    if (isHydrationEnter) {
+      const orbEl = document.getElementById('water-orb');
+      const orbProgEl = document.getElementById('water-orb-progress');
+      const fillEl = orbEl?.querySelector('.water-orb-fill');
+      if (orbEl && orbProgEl && fillEl) {
+        const targetPct = orbEl.style.getPropertyValue('--water-pct') || '0';
+        const targetOffset = orbProgEl.style.strokeDashoffset || '590.62';
+        fillEl.style.transition = 'none';
+        orbProgEl.style.transition = 'none';
+        orbEl.style.setProperty('--water-pct', '0');
+        orbProgEl.style.strokeDashoffset = '590.62';
+        void orbEl.offsetWidth;
+        fillEl.style.transition = '';
+        orbProgEl.style.transition = '';
+        requestAnimationFrame(() => {
+          orbEl.style.setProperty('--water-pct', targetPct);
+          orbProgEl.style.strokeDashoffset = targetOffset;
+        });
+      }
+    }
+  };
+
   document.getElementById('home-filter-bar')?.addEventListener('click', (e) => {
     const pill = e.target.closest('[data-home-filter]');
     if (!pill) return;
     const next = pill.dataset.homeFilter;
-    if (!['todo', 'entreno', 'hidratacion', 'progreso'].includes(next)) return;
+    if (!['todo', 'entreno', 'hidratacion', 'progreso'].includes(next) || next === activeHomeFilter) return;
     activeHomeFilter = next;
     applyHomeFilterAndModules();
+    triggerHomeFilterAnimation(next === 'hidratacion');
   });
 
   // Acceso rápido a Fotos de progreso desde Inicio (v3.9.17)
@@ -769,6 +822,7 @@ export function bindHomeEvents() {
   document.getElementById('btn-water-detail')?.addEventListener('click', () => {
     activeHomeFilter = 'hidratacion';
     applyHomeFilterAndModules();
+    triggerHomeFilterAnimation(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 

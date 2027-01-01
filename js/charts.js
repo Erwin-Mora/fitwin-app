@@ -29,8 +29,25 @@ export function renderHomeProgressRing(todayISO, now) {
     : Math.round(clamp(trainProg.ratio * 50 + foodRatio * 35 + waterRatio * 15, 0, 100));
 
   const circ = 2 * Math.PI * 50;
+  const targetOffset = String(circ * (1 - totalPct / 100));
   const ring = document.getElementById('home-ring-fill');
-  if (ring) ring.style.strokeDashoffset = String(circ * (1 - totalPct / 100));
+  if (ring) {
+    const homeView = document.getElementById('view-inicio');
+    const shouldAnimateEntry = homeView?.dataset.justEntered === '1'
+      && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (shouldAnimateEntry) {
+      delete homeView.dataset.justEntered;
+      ring.style.transition = 'none';
+      ring.style.strokeDashoffset = String(circ);
+      void ring.getBoundingClientRect();
+      ring.style.transition = '';
+      requestAnimationFrame(() => {
+        ring.style.strokeDashoffset = targetOffset;
+      });
+    } else {
+      ring.style.strokeDashoffset = targetOffset;
+    }
+  }
   const pctEl = document.getElementById('home-ring-pct');
   if (pctEl) pctEl.textContent = `${totalPct}%`;
 
@@ -361,7 +378,7 @@ export function renderProgressChart(points, isUnilateralMode = false) {
     });
 
     const dotsLeftSvg = showLeft ? coords.map((c, i) => `
-      <circle class="chart-point-left" cx="${c.x.toFixed(1)}" cy="${c.yL.toFixed(1)}" r="4" fill="var(--card)" stroke="#C8F53B" stroke-width="2" data-idx="${i}"></circle>
+      <circle class="chart-point-left" cx="${c.x.toFixed(1)}" cy="${c.yL.toFixed(1)}" r="4" fill="var(--card)" stroke="#C8FF00" stroke-width="2" data-idx="${i}"></circle>
     `).join('') : '';
     const dotsRightSvg = showRight ? coords.map((c, i) => `
       <circle class="chart-point-right" cx="${c.x.toFixed(1)}" cy="${c.yR.toFixed(1)}" r="3.6" fill="var(--card)" stroke="#38BDF8" stroke-width="2" data-idx="${i}"></circle>
@@ -374,22 +391,22 @@ export function renderProgressChart(points, isUnilateralMode = false) {
     }).join('');
 
     const plotBottom = (padT + plotH).toFixed(1);
-    const pillFill = sideMode === 'right' ? '#38BDF8' : '#C8F53B';
-    const guideStroke = sideMode === 'right' ? '#38BDF8' : '#C8F53B';
+    const pillFill = sideMode === 'right' ? '#38BDF8' : '#C8FF00';
+    const guideStroke = sideMode === 'right' ? '#38BDF8' : '#C8FF00';
 
     chartEl.innerHTML = `
       <svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfica unilateral de progreso">
         <defs>
-          <filter id="fw-line-glow" x="-15%" y="-25%" width="130%" height="150%">
-            <feGaussianBlur stdDeviation="3" result="blur"></feGaussianBlur>
+          <filter id="fw-line-glow" x="-18%" y="-30%" width="136%" height="160%">
+            <feGaussianBlur stdDeviation="3.4" result="blur"></feGaussianBlur>
             <feMerge>
               <feMergeNode in="blur"></feMergeNode>
               <feMergeNode in="SourceGraphic"></feMergeNode>
             </feMerge>
           </filter>
           <linearGradient id="fw-area-left" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#C8F53B" stop-opacity="${sideMode === 'both' ? '0.16' : '0.28'}"></stop>
-            <stop offset="100%" stop-color="#C8F53B" stop-opacity="0.01"></stop>
+            <stop offset="0%" stop-color="#C8FF00" stop-opacity="${sideMode === 'both' ? '0.18' : '0.30'}"></stop>
+            <stop offset="100%" stop-color="#C8FF00" stop-opacity="0.01"></stop>
           </linearGradient>
           <linearGradient id="fw-area-right" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.22"></stop>
@@ -397,21 +414,21 @@ export function renderProgressChart(points, isUnilateralMode = false) {
           </linearGradient>
         </defs>
         ${gridSvg}
-        ${showLeft && areaL ? `<path d="${areaL}" fill="url(#fw-area-left)"></path>` : ''}
-        ${showRight && sideMode === 'right' && areaR ? `<path d="${areaR}" fill="url(#fw-area-right)"></path>` : ''}
-        ${showLeft && coords.length > 1 ? `<path class="fw-line-glow" d="${pathL}" fill="none" stroke="#C8F53B" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"></path>` : ''}
-        ${showRight && coords.length > 1 ? `<path d="${pathR}" fill="none" stroke="#38BDF8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path>` : ''}
+        ${showLeft && areaL ? `<path class="fw-chart-area-anim" d="${areaL}" fill="url(#fw-area-left)"></path>` : ''}
+        ${showRight && sideMode === 'right' && areaR ? `<path class="fw-chart-area-anim" d="${areaR}" fill="url(#fw-area-right)"></path>` : ''}
+        ${showLeft && coords.length > 1 ? `<path class="fw-line-glow fw-chart-line-anim" pathLength="1" d="${pathL}" fill="none" stroke="#C8FF00" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round"></path>` : ''}
+        ${showRight && coords.length > 1 ? `<path class="fw-chart-line-anim is-secondary" pathLength="1" d="${pathR}" fill="none" stroke="#38BDF8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path>` : ''}
         ${xLabelsSvg}
         ${dotsLeftSvg}
         ${dotsRightSvg}
         <line id="chart-active-guide" x1="0" y1="0" x2="0" y2="${plotBottom}" stroke="${guideStroke}" stroke-opacity="0.6" stroke-dasharray="3 3" stroke-width="1.25"></line>
-        ${showLeft ? '<circle id="chart-active-halo-left" cx="0" cy="0" r="10.5" fill="rgba(200, 245, 59, 0.2)"></circle>' : ''}
+        ${showLeft ? '<circle id="chart-active-halo-left" cx="0" cy="0" r="10.5" fill="rgba(200, 255, 0, 0.22)"></circle>' : ''}
         ${showRight ? '<circle id="chart-active-halo-right" cx="0" cy="0" r="9.5" fill="rgba(56, 189, 248, 0.22)"></circle>' : ''}
-        ${showLeft ? `<circle id="chart-active-dot-left" cx="0" cy="0" r="${sideMode === 'both' ? '5.8' : '5.5'}" fill="#C8F53B" stroke="var(--card)" stroke-width="2"></circle>` : ''}
+        ${showLeft ? `<circle id="chart-active-dot-left" cx="0" cy="0" r="${sideMode === 'both' ? '5.8' : '5.5'}" fill="#C8FF00" stroke="var(--card)" stroke-width="2"></circle>` : ''}
         ${showRight ? `<circle id="chart-active-dot-right" cx="0" cy="0" r="${sideMode === 'both' ? '4.1' : '5.5'}" fill="#38BDF8" stroke="var(--card)" stroke-width="1.8"></circle>` : ''}
         <g id="chart-active-pill">
           <rect id="chart-active-pill-bg" x="0" y="0" width="60" height="20" rx="6" ry="6" fill="${pillFill}"></rect>
-          <text id="chart-active-pill-text" x="0" y="0" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0C0D0E"></text>
+          <text id="chart-active-pill-text" x="0" y="0" text-anchor="middle" font-size="9.5" font-weight="800" fill="#080A0D"></text>
         </g>
         ${hitColsSvg}
       </svg>
@@ -602,7 +619,7 @@ export function renderProgressChart(points, isUnilateralMode = false) {
       cy="${c.y.toFixed(1)}"
       r="4"
       fill="var(--card)"
-      stroke="#C8F53B"
+      stroke="#C8FF00"
       stroke-width="2"
       data-idx="${i}"
     ></circle>
@@ -619,29 +636,29 @@ export function renderProgressChart(points, isUnilateralMode = false) {
   chartEl.innerHTML = `
     <svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfica histórica de progreso">
       <defs>
-        <filter id="fw-line-glow" x="-15%" y="-25%" width="130%" height="150%">
-          <feGaussianBlur stdDeviation="3.2" result="blur"></feGaussianBlur>
+        <filter id="fw-line-glow" x="-18%" y="-30%" width="136%" height="160%">
+          <feGaussianBlur stdDeviation="3.5" result="blur"></feGaussianBlur>
           <feMerge>
             <feMergeNode in="blur"></feMergeNode>
             <feMergeNode in="SourceGraphic"></feMergeNode>
           </feMerge>
         </filter>
         <linearGradient id="fw-area-grad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#C8F53B" stop-opacity="0.3"></stop>
-          <stop offset="100%" stop-color="#C8F53B" stop-opacity="0.01"></stop>
+          <stop offset="0%" stop-color="#C8FF00" stop-opacity="0.32"></stop>
+          <stop offset="100%" stop-color="#C8FF00" stop-opacity="0.01"></stop>
         </linearGradient>
       </defs>
       ${gridSvg}
-      ${areaPath ? `<path d="${areaPath}" fill="url(#fw-area-grad)"></path>` : ''}
-      ${coords.length > 1 ? `<path class="fw-line-glow" d="${linePath}" fill="none" stroke="#C8F53B" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round"></path>` : ''}
+      ${areaPath ? `<path class="fw-chart-area-anim" d="${areaPath}" fill="url(#fw-area-grad)"></path>` : ''}
+      ${coords.length > 1 ? `<path class="fw-line-glow fw-chart-line-anim" pathLength="1" d="${linePath}" fill="none" stroke="#C8FF00" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"></path>` : ''}
       ${xLabelsSvg}
       ${dotsSvg}
-      <line id="chart-active-guide" x1="0" y1="0" x2="0" y2="${plotBottom}" stroke="#C8F53B" stroke-opacity="0.6" stroke-dasharray="3 3" stroke-width="1.25"></line>
-      <circle id="chart-active-halo" cx="0" cy="0" r="10.5" fill="rgba(200, 245, 59, 0.22)"></circle>
-      <circle id="chart-active-dot" cx="0" cy="0" r="5.5" fill="#C8F53B" stroke="var(--card)" stroke-width="2.2"></circle>
+      <line id="chart-active-guide" x1="0" y1="0" x2="0" y2="${plotBottom}" stroke="#C8FF00" stroke-opacity="0.62" stroke-dasharray="3 3" stroke-width="1.25"></line>
+      <circle id="chart-active-halo" cx="0" cy="0" r="10.5" fill="rgba(200, 255, 0, 0.24)"></circle>
+      <circle id="chart-active-dot" cx="0" cy="0" r="5.5" fill="#C8FF00" stroke="var(--card)" stroke-width="2.2"></circle>
       <g id="chart-active-pill">
-        <rect id="chart-active-pill-bg" x="0" y="0" width="52" height="20" rx="6" ry="6" fill="#C8F53B"></rect>
-        <text id="chart-active-pill-text" x="0" y="0" text-anchor="middle" font-size="10" font-weight="800" fill="#0C0D0E"></text>
+        <rect id="chart-active-pill-bg" x="0" y="0" width="52" height="20" rx="6" ry="6" fill="#C8FF00"></rect>
+        <text id="chart-active-pill-text" x="0" y="0" text-anchor="middle" font-size="10" font-weight="800" fill="#080A0D"></text>
       </g>
       ${hitColsSvg}
     </svg>

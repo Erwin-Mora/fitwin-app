@@ -10,6 +10,7 @@ html {
   font-size: 16px;
   -webkit-text-size-adjust: 100%;
   background: var(--bg);
+  overflow-x: clip;
 }
 
 body {
@@ -19,7 +20,7 @@ body {
   color: var(--text);
   line-height: 1.42;
   min-height: 100dvh;
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -197,7 +198,7 @@ input[type="number"] {
 /* ---------- Contenido principal ---------- */
 .app-main {
   flex: 1;
-  padding: 16px 16px calc(var(--nav-h) + env(safe-area-inset-bottom) + 96px);
+  padding: 16px 16px calc(var(--nav-h) + var(--nav-offset) + env(safe-area-inset-bottom) + 32px);
 }
 
 .tab-view {
@@ -205,17 +206,25 @@ input[type="number"] {
   flex-direction: column;
   gap: 14px;
   min-width: 0;
-  animation: fadeIn 0.16s ease-out;
 }
 
-@keyframes fadeIn {
+@media (prefers-reduced-motion: no-preference) {
+  .tab-view.is-active,
+  .train-mode-panel:not([hidden]),
+  .prog-panel:not([hidden]),
+  .fw-panel-enter {
+    animation: fwViewEnter 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@keyframes fwViewEnter {
   from {
-    opacity: 0.5;
-    transform: translateY(3px);
+    opacity: 0;
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
@@ -300,99 +309,110 @@ input[type="number"] {
 }
 
 
-/* ---------- Navegación inferior "Punto minimal" (v4.0.0: solo íconos + punto lima) ---------- */
+/* ---------- Navegación inferior flotante tipo píldora (v4.0.0 Premium) ---------- */
 .bottom-nav {
   position: fixed;
-  bottom: 0;
+  bottom: calc(var(--nav-offset) + env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
-  width: 100%;
-  max-width: var(--max-w);
-  height: calc(var(--nav-h) + env(safe-area-inset-bottom));
-  padding: 4px 10px env(safe-area-inset-bottom);
+  width: calc(100% - 24px);
+  max-width: min(calc(var(--max-w) - 28px), 480px);
+  height: var(--nav-h);
+  padding: 5px 6px;
+  border-radius: 999px;
   background: var(--nav-bg);
-  backdrop-filter: blur(20px) saturate(140%);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
-  border-top: 1px solid var(--border);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  border: 1px solid var(--nav-border);
+  box-shadow: var(--nav-shadow);
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 2px;
+  align-items: center;
+  gap: 3px;
   z-index: 50;
 }
 
 .nav-item {
-  border: none;
+  border: 1px solid transparent;
   background: transparent;
   color: var(--text-muted);
-  border-radius: 14px;
-  min-height: 48px;
+  border-radius: 999px;
+  height: 100%;
+  min-height: 50px;
+  min-width: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 0;
+  gap: 3px;
+  padding: 4px 2px;
   position: relative;
-  transition: color 0.18s ease, transform 0.12s ease;
+  transition:
+    color 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.24s ease,
+    box-shadow 0.24s ease,
+    transform 0.15s ease;
 }
 
 .nav-item svg {
-  width: 23px;
-  height: 23px;
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), filter 0.22s ease;
 }
 
-/* Etiqueta solo para lectores de pantalla (diseño sin texto) */
 .nav-item > span {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding-bottom: 1px;
+  overflow: visible;
+  clip: auto;
   white-space: nowrap;
-  border: 0;
+  max-width: 100%;
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.24;
+  transition: color 0.22s ease;
+}
+
+.nav-item:hover:not(.is-active) {
+  color: var(--text-secondary);
 }
 
 .nav-item:active {
-  transform: scale(0.92);
+  transform: scale(0.94);
 }
 
 .nav-item.is-active {
-  color: var(--text);
+  color: #C8FF00;
+  background: rgba(200, 255, 0, 0.14);
+  border-color: rgba(200, 255, 0, 0.22);
+  box-shadow: 0 4px 14px rgba(200, 255, 0, 0.08), inset 0 1px 0 rgba(200, 255, 0, 0.16);
 }
 
 .nav-item.is-active svg {
-  transform: translateY(-3px);
+  transform: translateY(-1px) scale(1.05);
+  filter: drop-shadow(0 0 6px rgba(200, 255, 0, 0.38));
 }
 
-/* Punto luminoso lima bajo el ícono activo */
-.nav-item::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: 7px;
-  width: 5px;
-  height: 5px;
-  margin-left: -2.5px;
-  border-radius: 50%;
-  background: #C8F53B;
-  box-shadow: 0 0 8px 1px rgba(200, 245, 59, 0.75);
-  opacity: 0;
-  transform: scale(0.2);
-  transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+[data-theme="light"] .nav-item.is-active {
+  color: #080A0D;
+  background: #C8FF00;
+  border-color: rgba(101, 163, 13, 0.28);
+  box-shadow: 0 4px 12px rgba(132, 204, 22, 0.28);
 }
 
-.nav-item.is-active::after {
-  opacity: 1;
-  transform: scale(1);
-}
-
-[data-theme="light"] .nav-item.is-active::after {
-  box-shadow: 0 0 0 1.5px rgba(77, 124, 15, 0.35), 0 0 8px rgba(132, 204, 22, 0.7);
+[data-theme="light"] .nav-item.is-active svg {
+  filter: none;
 }
 
 .nav-item:focus-visible {
   outline: 2px solid var(--accent-fg);
-  outline-offset: -4px;
+  outline-offset: -3px;
 }
 
 /* ---------- Pila flotante ordenada (v4.0.0): toasts + píldoras Descanso / Cardio ---------- */
@@ -400,7 +420,7 @@ input[type="number"] {
   position: fixed;
   left: 50%;
   transform: translateX(-50%);
-  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 10px);
+  bottom: calc(var(--nav-h) + var(--nav-offset) + env(safe-area-inset-bottom) + 10px);
   width: min(calc(100% - 24px), 380px);
   z-index: 120;
   display: flex;
@@ -416,7 +436,7 @@ input[type="number"] {
 
 /* Sube la pila por encima de la barra Guardar / Finalizar en Entreno → Fuerza */
 body:has(#view-entrenar:not([hidden]) #train-panel-fuerza:not([hidden])) .floating-stack {
-  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 96px);
+  bottom: calc(var(--nav-h) + var(--nav-offset) + env(safe-area-inset-bottom) + 106px);
 }
 
 /* ---------- Bloqueo de scroll del fondo con modales abiertos ---------- */
@@ -648,7 +668,7 @@ body.modal-open {
   }
 
   .app-main {
-    padding: 20px 20px calc(var(--nav-h) + 96px);
+    padding: 20px 20px calc(var(--nav-h) + var(--nav-offset) + 36px);
   }
 }
 

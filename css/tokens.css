@@ -1,32 +1,34 @@
 /* FITWIN v4.0.0 - css/tokens.css */
 /* ==========================================================
-   FITWIN v4 — Sistema de diseño "Lima Atlético"
+   FITWIN v4 — Sistema de diseño "Lima Atlético" (Edición Premium)
    CSS3 puro, mobile-first (390px), dark mode por defecto.
    ========================================================== */
 
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0B0D0F;
-  --card: #14171A;
-  --surface: #1C2024;
-  --surface-hover: #252A30;
-  --border: rgba(255, 255, 255, 0.06);
+  --bg: #080A0D;
+  --card: #12161C;
+  --card-elevated: #161B23;
+  --surface: #181E27;
+  --surface-hover: #212936;
+  --border: rgba(255, 255, 255, 0.065);
+  --border-top: rgba(255, 255, 255, 0.085);
   --border-strong: rgba(255, 255, 255, 0.12);
 
-  --text: #F5F7FA;
-  --text-secondary: #A1A8B3;
-  --text-muted: #6B7280;
+  --text: #F6F8FB;
+  --text-secondary: #9CA5B4;
+  --text-muted: #687282;
 
-  --accent: #C8F53B;
-  --accent-hover: #B8E62A;
-  --accent-soft: rgba(200, 245, 59, 0.12);
-  --accent-line: rgba(200, 245, 59, 0.32);
-  --accent-fg: #C8F53B;
-  --accent-text: #0C0D0E;
+  --accent: #C8FF00;
+  --accent-hover: #B5E800;
+  --accent-soft: rgba(200, 255, 0, 0.13);
+  --accent-line: rgba(200, 255, 0, 0.34);
+  --accent-fg: #C8FF00;
+  --accent-text: #080A0D;
 
   --blue: #38BDF8;
-  --blue-soft: rgba(56, 189, 248, 0.13);
+  --blue-soft: rgba(56, 189, 248, 0.14);
   --water: #38BDF8;
   --water-deep: #0284C7;
   --amber: #FBBF24;
@@ -38,38 +40,42 @@
   --danger-soft: rgba(248, 113, 113, 0.14);
 
   /* Estados de recuperación muscular */
-  --rec-ready: #C8F53B;
+  --rec-ready: #C8FF00;
   --rec-mid: #F59E0B;
-  --rec-low: #F87171;
-  --body-base: #23282E;
+  --rec-low: #FB7185;
+  --body-base: #1D232E;
 
-  --header-bg: rgba(11, 13, 15, 0.86);
-  --nav-bg: rgba(14, 16, 19, 0.92);
-  --card-shadow: 0 1px 0 rgba(255, 255, 255, 0.025) inset;
-  --shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
-  --backdrop: rgba(0, 0, 0, 0.72);
-  --ring-track: rgba(255, 255, 255, 0.07);
+  --header-bg: rgba(8, 10, 13, 0.82);
+  --nav-bg: rgba(16, 20, 27, 0.82);
+  --nav-border: rgba(255, 255, 255, 0.10);
+  --nav-shadow: 0 14px 36px rgba(0, 0, 0, 0.66), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+  --card-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 10px 28px rgba(0, 0, 0, 0.42);
+  --shadow: 0 18px 44px rgba(0, 0, 0, 0.62);
+  --backdrop: rgba(4, 6, 9, 0.76);
+  --ring-track: rgba(255, 255, 255, 0.075);
 }
 
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #F4F5F7;
+  --bg: #F2F4F8;
   --card: #FFFFFF;
-  --surface: #EFF1F4;
-  --surface-hover: #E5E8ED;
-  --border: rgba(12, 13, 14, 0.07);
-  --border-strong: rgba(12, 13, 14, 0.14);
+  --card-elevated: #F8FAFC;
+  --surface: #ECEFF5;
+  --surface-hover: #E2E7F0;
+  --border: rgba(15, 23, 42, 0.075);
+  --border-top: rgba(255, 255, 255, 0.95);
+  --border-strong: rgba(15, 23, 42, 0.14);
 
-  --text: #0C0D0E;
-  --text-secondary: #4B5563;
-  --text-muted: #6B7280;
+  --text: #0B0F17;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
 
-  --accent: #C8F53B;
-  --accent-hover: #B8E62A;
-  --accent-soft: rgba(132, 204, 22, 0.15);
-  --accent-line: rgba(101, 163, 13, 0.4);
+  --accent: #C8FF00;
+  --accent-hover: #B5E600;
+  --accent-soft: rgba(132, 204, 22, 0.16);
+  --accent-line: rgba(101, 163, 13, 0.40);
   --accent-fg: #4D7C0F;
-  --accent-text: #0C0D0E;
+  --accent-text: #080A0D;
 
   --blue: #0284C7;
   --blue-soft: rgba(2, 132, 199, 0.11);
@@ -83,17 +89,19 @@
   --danger: #DC2626;
   --danger-soft: rgba(220, 38, 38, 0.1);
 
-  --rec-ready: #84CC16;
-  --rec-mid: #F59E0B;
-  --rec-low: #EF4444;
-  --body-base: #DDE1E7;
+  --rec-ready: #65A30D;
+  --rec-mid: #D97706;
+  --rec-low: #E11D48;
+  --body-base: #DCE2EC;
 
-  --header-bg: rgba(244, 245, 247, 0.9);
-  --nav-bg: rgba(255, 255, 255, 0.94);
-  --card-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 6px 18px rgba(16, 24, 40, 0.05);
-  --shadow: 0 18px 40px rgba(16, 24, 40, 0.14);
-  --backdrop: rgba(12, 13, 14, 0.42);
-  --ring-track: rgba(12, 13, 14, 0.08);
+  --header-bg: rgba(242, 244, 248, 0.88);
+  --nav-bg: rgba(255, 255, 255, 0.86);
+  --nav-border: rgba(15, 23, 42, 0.10);
+  --nav-shadow: 0 12px 32px rgba(15, 23, 42, 0.13), 0 1px 0 rgba(255, 255, 255, 0.95) inset;
+  --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 22px rgba(15, 23, 42, 0.055);
+  --shadow: 0 18px 42px rgba(15, 23, 42, 0.14);
+  --backdrop: rgba(11, 15, 23, 0.44);
+  --ring-track: rgba(15, 23, 42, 0.085);
 }
 
 :root {
@@ -102,7 +110,8 @@
   --radius: 18px;
   --radius-lg: 22px;
   --header-h: 58px;
-  --nav-h: 62px;
+  --nav-h: 64px;
+  --nav-offset: 14px;
   --max-w: 640px;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }

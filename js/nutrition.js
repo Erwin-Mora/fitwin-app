@@ -1130,8 +1130,9 @@ export function renderNutritionView() {
   document.getElementById('kcal-status-text').textContent = statusText;
 
   const circ = 2 * Math.PI * 58; // 364.42
+  const kcalOffset = String(circ * (1 - clamp(kcalPct, 0, 100) / 100));
   const ring = document.getElementById('kcal-ring-fill');
-  ring.style.strokeDashoffset = String(circ * (1 - clamp(kcalPct, 0, 100) / 100));
+  ring.classList.toggle('is-empty', totals.kcal <= 0);
   ring.classList.toggle('is-warn', kcalPct > 110 && kcalPct <= 120);
   ring.classList.toggle('is-over', kcalPct > 120);
 
@@ -1140,16 +1141,51 @@ export function renderNutritionView() {
   document.getElementById('macro-fat-val').textContent = `${fmtNum(totals.fat, 0)}g / ${goal.fat}g`;
 
   const miniCirc = 2 * Math.PI * 25; // 157.08
-  const updateMacroRing = (ringId, pctId, consumed, target) => {
+  const computeMacroRingTarget = (ringEl, pctId, consumed, target) => {
     const pct = target > 0 ? Math.round((consumed / target) * 100) : 0;
-    const ringEl = document.getElementById(ringId);
-    if (ringEl) ringEl.style.strokeDashoffset = String(miniCirc * (1 - clamp(pct, 0, 100) / 100));
     const pctEl = document.getElementById(pctId);
     if (pctEl) pctEl.textContent = `${clamp(pct, 0, 999)}%`;
+    if (ringEl) ringEl.classList.toggle('is-empty', consumed <= 0);
+    return String(miniCirc * (1 - clamp(pct, 0, 100) / 100));
   };
-  updateMacroRing('ring-protein', 'ring-protein-pct', totals.protein, goal.protein);
-  updateMacroRing('ring-carbs', 'ring-carbs-pct', totals.carbs, goal.carbs);
-  updateMacroRing('ring-fat', 'ring-fat-pct', totals.fat, goal.fat);
+  const ringP = document.getElementById('ring-protein');
+  const ringC = document.getElementById('ring-carbs');
+  const ringF = document.getElementById('ring-fat');
+  const protOffset = computeMacroRingTarget(ringP, 'ring-protein-pct', totals.protein, goal.protein);
+  const carbsOffset = computeMacroRingTarget(ringC, 'ring-carbs-pct', totals.carbs, goal.carbs);
+  const fatOffset = computeMacroRingTarget(ringF, 'ring-fat-pct', totals.fat, goal.fat);
+  const nutrViewEl = document.getElementById('view-nutricion');
+  const shouldAnimateEntry = nutrViewEl?.dataset.justEntered === '1'
+    && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+  if (shouldAnimateEntry) {
+    delete nutrViewEl.dataset.justEntered;
+    const ringPairs = [
+      [ring, String(circ), kcalOffset],
+      [ringP, String(miniCirc), protOffset],
+      [ringC, String(miniCirc), carbsOffset],
+      [ringF, String(miniCirc), fatOffset]
+    ];
+    ringPairs.forEach(([el, emptyVal]) => {
+      if (!el) return;
+      el.style.transition = 'none';
+      el.style.strokeDashoffset = emptyVal;
+    });
+    if (ring) void ring.getBoundingClientRect();
+    ringPairs.forEach(([el]) => {
+      if (el) el.style.transition = '';
+    });
+    requestAnimationFrame(() => {
+      ringPairs.forEach(([el, _emptyVal, finalVal]) => {
+        if (el) el.style.strokeDashoffset = finalVal;
+      });
+    });
+  } else {
+    if (ring) ring.style.strokeDashoffset = kcalOffset;
+    if (ringP) ringP.style.strokeDashoffset = protOffset;
+    if (ringC) ringC.style.strokeDashoffset = carbsOffset;
+    if (ringF) ringF.style.strokeDashoffset = fatOffset;
+  }
 
   // Fallback null-safe por compatibilidad si existieran barras
   const barP = document.getElementById('bar-protein');
