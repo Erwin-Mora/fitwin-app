@@ -219,7 +219,8 @@ function updateBottomNavIndicator(immediate = false) {
   }
 }
 
-function switchTab(tabName) {
+function switchTab(tabName, options = {}) {
+  const { fromScrub = false } = options;
   setActiveTab(tabName);
   document.body.dataset.activeTab = tabName;
   document.querySelectorAll('.nav-item').forEach((btn) => {
@@ -227,7 +228,9 @@ function switchTab(tabName) {
     btn.classList.toggle('is-active', isActive);
     btn.setAttribute('aria-selected', String(isActive));
   });
-  updateBottomNavIndicator(false);
+  if (!fromScrub) {
+    updateBottomNavIndicator(false);
+  }
   document.querySelectorAll('.tab-view').forEach((section) => {
     const isActive = section.id === `view-${tabName}`;
     const wasHidden = section.hidden;
@@ -532,8 +535,12 @@ function bindGlobalEvents() {
     showToast('Sonido propio eliminado');
   });
 
+  let suppressNextNavClick = false;
   document.querySelectorAll('.nav-item').forEach((btn) => {
-    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    btn.addEventListener('click', () => {
+      if (suppressNextNavClick) return;
+      switchTab(btn.dataset.tab);
+    });
   });
 
   const syncNavIndicator = () => updateBottomNavIndicator(true);
@@ -542,9 +549,91 @@ function bindGlobalEvents() {
     requestAnimationFrame(syncNavIndicator);
   }, { passive: true });
   const bottomNav = document.querySelector('.bottom-nav');
-  if (bottomNav && typeof ResizeObserver !== 'undefined') {
-    const navResizeObs = new ResizeObserver(() => updateBottomNavIndicator(true));
-    navResizeObs.observe(bottomNav);
+  if (bottomNav) {
+    const navButtons = Array.from(bottomNav.querySelectorAll('.nav-item'));
+    const indicator = document.getElementById('bottom-nav-indicator');
+    const scrub = { active: false, pointerId: null, startX: 0, scrubbing: false };
+
+    const getNavBtnAtX = (clientX) => {
+      if (!navButtons.length) return null;
+      for (const btn of navButtons) {
+        const rect = btn.getBoundingClientRect();
+        if (clientX >= rect.left && clientX <= rect.right) return btn;
+      }
+      return clientX < navButtons[0].getBoundingClientRect().left
+        ? navButtons[0]
+        : navButtons[navButtons.length - 1];
+    };
+
+    const endScrub = (e) => {
+      if (!scrub.active || e.pointerId !== scrub.pointerId) return;
+      const wasScrubbing = scrub.scrubbing;
+      scrub.active = false;
+      scrub.pointerId = null;
+      scrub.scrubbing = false;
+      bottomNav.classList.remove('is-scrubbing');
+      document.body.classList.remove('is-nav-scrubbing');
+      try {
+        if (bottomNav.hasPointerCapture?.(e.pointerId)) {
+          bottomNav.releasePointerCapture(e.pointerId);
+        }
+      } catch (_err) { /* ignorar */ }
+      if (wasScrubbing) {
+        suppressNextNavClick = true;
+        setTimeout(() => { suppressNextNavClick = false; }, 60);
+        updateBottomNavIndicator(false);
+      }
+    };
+
+    bottomNav.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      scrub.active = true;
+      scrub.pointerId = e.pointerId;
+      scrub.startX = e.clientX;
+      scrub.scrubbing = false;
+    });
+
+    bottomNav.addEventListener('pointermove', (e) => {
+      if (!scrub.active || e.pointerId !== scrub.pointerId) return;
+      if (!scrub.scrubbing) {
+        if (Math.abs(e.clientX - scrub.startX) < 8) return;
+        scrub.scrubbing = true;
+        bottomNav.classList.add('is-scrubbing');
+        document.body.classList.add('is-nav-scrubbing');
+        try { bottomNav.setPointerCapture(e.pointerId); } catch (_err) { /* ignorar */ }
+      }
+
+      const targetBtn = getNavBtnAtX(e.clientX);
+      if (!targetBtn) return;
+
+      if (indicator && navButtons.length) {
+        const navRect = bottomNav.getBoundingClientRect();
+        const minX = navButtons[0].offsetLeft;
+        const maxX = navButtons[navButtons.length - 1].offsetLeft;
+        const btnW = targetBtn.offsetWidth;
+        const rawX = e.clientX - navRect.left - btnW / 2;
+        const clampedX = Math.max(minX, Math.min(maxX, rawX));
+        indicator.style.width = `${btnW}px`;
+        indicator.style.transform = `translate3d(${clampedX}px, 0, 0)`;
+        if (!indicator.classList.contains('is-ready')) indicator.classList.add('is-ready');
+      }
+
+      const nextTab = targetBtn.dataset.tab;
+      if (nextTab && nextTab !== activeTab) {
+        switchTab(nextTab, { fromScrub: true });
+        try {
+          if (typeof navigator.vibrate === 'function') navigator.vibrate(8);
+        } catch (_err) { /* ignorar */ }
+      }
+    });
+
+    bottomNav.addEventListener('pointerup', endScrub);
+    bottomNav.addEventListener('pointercancel', endScrub);
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const navResizeObs = new ResizeObserver(() => updateBottomNavIndicator(true));
+      navResizeObs.observe(bottomNav);
+    }
   }
 
   bindCustomSelectEvents();

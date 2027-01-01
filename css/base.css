@@ -209,11 +209,29 @@ input[type="number"] {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .tab-view.is-active,
+  .tab-view.is-active {
+    animation: fwTabEnter 120ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
   .train-mode-panel:not([hidden]),
   .prog-panel:not([hidden]),
   .fw-panel-enter {
     animation: fwViewEnter 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+body.is-nav-scrubbing .tab-view.is-active {
+  animation: none !important;
+}
+
+@keyframes fwTabEnter {
+  from {
+    opacity: 0.85;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -330,6 +348,18 @@ input[type="number"] {
   align-items: center;
   gap: 3px;
   z-index: 50;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.bottom-nav.is-scrubbing .bottom-nav-indicator {
+  transition:
+    width 120ms ease,
+    opacity 180ms ease,
+    background-color 220ms ease,
+    border-color 220ms ease,
+    box-shadow 220ms ease;
 }
 
 .bottom-nav-indicator {
