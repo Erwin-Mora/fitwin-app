@@ -585,16 +585,24 @@ export function renderHomeWaterCard(todayISO = toLocalISODate()) {
   const rawPct = goalMl > 0 ? Math.round((ml / goalMl) * 100) : 0;
   const valEl = document.getElementById('home-water-val');
   const barEl = document.getElementById('home-water-bar');
+  const tankEl = document.getElementById('water-bento-gauge');
+  const bentoPctEl = document.getElementById('home-water-bento-pct');
   const minusBtn = document.getElementById('btn-water-minus');
   const minusLabel = document.getElementById('btn-water-minus-label');
   const rawLog = Array.isArray(state.waterLogByDate?.[todayISO]) ? state.waterLogByDate[todayISO] : [];
   const log = rawLog.map(normalizeWaterEntry);
   const lastAmount = log.length > 0 ? log[log.length - 1].ml : 250;
+  const isGoalComplete = ml >= goalMl;
   if (valEl) valEl.textContent = `${formatLiters(ml)} / ${formatLiters(goalMl)} L`;
-  if (barEl) {
-    barEl.style.width = `${pct}%`;
-    barEl.classList.toggle('is-complete', ml >= goalMl);
+  if (tankEl) {
+    tankEl.style.setProperty('--water-pct', pct.toFixed(1));
+    tankEl.classList.toggle('is-empty', ml <= 0);
+    tankEl.classList.toggle('is-complete', isGoalComplete);
   }
+  if (barEl) {
+    barEl.classList.toggle('is-complete', isGoalComplete);
+  }
+  if (bentoPctEl) bentoPctEl.textContent = `${rawPct}%`;
 
   // Anillo de fluido 3D animado (v4.0.0)
   const orbEl = document.getElementById('water-orb');

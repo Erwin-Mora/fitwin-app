@@ -26,6 +26,7 @@ import {
 let thumbPhase = 0;
 let thumbIntervalId = null;
 const expandedNotesByEx = new Set();
+const collapsedExercises = new Set();
 
 // Animación dedicada para el modal Ver técnica
 export const techAnim = {
@@ -1484,11 +1485,15 @@ export function renderTrainView() {
   }
 
   const unitUpper = unitLabel().toUpperCase();
+  const chevronSvg = '<svg class="exercise-collapse-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
+  const miniCheckSvg = '<svg class="ex-prog-check" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
 
   listEl.innerHTML = exercises.map((ex) => {
     const sets = ensureDraftSets(ex);
     const prevSets = getLastLoggedSetsForExercise(ex.id);
     const { doneCount, volKg } = computeExerciseDraftStats(ex.id);
+    const isComplete = sets.length > 0 && doneCount >= sets.length;
+    const isCollapsed = collapsedExercises.has(ex.id);
     const fallbackImg = getMuscleImage(activeGroup.muscle, activeGroup.name);
     const animImgs = getExerciseAnimImages(ex);
     const thumbHtml = animImgs
@@ -1606,8 +1611,8 @@ export function renderTrainView() {
       `;
 
     return `
-      <article class="exercise-card" data-exercise-card="${escapeHtml(ex.id)}">
-        <div class="exercise-card-header">
+      <article class="exercise-card${isCollapsed ? ' is-collapsed' : ''}${isComplete ? ' is-all-done' : ''}" data-exercise-card="${escapeHtml(ex.id)}">
+        <div class="exercise-card-header" data-ex-header="${escapeHtml(ex.id)}">
           <button type="button" class="exercise-thumb-btn" data-action="view-technique" data-ex-id="${escapeHtml(ex.id)}" aria-label="Ver técnica de ${escapeHtml(ex.name)}">
             ${thumbHtml}
           </button>
@@ -1618,7 +1623,12 @@ export function renderTrainView() {
                 <button type="button" class="icon-btn-tiny exercise-note-btn${notesOpen ? ' is-open' : ''}${anyNote ? ' has-note' : ''}" data-action="toggle-notes" data-ex-id="${escapeHtml(ex.id)}" aria-label="Mostrar u ocultar notas de ${escapeHtml(ex.name)}" aria-pressed="${notesOpen ? 'true' : 'false'}" title="Notas de series"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg></button>
                 <button type="button" class="icon-btn-tiny" data-action="edit-exercise" data-ex-id="${escapeHtml(ex.id)}" aria-label="Editar ${escapeHtml(ex.name)}">${icon('edit', 16)}</button>
                 <button type="button" class="icon-btn-tiny danger" data-action="delete-exercise" data-ex-id="${escapeHtml(ex.id)}" aria-label="Eliminar ${escapeHtml(ex.name)}">${icon('trash', 16)}</button>
+                <button type="button" class="icon-btn-tiny exercise-collapse-btn" data-action="toggle-collapse" data-ex-id="${escapeHtml(ex.id)}" aria-expanded="${isCollapsed ? 'false' : 'true'}" aria-label="${isCollapsed ? 'Desplegar' : 'Plegar'} ${escapeHtml(ex.name)}" title="${isCollapsed ? 'Desplegar' : 'Plegar'}">${chevronSvg}</button>
               </div>
+            </div>
+            <div class="exercise-collapsed-summary">
+              <span class="ex-prog-badge${isComplete ? ' is-complete' : ''}" data-ex-prog-badge="${escapeHtml(ex.id)}"><span>${doneCount}/${sets.length}</span>${isComplete ? miniCheckSvg : ''}</span>
+              <span class="ex-collapsed-vol" data-ex-vol-chip="${escapeHtml(ex.id)}">${formatVolume(volKg)}</span>
             </div>
             <div class="exercise-meta-row">
               <button type="button" class="target-badge-btn" data-action="edit-exercise" data-ex-id="${escapeHtml(ex.id)}" title="Toca para editar objetivo">${ex.targetSets} × ${escapeHtml(ex.targetReps)}${rirText}</button>
@@ -1629,22 +1639,116 @@ export function renderTrainView() {
           </div>
         </div>
 
-        ${headHtml}
+        <div class="exercise-card-body-wrap" aria-hidden="${isCollapsed ? 'true' : 'false'}">
+          <div class="exercise-card-body">
+            ${headHtml}
 
-        <div class="sets-container">${rowsHtml}</div>
+            <div class="sets-container">${rowsHtml}</div>
 
-        <div class="exercise-footer">
-          <div class="set-mgmt-btns">
-            <button type="button" class="text-action-btn" data-action="add-set" data-ex-id="${escapeHtml(ex.id)}">+ Añadir serie</button>
-            <button type="button" class="text-action-btn" style="color:var(--text-muted);" data-action="remove-set" data-ex-id="${escapeHtml(ex.id)}" ${sets.length <= 1 ? 'disabled' : ''}>Quitar</button>
+            <div class="exercise-footer">
+              <div class="set-mgmt-btns">
+                <button type="button" class="text-action-btn" data-action="add-set" data-ex-id="${escapeHtml(ex.id)}">+ Añadir serie</button>
+                <button type="button" class="text-action-btn" style="color:var(--text-muted);" data-action="remove-set" data-ex-id="${escapeHtml(ex.id)}" ${sets.length <= 1 ? 'disabled' : ''}>Quitar</button>
+              </div>
+              <span class="exercise-vol-text" data-vol-label="${escapeHtml(ex.id)}">${doneCount}/${sets.length} · ${formatVolume(volKg)}</span>
+            </div>
           </div>
-          <span class="exercise-vol-text" data-vol-label="${escapeHtml(ex.id)}">${doneCount}/${sets.length} · ${formatVolume(volKg)}</span>
         </div>
       </article>
     `;
   }).join('');
 
+  syncCollapseDoneButton();
   updateTrainSummaryBars();
+}
+
+function getActiveGroupExercises() {
+  const activeGroup = state.groups.find((g) => g.id === state.draft.activeGroupId) || state.groups[0];
+  if (!activeGroup) return [];
+  return state.exercises.filter((e) => e.groupId === activeGroup.id);
+}
+
+function syncExerciseCardProgressUI(exId) {
+  const ex = state.exercises.find((x) => x.id === exId);
+  if (!ex) return;
+  const sets = ensureDraftSets(ex);
+  const st = computeExerciseDraftStats(exId);
+  const isComplete = sets.length > 0 && st.doneCount >= sets.length;
+  const volText = formatVolume(st.volKg);
+
+  const volLbl = document.querySelector(`[data-vol-label="${CSS.escape(exId)}"]`);
+  if (volLbl) volLbl.textContent = `${st.doneCount}/${sets.length} · ${volText}`;
+
+  const volChip = document.querySelector(`[data-ex-vol-chip="${CSS.escape(exId)}"]`);
+  if (volChip) volChip.textContent = volText;
+
+  const badge = document.querySelector(`[data-ex-prog-badge="${CSS.escape(exId)}"]`);
+  if (badge) {
+    badge.classList.toggle('is-complete', isComplete);
+    const checkSvg = isComplete
+      ? '<svg class="ex-prog-check" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>'
+      : '';
+    badge.innerHTML = `<span>${st.doneCount}/${sets.length}</span>${checkSvg}`;
+  }
+
+  const card = document.querySelector(`[data-exercise-card="${CSS.escape(exId)}"]`);
+  if (card) card.classList.toggle('is-all-done', isComplete);
+
+  syncCollapseDoneButton();
+}
+
+function syncCollapseDoneButton() {
+  const btn = document.getElementById('btn-collapse-done-exercises');
+  const lbl = document.getElementById('btn-collapse-done-label');
+  if (!btn || !lbl) return;
+  const exercises = getActiveGroupExercises();
+  if (exercises.length === 0) {
+    btn.hidden = true;
+    return;
+  }
+
+  let openCompleted = 0;
+  let collapsedCount = 0;
+  for (const ex of exercises) {
+    const sets = ensureDraftSets(ex);
+    const { doneCount } = computeExerciseDraftStats(ex.id);
+    const isComplete = sets.length > 0 && doneCount >= sets.length;
+    const isCol = collapsedExercises.has(ex.id);
+    if (isCol) collapsedCount += 1;
+    if (isComplete && !isCol) openCompleted += 1;
+  }
+
+  if (openCompleted > 0) {
+    btn.hidden = false;
+    btn.dataset.collapseMode = 'done';
+    btn.classList.remove('is-expand-mode');
+    lbl.textContent = openCompleted === 1 ? 'Plegar listo' : `Plegar listos (${openCompleted})`;
+  } else if (collapsedCount > 0) {
+    btn.hidden = false;
+    btn.dataset.collapseMode = 'expand';
+    btn.classList.add('is-expand-mode');
+    lbl.textContent = 'Expandir todos';
+  } else {
+    btn.hidden = true;
+  }
+}
+
+function setExerciseCollapsedDOM(exId, collapsed) {
+  if (collapsed) collapsedExercises.add(exId);
+  else collapsedExercises.delete(exId);
+  const card = document.querySelector(`[data-exercise-card="${CSS.escape(exId)}"]`);
+  if (!card) return;
+  card.classList.toggle('is-collapsed', collapsed);
+  const bodyWrap = card.querySelector('.exercise-card-body-wrap');
+  if (bodyWrap) bodyWrap.setAttribute('aria-hidden', collapsed ? 'true' : 'false');
+  const toggleBtn = card.querySelector('[data-action="toggle-collapse"]');
+  if (toggleBtn) {
+    toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    const ex = state.exercises.find((x) => x.id === exId);
+    const name = ex ? ex.name : 'ejercicio';
+    toggleBtn.setAttribute('aria-label', `${collapsed ? 'Desplegar' : 'Plegar'} ${name}`);
+    toggleBtn.title = collapsed ? 'Desplegar' : 'Plegar';
+  }
 }
 
 let pendingFinishHadDraft = false;
@@ -2631,11 +2735,7 @@ export function bindWorkoutEvents() {
 
     saveState();
     updateTrainSummaryBars();
-    const volLbl = document.querySelector(`[data-vol-label="${CSS.escape(exId)}"]`);
-    if (volLbl) {
-      const st = computeExerciseDraftStats(exId);
-      volLbl.textContent = `${st.doneCount}/${sets.length} · ${formatVolume(st.volKg)}`;
-    }
+    syncExerciseCardProgressUI(exId);
   });
 
   exerciseListEl.addEventListener('change', (e) => {
@@ -2653,18 +2753,53 @@ export function bindWorkoutEvents() {
     row.classList.toggle('is-done', target.checked);
     saveState();
     updateTrainSummaryBars();
-    const volLbl = document.querySelector(`[data-vol-label="${CSS.escape(exId)}"]`);
-    if (volLbl) {
-      const st = computeExerciseDraftStats(exId);
-      volLbl.textContent = `${st.doneCount}/${sets.length} · ${formatVolume(st.volKg)}`;
-    }
+    syncExerciseCardProgressUI(exId);
     if (target.checked && state.settings.autoRestTimer) startRestTimer(state.settings.restPreset || 90);
+  });
+
+  document.getElementById('btn-collapse-done-exercises')?.addEventListener('click', (e) => {
+    const btn = e.currentTarget;
+    const mode = btn?.dataset?.collapseMode || 'done';
+    const exercises = getActiveGroupExercises();
+    if (mode === 'expand') {
+      exercises.forEach((ex) => {
+        if (collapsedExercises.has(ex.id)) setExerciseCollapsedDOM(ex.id, false);
+      });
+    } else {
+      exercises.forEach((ex) => {
+        const sets = ensureDraftSets(ex);
+        const { doneCount } = computeExerciseDraftStats(ex.id);
+        if (sets.length > 0 && doneCount >= sets.length) {
+          setExerciseCollapsedDOM(ex.id, true);
+        }
+      });
+    }
+    syncCollapseDoneButton();
   });
 
   exerciseListEl.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-action]');
-    if (!btn) return;
+    if (!btn) {
+      const headerEl = e.target.closest('[data-ex-header]');
+      if (headerEl && !e.target.closest('button, a, input, label')) {
+        const exId = headerEl.dataset.exHeader;
+        if (exId) {
+          setExerciseCollapsedDOM(exId, !collapsedExercises.has(exId));
+          syncCollapseDoneButton();
+        }
+      }
+      return;
+    }
     const action = btn.dataset.action;
+
+    if (action === 'toggle-collapse') {
+      const exId = btn.dataset.exId;
+      if (exId) {
+        setExerciseCollapsedDOM(exId, !collapsedExercises.has(exId));
+        syncCollapseDoneButton();
+      }
+      return;
+    }
 
     if (action === 'copy-l-to-r') {
       const row = btn.closest('.set-row');
