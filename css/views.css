@@ -7879,8 +7879,8 @@
 
 /* Botón + Registrar alimento: CTA principal protagónico verde lima (#C8FF00) de Nutrición */
 .btn.nutr-register-cta {
-  background: #C8FF00;
-  color: #080A0D;
+  background: var(--accent);
+  color: var(--accent-text);
   border: none;
   box-shadow: 0 8px 24px rgba(200, 255, 0, 0.22);
   min-height: 52px;
@@ -7891,7 +7891,7 @@
 }
 
 .btn.nutr-register-cta svg {
-  color: #080A0D;
+  color: var(--accent-text);
 }
 
 .btn.nutr-register-cta:hover {
@@ -7899,8 +7899,8 @@
 }
 
 [data-theme="light"] .btn.nutr-register-cta {
-  background: #C8FF00;
-  color: #080A0D;
+  background: var(--accent);
+  color: var(--accent-text);
   box-shadow: 0 6px 18px rgba(132, 204, 22, 0.24);
 }
 
