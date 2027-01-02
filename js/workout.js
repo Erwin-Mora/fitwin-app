@@ -239,16 +239,22 @@ export function updateTimerUI() {
     btn.classList.toggle('is-active', Number(btn.dataset.preset) === restTimer.preset);
   });
 
-  // Mini-barra flotante interna fuera de la pestaña Entreno
+  // Mini-barra flotante superior fuera de la pestaña Entreno
   const floatPill = document.getElementById('floating-rest-pill');
   const floatTime = document.getElementById('float-timer-time');
   const floatToggle = document.getElementById('btn-float-timer-toggle');
+  const floatBar = document.getElementById('float-timer-bar');
   if (floatPill) {
     const isPartiallyElapsed = restTimer.remaining > 0 && restTimer.remaining < restTimer.total - 0.1;
     const showPill = activeTab !== 'entrenar' && (restTimer.running || isPartiallyElapsed);
     floatPill.hidden = !showPill;
     floatPill.classList.toggle('is-paused', !restTimer.running);
+    document.body.classList.toggle('has-floating-rest', showPill);
     if (floatTime) floatTime.textContent = formatted;
+    if (floatBar) {
+      const ratio = restTimer.total > 0 ? clamp(restTimer.remaining / restTimer.total, 0, 1) : 0;
+      floatBar.style.width = `${ratio * 100}%`;
+    }
     if (floatToggle) {
       floatToggle.innerHTML = restTimer.running
         ? '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>'
@@ -1077,14 +1083,13 @@ export function renderCardioStopwatch() {
   const floatPill = document.getElementById('floating-cardio-pill');
   const floatTime = document.getElementById('float-cardio-time');
   const floatToggle = document.getElementById('btn-float-cardio-toggle');
-  const restPill = document.getElementById('floating-rest-pill');
   if (floatPill) {
     const hasTime = cardioStopwatch.running || elapsedMs > 0;
     const isViewingCardio = activeTab === 'entrenar' && activeTrainMode === 'cardio';
     const showPill = hasTime && !isViewingCardio;
     floatPill.hidden = !showPill;
     floatPill.classList.toggle('is-paused', !cardioStopwatch.running);
-    floatPill.classList.toggle('is-stacked', Boolean(restPill && !restPill.hidden));
+    floatPill.classList.remove('is-stacked');
     if (floatTime) floatTime.textContent = formatted;
     if (floatToggle) {
       floatToggle.innerHTML = cardioStopwatch.running

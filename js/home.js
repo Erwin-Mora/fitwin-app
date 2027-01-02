@@ -7,13 +7,14 @@ import {
 } from './utils.js';
 import {
   state, activeTab, sessionQuoteIndex, lastHomeSessionGroupId, lastHomePrExerciseId, progressPhotosCache,
-  DEFAULT_HOME_ORDER, DEFAULT_HOME_FILTER_ORDER, normalizeHomeOrder, normalizeHomeFilterOrder,
+  DEFAULT_HOME_ORDER, DEFAULT_HOME_FILTER_ORDER, DEFAULT_HOME_MODULES,
+  normalizeHomeOrder, normalizeHomeFilterOrder, normalizeHomeModules,
   setLastHomeSessionGroupId, setLastHomePrExerciseId, setTrainGroupFilter,
   setActiveProgressTab, setSelectedProgressExerciseId,
   setNutritionDate, setCalYear, setCalMonth, setSelectedCalendarDate, saveState,
   getDefaultWeeklyGoal, getWeeklyWorkoutGoal,
   getWorkoutProgressForDate, isWorkoutCompletedOnDate, computeDayNutritionTotals,
-  getTodayRoutineSessionInfo, computeSavedSetPeak, resolveGroupName, hooks
+  computeMuscleRecoverySnapshot, getTodayRoutineSessionInfo, computeSavedSetPeak, resolveGroupName, hooks
 } from './state.js';
 import { renderHomeProgressRing, renderHomeWeekBars } from './charts.js';
 
@@ -101,22 +102,18 @@ function syncWaterGyroState() {
 }
 
 const HOME_SECTIONS_META = {
-  session: { id: 'home-session-card', label: 'Entreno (Sesión de hoy)', moduleKey: null },
-  progress: { id: 'home-progress-card', label: 'Progreso diario', moduleKey: 'progress' },
+  session: { id: 'home-session-card', label: 'Entreno (Sesión de hoy)', moduleKey: 'session' },
+  nutrition: { id: 'home-nutrition-card', label: 'Nutrición', moduleKey: 'nutrition' },
   hydration: { id: 'home-water-card', label: 'Hidratación', moduleKey: 'hydration' },
-  week: { id: 'home-week-activity-card', label: 'Actividad semanal', moduleKey: null },
+  body: { id: 'home-body-card', label: 'Cuerpo (Recuperación)', moduleKey: 'body' },
+  progress: { id: 'home-progress-card', label: 'Progreso diario', moduleKey: 'progress' },
+  week: { id: 'home-week-activity-card', label: 'Actividad semanal', moduleKey: 'week' },
   pr: { id: 'home-pr-card', label: 'Último récord (PR)', moduleKey: 'pr' },
   photos: { id: 'home-photos-card', label: 'Fotos de progreso', moduleKey: 'photos' }
 };
 
 function getHomeModulesConfig() {
-  const m = state.settings?.homeModules || {};
-  return {
-    progress: m.progress !== false,
-    hydration: m.hydration !== false,
-    pr: m.pr !== false,
-    photos: m.photos !== false
-  };
+  return normalizeHomeModules(state.settings?.homeModules);
 }
 
 function getHomeSectionOrder() {
@@ -186,17 +183,20 @@ function renderHomeReorderList() {
   listEl.innerHTML = order.map((key, idx) => {
     const meta = HOME_SECTIONS_META[key];
     if (!meta) return '';
-    const isHidden = Boolean(meta.moduleKey && !mods[meta.moduleKey]);
+    const modKey = meta.moduleKey || key;
+    const isVisible = mods[modKey] !== false;
     return `
-      <div class="home-reorder-item" role="listitem" data-section-key="${escapeHtml(key)}">
+      <div class="home-reorder-item${isVisible ? '' : ' is-hidden-section'}" role="listitem" data-section-key="${escapeHtml(key)}">
         <button type="button" class="home-reorder-grip" data-reorder-grip aria-label="Arrastrar ${escapeHtml(meta.label)}">${gripSvg}</button>
         <div class="home-reorder-info">
           <span class="home-reorder-name">${escapeHtml(meta.label)}</span>
-          ${isHidden ? '<span class="home-reorder-hidden-badge">Oculto</span>' : ''}
         </div>
         <div class="home-reorder-controls">
           <button type="button" class="home-reorder-move-btn" data-reorder-move="up" data-reorder-idx="${idx}" aria-label="Subir ${escapeHtml(meta.label)}" ${idx === 0 ? 'disabled' : ''}>${upSvg}</button>
           <button type="button" class="home-reorder-move-btn" data-reorder-move="down" data-reorder-idx="${idx}" aria-label="Bajar ${escapeHtml(meta.label)}" ${idx === order.length - 1 ? 'disabled' : ''}>${downSvg}</button>
+          <button type="button" role="switch" class="home-reorder-switch${isVisible ? ' is-on' : ''}" data-reorder-toggle="${escapeHtml(modKey)}" aria-checked="${isVisible}" aria-label="${isVisible ? 'Ocultar' : 'Mostrar'} ${escapeHtml(meta.label)}">
+            <span class="home-reorder-switch-track"><span class="home-reorder-switch-thumb"></span></span>
+          </button>
         </div>
       </div>
     `;
@@ -218,8 +218,10 @@ export function applyHomeFilterAndModules() {
   const quoteEl = document.getElementById('home-quote');
   const todoBar = document.getElementById('home-todo-bar');
   const sessionCard = document.getElementById('home-session-card');
-  const progressCard = document.getElementById('home-progress-card');
+  const nutritionCard = document.getElementById('home-nutrition-card');
   const waterCard = document.getElementById('home-water-card');
+  const bodyCard = document.getElementById('home-body-card');
+  const progressCard = document.getElementById('home-progress-card');
   const weekCard = document.getElementById('home-week-activity-card');
   const prCard = document.getElementById('home-pr-card');
   const photosCard = document.getElementById('home-photos-card');
@@ -247,44 +249,65 @@ export function applyHomeFilterAndModules() {
     }
   }
 
-  if (activeHomeFilter === 'entreno') {
-    if (sessionCard) sessionCard.hidden = false;
-    if (progressCard) progressCard.hidden = true;
+  const hideAllCards = () => {
+    if (sessionCard) sessionCard.hidden = true;
+    if (nutritionCard) nutritionCard.hidden = true;
     if (waterCard) waterCard.hidden = true;
+    if (bodyCard) bodyCard.hidden = true;
+    if (progressCard) progressCard.hidden = true;
     if (weekCard) weekCard.hidden = true;
     if (prCard) prCard.hidden = true;
     if (photosCard) photosCard.hidden = true;
     if (customBtn) customBtn.hidden = true;
+  };
+
+  if (activeHomeFilter === 'entreno') {
+    hideAllCards();
+    if (sessionCard) sessionCard.hidden = false;
+    return;
+  }
+  if (activeHomeFilter === 'nutricion') {
+    hideAllCards();
+    if (nutritionCard) nutritionCard.hidden = false;
     return;
   }
   if (isHydrationView) {
-    if (sessionCard) sessionCard.hidden = true;
-    if (progressCard) progressCard.hidden = true;
+    hideAllCards();
     if (waterCard) waterCard.hidden = false;
-    if (weekCard) weekCard.hidden = true;
-    if (prCard) prCard.hidden = true;
-    if (photosCard) photosCard.hidden = true;
-    if (customBtn) customBtn.hidden = true;
+    return;
+  }
+  if (activeHomeFilter === 'cuerpo') {
+    hideAllCards();
+    if (bodyCard) bodyCard.hidden = false;
     return;
   }
   if (activeHomeFilter === 'progreso') {
-    if (sessionCard) sessionCard.hidden = true;
+    hideAllCards();
     if (progressCard) progressCard.hidden = false;
-    if (waterCard) waterCard.hidden = true;
-    if (weekCard) weekCard.hidden = true;
+    if (weekCard) weekCard.hidden = false;
     if (prCard) prCard.hidden = false;
     if (photosCard) photosCard.hidden = false;
-    if (customBtn) customBtn.hidden = true;
     return;
   }
-  // Vista Todo: respeta módulos personalizados sin eliminar ninguno
-  if (sessionCard) sessionCard.hidden = false;
-  if (progressCard) progressCard.hidden = !mods.progress;
+
+  // Vista Todo: respeta switches de visibilidad guardados en localStorage
+  if (sessionCard) sessionCard.hidden = !mods.session;
+  if (nutritionCard) nutritionCard.hidden = !mods.nutrition;
   if (waterCard) waterCard.hidden = !mods.hydration;
-  if (weekCard) weekCard.hidden = false;
+  if (bodyCard) bodyCard.hidden = !mods.body;
+  if (progressCard) progressCard.hidden = !mods.progress;
+  if (weekCard) weekCard.hidden = !mods.week;
   if (prCard) prCard.hidden = !mods.pr;
   if (photosCard) photosCard.hidden = !mods.photos;
-  if (customBtn) customBtn.hidden = false;
+
+  const hiddenCount = Object.values(mods).filter((v) => !v).length;
+  if (customBtn) {
+    customBtn.hidden = hiddenCount === 0;
+    const span = customBtn.querySelector('span');
+    if (span && hiddenCount > 0) {
+      span.textContent = hiddenCount === 1 ? 'Mostrar 1 sección oculta' : `Mostrar secciones ocultas (${hiddenCount})`;
+    }
+  }
 }
 
 export function renderHomeView() {
@@ -680,6 +703,87 @@ export function getMostRecentPR() {
   return latestPr;
 }
 
+export function renderHomeNutritionCard(todayISO = toLocalISODate()) {
+  const goal = state.nutritionGoal || { kcal: 2400, protein: 160, carbs: 260, fat: 75 };
+  const totals = computeDayNutritionTotals(todayISO);
+  const goalKcal = Math.max(1, Number(goal.kcal) || 2400);
+  const kcalPct = Math.round((totals.kcal / goalKcal) * 100);
+  const diff = goalKcal - totals.kcal;
+
+  const metaEl = document.getElementById('home-nutr-meta');
+  const remEl = document.getElementById('home-nutr-rem');
+  const remLblEl = document.getElementById('home-nutr-rem-lbl');
+  const ringEl = document.getElementById('home-nutr-ring-fill');
+
+  if (metaEl) metaEl.textContent = `${fmtNum(totals.kcal, 0)} / ${fmtNum(goalKcal, 0)} kcal`;
+  if (remEl) remEl.textContent = diff >= 0 ? fmtNum(diff, 0) : `+${fmtNum(Math.abs(diff), 0)}`;
+  if (remLblEl) remLblEl.textContent = diff >= 0 ? 'restantes' : 'excedidas';
+  if (ringEl) {
+    const circ = 2 * Math.PI * 35; // 219.91
+    const offset = circ * (1 - clamp(kcalPct, 0, 100) / 100);
+    ringEl.style.strokeDashoffset = String(offset);
+    ringEl.classList.toggle('is-empty', totals.kcal <= 0);
+    ringEl.classList.toggle('is-warn', kcalPct > 110 && kcalPct <= 120);
+    ringEl.classList.toggle('is-over', kcalPct > 120);
+  }
+
+  const updateMacroBar = (valId, barId, consumed, target) => {
+    const safeTarget = Math.max(0, Number(target) || 0);
+    const pct = safeTarget > 0 ? clamp((consumed / safeTarget) * 100, 0, 100) : 0;
+    const valEl = document.getElementById(valId);
+    const barEl = document.getElementById(barId);
+    if (valEl) valEl.textContent = `${fmtNum(consumed, 0)} / ${fmtNum(safeTarget, 0)} g`;
+    if (barEl) barEl.style.width = `${pct}%`;
+  };
+
+  updateMacroBar('home-nutr-p-val', 'home-nutr-p-bar', totals.protein, goal.protein);
+  updateMacroBar('home-nutr-c-val', 'home-nutr-c-bar', totals.carbs, goal.carbs);
+  updateMacroBar('home-nutr-f-val', 'home-nutr-f-bar', totals.fat, goal.fat);
+}
+
+export function renderHomeBodyCard() {
+  const pillEl = document.getElementById('home-body-ready-pill');
+  const contentEl = document.getElementById('home-body-content');
+  if (!pillEl && !contentEl) return;
+
+  const snap = computeMuscleRecoverySnapshot(Date.now());
+  if (pillEl) {
+    pillEl.textContent = `${snap.readyCount}/${snap.totalCount} listos`;
+    pillEl.classList.toggle('is-done', snap.readyCount === snap.totalCount);
+  }
+  if (!contentEl) return;
+
+  if (snap.fatigued.length === 0) {
+    const checkSvg = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+    contentEl.innerHTML = `
+      <div class="home-body-all-ready">
+        <span class="home-body-check" aria-hidden="true">${checkSvg}</span>
+        <span>Todos recuperados</span>
+      </div>
+    `;
+    return;
+  }
+
+  const topFatigued = snap.fatigued.slice(0, 3);
+  contentEl.innerHTML = `
+    <div class="home-body-fatigue-list">
+      ${topFatigued.map((it) => {
+        const stCls = it.pct < 40 ? 'is-low' : (it.pct < 80 ? 'is-mid' : 'is-ready');
+        return `
+          <div class="home-body-fatigue-row ${stCls}">
+            <span class="home-body-dot" aria-hidden="true"></span>
+            <span class="home-body-muscle">${escapeHtml(it.label)}</span>
+            <div class="home-body-bar-track" aria-hidden="true">
+              <div class="home-body-bar-fill" style="width:${Math.max(6, it.pct)}%"></div>
+            </div>
+            <span class="home-body-meta">${it.pct}% · ${escapeHtml(it.sub)}</span>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
 export function renderHomeWidgets(todayISO, now) {
   // 1. Tu sesión de hoy (reactiva al estado real: idle / in_progress / completed / descanso)
   const info = getTodayRoutineSessionInfo(now);
@@ -778,8 +882,10 @@ export function renderHomeWidgets(todayISO, now) {
   if (restActionsEl) restActionsEl.hidden = !(info.isRest && !hasSavedSetsToday);
   setLastHomeSessionGroupId((trainedDifferentFromPlan && actualGroups[0]?.id) ? actualGroups[0].id : (info.firstGroupId || ''));
 
-  // 2. Hidratación
+  // 2. Nutrición, Hidratación y Cuerpo (Recuperación)
+  renderHomeNutritionCard(todayISO);
   renderHomeWaterCard(todayISO);
+  renderHomeBodyCard();
 
   // 3. Último récord personal (PR)
   const prBodyEl = document.getElementById('home-last-pr-body');
@@ -825,8 +931,10 @@ export function bindHomeEvents() {
     if (isReducedMotion()) return;
     const cards = [
       document.getElementById('home-session-card'),
-      document.getElementById('home-progress-card'),
+      document.getElementById('home-nutrition-card'),
       document.getElementById('home-water-card'),
+      document.getElementById('home-body-card'),
+      document.getElementById('home-progress-card'),
       document.getElementById('home-week-activity-card'),
       document.getElementById('home-pr-card'),
       document.getElementById('home-photos-card')
@@ -997,7 +1105,7 @@ export function bindHomeEvents() {
     const pill = e.target.closest('[data-home-filter]');
     if (!pill) return;
     const next = pill.dataset.homeFilter;
-    if (!['todo', 'entreno', 'hidratacion', 'progreso'].includes(next) || next === activeHomeFilter) return;
+    if (!['todo', 'entreno', 'nutricion', 'hidratacion', 'cuerpo', 'progreso'].includes(next) || next === activeHomeFilter) return;
     activeHomeFilter = next;
     if (next === 'hidratacion') requestGyroPermissionIfNeeded();
     applyHomeFilterAndModules();
@@ -1037,6 +1145,25 @@ export function bindHomeEvents() {
 
   const reorderListEl = document.getElementById('home-reorder-list');
   reorderListEl?.addEventListener('click', (e) => {
+    const toggleBtn = e.target.closest('[data-reorder-toggle]');
+    if (toggleBtn) {
+      const modKey = toggleBtn.dataset.reorderToggle;
+      if (!modKey || !(modKey in DEFAULT_HOME_MODULES)) return;
+      const mods = getHomeModulesConfig();
+      const nextVal = !mods[modKey];
+      state.settings.homeModules = { ...mods, [modKey]: nextVal };
+      saveState();
+      toggleBtn.classList.toggle('is-on', nextVal);
+      toggleBtn.setAttribute('aria-checked', String(nextVal));
+      const itemEl = toggleBtn.closest('.home-reorder-item');
+      const sectionKey = itemEl?.dataset.sectionKey || modKey;
+      const label = HOME_SECTIONS_META[sectionKey]?.label || modKey;
+      toggleBtn.setAttribute('aria-label', `${nextVal ? 'Ocultar' : 'Mostrar'} ${label}`);
+      if (itemEl) itemEl.classList.toggle('is-hidden-section', !nextVal);
+      applyHomeFilterAndModules();
+      return;
+    }
+
     const btn = e.target.closest('[data-reorder-move]');
     if (!btn || btn.disabled) return;
     const idx = Number(btn.dataset.reorderIdx);
@@ -1079,7 +1206,7 @@ export function bindHomeEvents() {
 
   reorderListEl?.addEventListener('pointerdown', (e) => {
     if (e.button && e.button !== 0) return;
-    if (e.target.closest('[data-reorder-move]')) return;
+    if (e.target.closest('[data-reorder-move], [data-reorder-toggle]')) return;
     const item = e.target.closest('.home-reorder-item');
     if (!item) return;
     e.preventDefault();
@@ -1133,31 +1260,44 @@ export function bindHomeEvents() {
   });
 
   document.getElementById('btn-home-reorder-reset')?.addEventListener('click', () => {
+    state.settings.homeModules = { ...DEFAULT_HOME_MODULES };
     saveHomeSectionOrder(DEFAULT_HOME_ORDER);
+    applyHomeFilterAndModules();
     renderHomeReorderList();
-    showToast('Orden de Inicio restablecido');
+    showToast('Secciones de Inicio restablecidas');
   });
 
-  // Personalización de módulos visibles en Todo (v3.9.17)
+  // Botón inferior cuando hay secciones ocultas: abre el modal unificado de Reordenar y visibilidad
   document.getElementById('btn-home-customize-modules')?.addEventListener('click', () => {
-    const mods = getHomeModulesConfig();
-    document.querySelectorAll('#modal-home-modules [data-home-mod-toggle]').forEach((chk) => {
-      const key = chk.dataset.homeModToggle;
-      if (key in mods) chk.checked = Boolean(mods[key]);
-    });
-    openDialog('modal-home-modules');
+    renderHomeReorderList();
+    openDialog('modal-home-reorder');
   });
   document.getElementById('modal-home-modules')?.addEventListener('change', (e) => {
     const chk = e.target.closest('[data-home-mod-toggle]');
     if (!chk) return;
     const key = chk.dataset.homeModToggle;
-    if (!['progress', 'hydration', 'pr', 'photos'].includes(key)) return;
-    if (!state.settings.homeModules || typeof state.settings.homeModules !== 'object') {
-      state.settings.homeModules = { progress: true, hydration: true, pr: true, photos: true };
-    }
-    state.settings.homeModules[key] = Boolean(chk.checked);
+    if (!(key in DEFAULT_HOME_MODULES)) return;
+    state.settings.homeModules = { ...getHomeModulesConfig(), [key]: Boolean(chk.checked) };
     saveState();
     applyHomeFilterAndModules();
+  });
+
+  // Widgets rápidos de Inicio: Nutrición (+ Comida sin salir de Inicio) y Cuerpo (Progreso → Cuerpo)
+  document.getElementById('btn-home-add-meal')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setNutritionDate(toLocalISODate());
+    hooks.openFoodLoggerModal(null, 'todos');
+  });
+  document.getElementById('home-nutrition-card')?.addEventListener('click', (e) => {
+    if (e.target.closest('#btn-home-add-meal')) return;
+    if (e.target.closest('[data-home-nutr-open]')) {
+      setNutritionDate(toLocalISODate());
+      hooks.switchTab('nutricion');
+    }
+  });
+  document.getElementById('home-body-card')?.addEventListener('click', () => {
+    setActiveProgressTab('cuerpo');
+    hooks.switchTab('progreso');
   });
 
   // Widgets de Inicio (Tu sesión de hoy, Hidratación, Último PR)

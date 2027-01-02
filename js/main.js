@@ -26,7 +26,7 @@ import {
   renderCardioStopwatch, toggleCardioStopwatch, resetCardioStopwatch, syncCardioStopwatchFromClock
 } from './workout.js';
 import {
-  loadFoodDatabase, renderNutritionView, setNutritionSubTab, openMealModal,
+  loadFoodDatabase, renderNutritionView, setNutritionSubTab, openMealModal, openFoodLoggerModal,
   renderCalculatorResults, bindNutritionEvents
 } from './nutrition.js';
 import {
@@ -390,6 +390,7 @@ hooks.openEditSessionModal = openEditSessionModal;
 hooks.openEditDayModal = openEditDayModal;
 hooks.openEditCardioModal = openEditCardioModal;
 hooks.openMealModal = openMealModal;
+hooks.openFoodLoggerModal = openFoodLoggerModal;
 hooks.showOnboarding = showOnboarding;
 hooks.stopTechAnimInterval = stopTechAnimInterval;
 hooks.syncDraftDateToTodayIfClean = syncDraftDateToTodayIfClean;

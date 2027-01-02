@@ -18,11 +18,11 @@
   <link rel="icon" type="image/png" sizes="512x512" href="icon-fw-512.png?v=399">
   <link rel="apple-touch-icon" sizes="192x192" href="icon-fw-192.png?v=399">
   <link rel="apple-touch-icon" sizes="512x512" href="icon-fw-512.png?v=399">
-  <link rel="stylesheet" href="css/tokens.css?v=406">
-  <link rel="stylesheet" href="css/base.css?v=406">
-  <link rel="stylesheet" href="css/components.css?v=406">
-  <link rel="stylesheet" href="css/onboarding.css?v=406">
-  <link rel="stylesheet" href="css/views.css?v=406">
+  <link rel="stylesheet" href="css/tokens.css?v=407">
+  <link rel="stylesheet" href="css/base.css?v=407">
+  <link rel="stylesheet" href="css/components.css?v=407">
+  <link rel="stylesheet" href="css/onboarding.css?v=407">
+  <link rel="stylesheet" href="css/views.css?v=407">
 </head>
 <body>
   <!-- ==================== SPLASH IN-APP (v3.8.7 SVG animado) ==================== -->
@@ -160,9 +160,17 @@
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6.5" y1="12" x2="17.5" y2="12"/><rect x="4" y="6.5" width="2.5" height="11" rx="1"/><rect x="1.5" y="8.5" width="2.5" height="7" rx="1"/><rect x="17.5" y="6.5" width="2.5" height="11" rx="1"/><rect x="20" y="8.5" width="2.5" height="7" rx="1"/></svg>
             <span>Entreno</span>
           </button>
+          <button type="button" class="home-filter-pill" role="tab" aria-selected="false" data-home-filter="nutricion">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z"/><path d="M10 2c1 .5 2 2 2 5"/></svg>
+            <span>Nutrición</span>
+          </button>
           <button type="button" class="home-filter-pill" role="tab" aria-selected="false" data-home-filter="hidratacion">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5C12 2.5 5.5 10.1 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 10.1 12 2.5 12 2.5z"/></svg>
             <span>Hidratación</span>
+          </button>
+          <button type="button" class="home-filter-pill" role="tab" aria-selected="false" data-home-filter="cuerpo">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            <span>Cuerpo</span>
           </button>
           <button type="button" class="home-filter-pill" role="tab" aria-selected="false" data-home-filter="progreso">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
@@ -200,6 +208,72 @@
             <button type="button" class="btn btn-secondary btn-sm" id="btn-home-rest-train">Entrenar igual</button>
           </div>
         </div>
+
+        <div class="card home-nutrition-card" id="home-nutrition-card" data-home-section="nutrition">
+          <div class="card-row-header home-nutr-head">
+            <div class="home-nutr-head-left" data-home-nutr-open>
+              <span class="kpi-tile-icon home-nutr-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z"/><path d="M10 2c1 .5 2 2 2 5"/></svg>
+              </span>
+              <div class="home-nutr-title-wrap">
+                <h3 class="card-title">Nutrición</h3>
+                <span class="home-nutr-meta" id="home-nutr-meta">0 / 2400 kcal</span>
+              </div>
+            </div>
+            <button type="button" class="btn btn-secondary btn-xs home-nutr-add-btn" id="btn-home-add-meal" aria-label="Registrar alimento hoy">+ Comida</button>
+          </div>
+          <div class="home-nutr-body" data-home-nutr-open>
+            <div class="home-nutr-ring-wrap">
+              <svg class="ring-svg home-nutr-ring-svg" viewBox="0 0 84 84" width="76" height="76" aria-hidden="true">
+                <circle class="ring-track home-nutr-ring-track" cx="42" cy="42" r="35"/>
+                <circle class="ring-fill home-nutr-ring-fill" id="home-nutr-ring-fill" cx="42" cy="42" r="35" stroke-dasharray="219.91" stroke-dashoffset="219.91"/>
+              </svg>
+              <div class="ring-center home-nutr-ring-center">
+                <strong class="home-nutr-rem" id="home-nutr-rem">2400</strong>
+                <span class="home-nutr-rem-lbl" id="home-nutr-rem-lbl">restantes</span>
+              </div>
+            </div>
+            <div class="home-nutr-macros">
+              <div class="home-macro-row is-protein">
+                <div class="home-macro-top">
+                  <span class="home-macro-name">Proteína</span>
+                  <span class="home-macro-val" id="home-nutr-p-val">0 / 160 g</span>
+                </div>
+                <div class="home-macro-track"><div class="home-macro-fill is-protein" id="home-nutr-p-bar" style="width:0%"></div></div>
+              </div>
+              <div class="home-macro-row is-carbs">
+                <div class="home-macro-top">
+                  <span class="home-macro-name">Carbos</span>
+                  <span class="home-macro-val" id="home-nutr-c-val">0 / 260 g</span>
+                </div>
+                <div class="home-macro-track"><div class="home-macro-fill is-carbs" id="home-nutr-c-bar" style="width:0%"></div></div>
+              </div>
+              <div class="home-macro-row is-fat">
+                <div class="home-macro-top">
+                  <span class="home-macro-name">Grasas</span>
+                  <span class="home-macro-val" id="home-nutr-f-val">0 / 75 g</span>
+                </div>
+                <div class="home-macro-track"><div class="home-macro-fill is-fat" id="home-nutr-f-bar" style="width:0%"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" class="card home-body-card" id="home-body-card" data-home-section="body" aria-label="Recuperación muscular, ir a Progreso Cuerpo">
+          <div class="card-row-header home-body-head">
+            <div class="home-body-head-left">
+              <span class="kpi-tile-icon home-body-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              </span>
+              <span class="card-title">Cuerpo</span>
+            </div>
+            <div class="home-body-head-right">
+              <span class="mini-pill home-body-ready-pill" id="home-body-ready-pill">13/13 listos</span>
+              <svg class="home-body-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            </div>
+          </div>
+          <div class="home-body-content" id="home-body-content"></div>
+        </button>
 
         <div class="card card-ring" id="home-progress-card" data-home-section="progress">
           <div class="ring-wrap">
@@ -1015,30 +1089,33 @@
       </button>
     </nav>
 
+    <!-- Ancla superior bajo el header para el temporizador de descanso activo fuera de Entreno -->
+    <div class="top-rest-anchor" id="top-rest-anchor">
+      <div class="floating-rest-pill floating-rest-top" id="floating-rest-pill" role="region" aria-label="Descanso activo" hidden>
+        <button type="button" class="floating-rest-main" id="btn-float-timer-open" aria-label="Volver a Entreno">
+          <span class="floating-rest-dot" aria-hidden="true"></span>
+          <span class="floating-rest-label">Descanso</span>
+          <strong class="floating-rest-time" id="float-timer-time">01:30</strong>
+        </button>
+        <div class="floating-rest-actions">
+          <button type="button" class="floating-rest-icon-btn" id="btn-float-timer-toggle" aria-label="Pausar o reanudar descanso">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+          </button>
+          <button type="button" class="floating-rest-icon-btn" id="btn-float-timer-stop" aria-label="Detener descanso">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <span class="floating-rest-track" aria-hidden="true"><span class="floating-rest-bar" id="float-timer-bar"></span></span>
+      </div>
+    </div>
+
     <!-- Pila superior exclusiva de toasts y avisos globales (siempre debajo del header) -->
     <div class="toast-stack-top" id="toast-stack-top">
       <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
     </div>
 
-    <!-- v4.0.0: pila flotante ordenada (píldoras Descanso / Cardio), sin solaparse -->
+    <!-- Pila flotante inferior (cronómetro de cardio) -->
     <div class="floating-stack" id="floating-stack">
-    <!-- Mini-barra flotante interna del cronómetro de descanso (v3.9.6) -->
-    <div class="floating-rest-pill" id="floating-rest-pill" role="region" aria-label="Descanso activo" hidden>
-      <button type="button" class="floating-rest-main" id="btn-float-timer-open" aria-label="Volver a Entreno">
-        <span class="floating-rest-dot" aria-hidden="true"></span>
-        <span class="floating-rest-label">Descanso</span>
-        <strong class="floating-rest-time" id="float-timer-time">01:30</strong>
-      </button>
-      <div class="floating-rest-actions">
-        <button type="button" class="floating-rest-icon-btn" id="btn-float-timer-toggle" aria-label="Pausar o reanudar descanso">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
-        </button>
-        <button type="button" class="floating-rest-icon-btn" id="btn-float-timer-stop" aria-label="Detener descanso">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
-      </div>
-    </div>
-
     <!-- Mini-barra flotante global del cronómetro de cardio (v3.9.18) -->
     <div class="floating-rest-pill floating-cardio-pill" id="floating-cardio-pill" role="region" aria-label="Cronómetro de cardio activo" hidden>
       <button type="button" class="floating-rest-main" id="btn-float-cardio-open" aria-label="Volver a Entreno Cardio">
@@ -2740,7 +2817,7 @@
         <p class="modal-text">FITWIN usa la fórmula <strong>Mifflin-St Jeor</strong> combinada con tu <strong>actividad diaria fuera del gym</strong> y tus <strong>días reales de entrenamiento</strong> para no inflar calorías ni carbohidratos.</p>
         <div class="rir-scale-list">
           <div class="rir-scale-item">
-            <span class="rir-badge portion-badge">Proteína</span>
+            <span class="rir-badge portion-badge macro-help-protein">Proteína</span>
             <div class="rir-scale-copy"><strong>1.6–2.2 g/kg</strong><span>Mantiene y construye músculo según tu objetivo.</span></div>
           </div>
           <div class="rir-scale-item">
@@ -2887,7 +2964,7 @@
         </button>
       </div>
       <div class="modal-body">
-        <p class="modal-text">Arrastra cualquier fila con el dedo o usa las flechas para definir el orden en <strong>Todo</strong>.</p>
+        <p class="modal-text">Arrastra o usa las flechas para ordenar tus tarjetas y activa o desactiva qué secciones aparecen en <strong>Todo</strong>.</p>
         <div class="home-reorder-list" id="home-reorder-list" role="list" aria-label="Orden de secciones de Inicio"></div>
         <div class="modal-footer home-reorder-footer">
           <button type="button" class="btn btn-secondary btn-sm" id="btn-home-reorder-reset">Restablecer</button>
@@ -2897,6 +2974,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="js/main.js?v=406"></script>
+  <script type="module" src="js/main.js?v=407"></script>
 </body>
 </html>

@@ -2,13 +2,13 @@
 import {
   STORAGE_KEY, BACKUP_V1_KEY, BACKUP_V2_KEY, CORRUPT_BACKUP_KEY, NAV_STATE_KEY,
   HISTORY_PAGE_SIZE, LB_PER_KG, WEEKDAYS_ES, AVATAR_PRESETS, ROUTINES,
-  FALLBACK_FOOD_DB, CARDIO_ACTIVITIES, MUSCLE_LABELS, TIMER_SOUNDS, MEAL_SLOTS,
+  FALLBACK_FOOD_DB, CARDIO_ACTIVITIES, LARGE_MUSCLES, RECOVERY_MUSCLE_KEYS, MUSCLE_LABELS, TIMER_SOUNDS, MEAL_SLOTS,
   DEFAULT_FAV_PORTION_GRAMS, normalizeRoutineId
 } from './constants.js';
 import {
   uid, normalizeText, slugify, toLocalISODate, parseISODate, parseDecimal,
   fmtNum, escapeHtml, clamp, detectVideoPlatform, resolveCanonicalMuscleKey,
-  CATALOG_BY_ID, CATALOG_BY_NAME, findGroupPresetByName,
+  CATALOG_BY_ID, CATALOG_BY_NAME, getExerciseCatalogEntry, findGroupPresetByName,
   getProfileCustomPhoto, getProfileActiveAvatar, getAvatarMarkup,
   showToast, askConfirm, closeDialog, syncCustomSelect,
   unitLabel, toDisplayWeight, fromDisplayWeight, formatWeight, formatVolume
@@ -38,6 +38,7 @@ export const hooks = {
   openEditDayModal: () => {},
   openEditCardioModal: () => {},
   openMealModal: () => {},
+  openFoodLoggerModal: () => {},
   openTechniqueModal: () => {},
   showOnboarding: () => {},
   stopTechAnimInterval: () => {},
@@ -256,11 +257,34 @@ export function requestRoutineSwitch(newRoutineId, sourceSelectEl = null) {
   );
 }
 
-// -------------------- Estado inicial por defecto v3.3.0 --------------------
-export const DEFAULT_HOME_ORDER = ['session', 'progress', 'hydration', 'week', 'pr', 'photos'];
-export const DEFAULT_HOME_FILTER_ORDER = ['entreno', 'hidratacion', 'progreso'];
+// -------------------- Estado inicial por defecto v4.0.0 --------------------
+export const DEFAULT_HOME_ORDER = ['session', 'nutrition', 'hydration', 'body', 'progress', 'week', 'pr', 'photos'];
+export const DEFAULT_HOME_FILTER_ORDER = ['entreno', 'nutricion', 'hidratacion', 'cuerpo', 'progreso'];
+export const DEFAULT_HOME_MODULES = {
+  session: true,
+  nutrition: true,
+  hydration: true,
+  body: true,
+  progress: true,
+  week: true,
+  pr: true,
+  photos: true
+};
+const LEGACY_HOME_ORDER_V40 = 'session,progress,hydration,week,pr,photos';
+
+export function normalizeHomeModules(rawMods) {
+  const src = rawMods && typeof rawMods === 'object' ? rawMods : {};
+  const out = {};
+  for (const key of Object.keys(DEFAULT_HOME_MODULES)) {
+    out[key] = src[key] !== false;
+  }
+  return out;
+}
 
 export function normalizeHomeOrder(rawOrder) {
+  if (Array.isArray(rawOrder) && rawOrder.join(',') === LEGACY_HOME_ORDER_V40) {
+    return [...DEFAULT_HOME_ORDER];
+  }
   const valid = new Set(DEFAULT_HOME_ORDER);
   const seen = new Set();
   const out = [];
@@ -314,12 +338,7 @@ export function createDefaultState() {
       timerSound: 'classic',
       timerCustomSoundName: '',
       timerNotify: false,
-      homeModules: {
-        progress: true,
-        hydration: true,
-        pr: true,
-        photos: true
-      },
+      homeModules: { ...DEFAULT_HOME_MODULES },
       homeOrder: [...DEFAULT_HOME_ORDER],
       homeFilterOrder: [...DEFAULT_HOME_FILTER_ORDER]
     },
@@ -498,12 +517,7 @@ export function sanitizeState(raw) {
     timerSound: validSounds.has(rawSound) ? rawSound : 'classic',
     timerCustomSoundName: typeof raw.settings?.timerCustomSoundName === 'string' ? raw.settings.timerCustomSoundName.trim().slice(0, 80) : '',
     timerNotify: Boolean(raw.settings?.timerNotify),
-    homeModules: {
-      progress: raw.settings?.homeModules?.progress !== false,
-      hydration: raw.settings?.homeModules?.hydration !== false,
-      pr: raw.settings?.homeModules?.pr !== false,
-      photos: raw.settings?.homeModules?.photos !== false
-    },
+    homeModules: normalizeHomeModules(raw.settings?.homeModules),
     homeOrder: normalizeHomeOrder(raw.settings?.homeOrder),
     homeFilterOrder: normalizeHomeFilterOrder(raw.settings?.homeFilterOrder)
   };
@@ -1673,6 +1687,105 @@ export function getDefaultWeeklyGoal() {
 export function getWeeklyWorkoutGoal() {
   const g = Number(state.settings?.weeklyGoal);
   return Number.isInteger(g) && g >= 1 && g <= 7 ? g : getDefaultWeeklyGoal();
+}
+
+// -------------------- Recuperación muscular compartida (Inicio y Progreso → Cuerpo) --------------------
+export function resolveSessionEntryMuscleKey(en) {
+  const exObj = en.exerciseId ? state.exercises.find((e) => e.id === en.exerciseId) : null;
+  if (exObj) {
+    const cat = getExerciseCatalogEntry(exObj);
+    if (cat && cat.muscleKey && cat.muscleKey !== 'fullbody') {
+      return cat.muscleKey === 'hombro-posterior' ? 'hombros' : cat.muscleKey;
+    }
+  }
+  const catByName = CATALOG_BY_NAME.get(normalizeText(en.exerciseName));
+  if (catByName && catByName.muscleKey && catByName.muscleKey !== 'fullbody') {
+    return catByName.muscleKey === 'hombro-posterior' ? 'hombros' : catByName.muscleKey;
+  }
+  const grp = en.groupId ? getGroupById(en.groupId) : null;
+  const resolved = resolveCanonicalMuscleKey(grp?.muscle || en.groupName, grp?.name || en.groupName);
+  return resolved === 'hombro-posterior' ? 'hombros' : resolved;
+}
+
+export function getWorkoutSessionTimestampMs(ses) {
+  if (Number.isFinite(ses.createdAt) && ses.createdAt > 0) {
+    if (toLocalISODate(new Date(ses.createdAt)) === ses.date) return ses.createdAt;
+  }
+  const d = parseISODate(ses.date);
+  d.setHours(18, 0, 0, 0);
+  return Math.min(d.getTime(), Date.now());
+}
+
+export function computeMuscleRecoverySnapshot(nowMs = Date.now()) {
+  const lastTsByMuscle = new Map();
+  let latestAnyWorkoutTs = 0;
+  for (const ses of (state.sessions || [])) {
+    const ts = getWorkoutSessionTimestampMs(ses);
+    let hasSetsInSession = false;
+    for (const en of (ses.entries || [])) {
+      if (!en.sets || !en.sets.length) continue;
+      hasSetsInSession = true;
+      const mKey = resolveSessionEntryMuscleKey(en);
+      if (!RECOVERY_MUSCLE_KEYS.includes(mKey)) continue;
+      const prev = lastTsByMuscle.get(mKey) || 0;
+      if (ts > prev) lastTsByMuscle.set(mKey, ts);
+    }
+    if (hasSetsInSession && ts > latestAnyWorkoutTs) latestAnyWorkoutTs = ts;
+  }
+
+  const itemsByKey = new Map();
+  const items = RECOVERY_MUSCLE_KEYS.map((key) => {
+    const windowHours = LARGE_MUSCLES.has(key) ? 72 : 48;
+    const lastTs = lastTsByMuscle.get(key) || 0;
+    if (!lastTs) {
+      const obj = {
+        key,
+        label: MUSCLE_LABELS[key] || key,
+        pct: 100,
+        sub: 'Listo',
+        windowHours,
+        hoursElapsed: null
+      };
+      itemsByKey.set(key, obj);
+      return obj;
+    }
+    const hoursElapsed = Math.max(0, (nowMs - lastTs) / 3600000);
+    const pct = clamp(Math.round((hoursElapsed / windowHours) * 100), 0, 100);
+    const remainingHours = Math.max(0, windowHours - hoursElapsed);
+    let sub = 'Listo';
+    if (pct < 100) {
+      sub = remainingHours < 1 ? 'Falta < 1h' : `Faltan ${Math.ceil(remainingHours)}h`;
+    }
+    const obj = {
+      key,
+      label: MUSCLE_LABELS[key] || key,
+      pct,
+      sub,
+      windowHours,
+      hoursElapsed
+    };
+    itemsByKey.set(key, obj);
+    return obj;
+  });
+
+  items.sort((a, b) => {
+    const aRec = a.pct < 100 ? 0 : 1;
+    const bRec = b.pct < 100 ? 0 : 1;
+    if (aRec !== bRec) return aRec - bRec;
+    if (a.pct !== b.pct) return a.pct - b.pct;
+    return a.label.localeCompare(b.label, 'es');
+  });
+
+  const readyCount = items.filter((it) => it.pct >= 80).length;
+  const fatigued = items.filter((it) => it.pct < 100);
+  return {
+    items,
+    itemsByKey,
+    totalCount: items.length,
+    readyCount,
+    fatigued,
+    latestAnyWorkoutTs
+  };
 }
 
 

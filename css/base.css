@@ -284,6 +284,11 @@ input[type="number"] {
 .app-main {
   flex: 1;
   padding: 16px 16px calc(var(--nav-h) + var(--nav-offset) + env(safe-area-inset-bottom) + 32px);
+  transition: padding-top 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.has-floating-rest .app-main {
+  padding-top: 68px;
 }
 
 .tab-view {
@@ -607,6 +612,24 @@ body.is-nav-scrubbing .tab-view.is-active {
   outline-offset: -3px;
 }
 
+/* ---------- Ancla superior del temporizador de descanso (debajo del header) ---------- */
+.top-rest-anchor {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(var(--header-h) + env(safe-area-inset-top) + 8px);
+  width: min(calc(100% - 24px), 380px);
+  z-index: 44;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  pointer-events: none;
+}
+
+.top-rest-anchor > * {
+  pointer-events: auto;
+}
+
 /* ---------- Pila superior de toasts y avisos globales (siempre debajo del header) ---------- */
 .toast-stack-top {
   position: fixed;
@@ -620,6 +643,11 @@ body.is-nav-scrubbing .tab-view.is-active {
   align-items: center;
   gap: 8px;
   pointer-events: none;
+  transition: top 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.has-floating-rest .toast-stack-top {
+  top: calc(var(--header-h) + env(safe-area-inset-top) + 64px);
 }
 
 .toast-stack-top > * {
@@ -892,6 +920,10 @@ body.modal-open {
 
   .app-main {
     padding: 20px 20px calc(var(--nav-h) + var(--nav-offset) + 36px);
+  }
+
+  body.has-floating-rest .app-main {
+    padding-top: 72px;
   }
 }
 
