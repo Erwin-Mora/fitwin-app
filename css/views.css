@@ -1290,6 +1290,15 @@
   min-height: 185px;
 }
 
+/* Elimina espacio muerto inferior cuando el gráfico de Fuerza está vacío */
+.chart-wrap:has(.empty-state) {
+  min-height: 0;
+}
+
+.chart-wrap .empty-state {
+  padding: 14px 12px;
+}
+
 .chart-svg {
   width: 100%;
   height: auto;
@@ -2320,33 +2329,33 @@
 
 .cal-dot {
   display: inline-block;
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
 }
 
 .dot-train {
-  background: #C8FF00;
-}
-
-[data-theme="light"] .dot-train {
-  background: #65A30D;
-}
-
-.dot-food {
   background: #FB923C;
 }
 
-[data-theme="light"] .dot-food {
+[data-theme="light"] .dot-train {
   background: #EA580C;
 }
 
+.dot-food {
+  background: #38BDF8;
+}
+
+[data-theme="light"] .dot-food {
+  background: #0284C7;
+}
+
 .dot-goal {
-  background: #FACC15;
+  background: #C8FF00;
 }
 
 [data-theme="light"] .dot-goal {
-  background: #CA8A04;
+  background: #65A30D;
 }
 
 .calendar-legend {
@@ -2370,8 +2379,26 @@
 .day-detail-header {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   margin-bottom: 10px;
+}
+
+.cal-day-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.cal-day-actions .btn {
+  width: 100%;
+  min-height: 44px;
+}
+
+.cal-unit-switch .unit-btn.is-active {
+  background: var(--seg-active);
+  color: var(--seg-active-text);
+  box-shadow: none;
 }
 
 .day-detail-title {
@@ -2918,10 +2945,14 @@
   top: 0;
   right: 0;
   bottom: 2px;
-  width: 28px;
+  width: 44px;
   pointer-events: none;
-  background: linear-gradient(to right, transparent, var(--card));
+  background: linear-gradient(to right, transparent 0%, rgba(18, 22, 28, 0.78) 58%, var(--card) 100%);
   transition: opacity 0.16s ease;
+}
+
+[data-theme="light"] .energy-week-scroll-wrap::after {
+  background: linear-gradient(to right, transparent 0%, rgba(255, 255, 255, 0.82) 58%, var(--card) 100%);
 }
 
 .energy-week-scroll-wrap.is-scrolled-end::after {
@@ -2933,7 +2964,7 @@
   gap: 5px;
   overflow-x: auto;
   scrollbar-width: none;
-  padding: 0 28px 2px 0;
+  padding: 0 36px 2px 0;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -2944,12 +2975,12 @@
 .energy-week-pill {
   flex-shrink: 0;
   min-height: 36px;
-  padding: 0 11px;
+  padding: 0 9.5px;
   border-radius: 999px;
   border: 1px solid transparent;
   background: var(--surface);
   color: var(--text-muted);
-  font-size: 0.73rem;
+  font-size: 0.71rem;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
@@ -8532,11 +8563,11 @@
   white-space: nowrap;
 }
 
-.rmi-card.is-ready .rmi-ready { color: #4ADE80; }
+.rmi-card.is-ready .rmi-ready { color: var(--accent-fg); }
 .rmi-card.is-mid .rmi-ready { color: var(--rec-mid); }
 .rmi-card.is-low .rmi-ready { color: var(--rec-low); }
 
-[data-theme="light"] .rmi-card.is-ready .rmi-ready { color: #15803D; }
+[data-theme="light"] .rmi-card.is-ready .rmi-ready { color: var(--accent-fg); }
 [data-theme="light"] .rmi-card.is-mid .rmi-ready { color: #B45309; }
 [data-theme="light"] .rmi-card.is-low .rmi-ready { color: #BE123C; }
 

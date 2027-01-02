@@ -204,7 +204,7 @@ export function renderCalendarDayDetail(iso) {
         <h3 class="day-detail-title">${escapeHtml(formatDateLong(iso))}</h3>
         <p class="muted-text">${daySessions.length} ${daySessions.length === 1 ? 'sesión' : 'sesiones'}${dayCardio.length ? ` · ${dayCardio.length} cardio` : ''} · ${dayMeals.length} ${dayMeals.length === 1 ? 'comida' : 'comidas'}</p>
       </div>
-      <div class="inline-actions">
+      <div class="cal-day-actions">
         <button type="button" class="btn btn-secondary btn-sm" data-jump="entrenar" data-date="${iso}">+ Entreno</button>
         <button type="button" class="btn btn-secondary btn-sm" data-jump="nutricion" data-date="${iso}">+ Comida</button>
       </div>
@@ -218,10 +218,11 @@ export function renderCalendarDayDetail(iso) {
     <div class="cal-subpanel" ${activeCalendarSubTab !== 'entrenamiento' ? 'hidden' : ''}>
       <div class="day-section-head">
         <h4>Entrenamiento</h4>
-        <div class="unit-switch" role="group" aria-label="Unidad en calendario">
+        ${daySessions.length > 0 ? `
+        <div class="unit-switch cal-unit-switch" role="group" aria-label="Unidad en calendario">
           <button type="button" class="unit-btn js-unit-btn ${u === 'kg' ? 'is-active' : ''}" data-unit="kg" aria-pressed="${u === 'kg'}">kg</button>
           <button type="button" class="unit-btn js-unit-btn ${u === 'lb' ? 'is-active' : ''}" data-unit="lb" aria-pressed="${u === 'lb'}">lb</button>
-        </div>
+        </div>` : ''}
       </div>
       ${trainingHtml}
     </div>

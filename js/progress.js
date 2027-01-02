@@ -647,7 +647,7 @@ function renderRecoveryInspectionCard(detailEl, selItem) {
   const readyEl = cardBox.querySelector('.rmi-ready');
 
   if (titleEl) titleEl.textContent = selItem.label;
-  if (stateLblEl) stateLblEl.textContent = `${selItem.pct}% ${stateWord}`;
+  if (stateLblEl) stateLblEl.textContent = stateWord;
   if (pctEl) pctEl.textContent = `${selItem.pct}%`;
   if (trackEl) {
     trackEl.setAttribute('aria-valuenow', String(selItem.pct));
