@@ -574,7 +574,7 @@
 /* ---------- Estado vacío ---------- */
 .empty-state {
   text-align: center;
-  padding: 22px 14px;
+  padding: 16px 14px;
   background: var(--card);
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius);

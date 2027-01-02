@@ -518,12 +518,14 @@ export function renderHomeWaterCard(todayISO = toLocalISODate()) {
   if (metaChipValEl) metaChipValEl.textContent = `${formatLiters(goalMl)} Litros`;
 
   if (minusBtn) {
-    minusBtn.disabled = ml <= 0;
-    const undoAmt = ml > 0 ? Math.min(ml, lastAmount) : 0;
-    const txt = ml > 0 ? `Deshacer último (-${undoAmt} ml)` : 'Deshacer último';
+    const hasWater = ml > 0;
+    minusBtn.disabled = !hasWater;
+    minusBtn.hidden = !hasWater;
+    const undoAmt = hasWater ? Math.min(ml, lastAmount) : 0;
+    const txt = hasWater ? `Deshacer último (-${undoAmt} ml)` : 'Deshacer último';
     if (minusLabel) minusLabel.textContent = txt;
     minusBtn.title = txt;
-    minusBtn.setAttribute('aria-label', ml > 0 ? `Deshacer última toma de agua de ${undoAmt} ml` : 'Deshacer última toma de agua');
+    minusBtn.setAttribute('aria-label', hasWater ? `Deshacer última toma de agua de ${undoAmt} ml` : 'Deshacer última toma de agua');
   }
 
   // Tomas de hoy con hora exacta e ícono vectorial limpio
