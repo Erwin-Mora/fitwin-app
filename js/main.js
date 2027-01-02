@@ -6,7 +6,8 @@ import {
 import {
   utilsHooks, showToast, setupDialogs, setupNumericGuards,
   syncAllCustomSelects, openCustomSelectSheet, bindCustomSelectEvents,
-  unitLabel, formatWeight, getAvatarMarkup, fmtNum, closeDialog
+  unitLabel, formatWeight, getAvatarMarkup, getProfileCustomPhoto, getProfileActiveAvatar,
+  escapeHtml, fmtNum, closeDialog
 } from './utils.js';
 import {
   state, restTimer, activeTab, activeNutritionTab, activeProgressTab, activeCalendarSubTab,
@@ -72,8 +73,56 @@ function setGlobalUnit(newUnit) {
   showToast(`Unidad cambiada a ${u}`);
 }
 
+const HEADER_USER_ICON_SVG = '<svg class="avatar-fallback-icon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.75"/><path d="M5.5 19.5c1.5-3.5 4-5.25 6.5-5.25s5 1.75 6.5 5.25"/></svg>';
+let headerAvatarObserver = null;
+
+function extractProfileInitials(rawName) {
+  const clean = String(rawName || '').trim();
+  if (!clean) return '';
+  const tokens = clean
+    .split(/\s+/)
+    .map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
+    .filter(Boolean);
+  if (!tokens.length) return '';
+  return tokens
+    .slice(0, 2)
+    .map((w) => Array.from(w)[0] || '')
+    .join('')
+    .toUpperCase();
+}
+
+function getHeaderAvatarHtml(profileObj = state.profile) {
+  const photo = getProfileCustomPhoto(profileObj);
+  const activeAv = getProfileActiveAvatar(profileObj);
+  if (activeAv === 'custom' && photo) {
+    return `<img src="${escapeHtml(photo)}" alt="Foto de perfil">`;
+  }
+  const initials = extractProfileInitials(profileObj?.name);
+  if (initials) {
+    return `<span class="avatar-initials">${escapeHtml(initials)}</span>`;
+  }
+  return HEADER_USER_ICON_SVG;
+}
+
+function syncHeaderAvatar() {
+  const btn = document.getElementById('btn-profile');
+  if (!btn) return;
+  const desired = getHeaderAvatarHtml(state.profile);
+  if (headerAvatarObserver) headerAvatarObserver.disconnect();
+  if (btn.innerHTML !== desired) {
+    btn.innerHTML = desired;
+  }
+  if (!headerAvatarObserver && typeof MutationObserver !== 'undefined') {
+    headerAvatarObserver = new MutationObserver(() => syncHeaderAvatar());
+  }
+  if (headerAvatarObserver) {
+    headerAvatarObserver.observe(btn, { childList: true });
+  }
+}
+
 function refreshAll() {
   renderHeaderAvatar();
+  syncHeaderAvatar();
   syncUnitButtonsUI();
   if (activeTab === 'inicio') renderHomeView();
   if (activeTab === 'entrenar') renderTrainView();
@@ -744,6 +793,7 @@ function init() {
     syncDatesToToday({ force: true });
     applyTheme(state.theme);
     renderHeaderAvatar();
+    syncHeaderAvatar();
     syncUnitButtonsUI();
     setupDialogs();
     setupNumericGuards();

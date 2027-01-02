@@ -1,4 +1,41 @@
 /* FITWIN v4.0.0 - css/base.css */
+/* ---------- Fase 1 ADN Visual: Jerarquía de 3 niveles, contraste y controles neutros ---------- */
+:root,
+[data-theme="dark"] {
+  --bg: #080A0D;
+  --card: #12161C;
+  --card-elevated: #151A22;
+  --surface: #181E27;
+  --surface-hover: #212936;
+  --seg-bg: #0D1015;
+  --seg-active: #212936;
+  --seg-active-text: #FFFFFF;
+  --border: rgba(255, 255, 255, 0.06);
+  --border-top: rgba(255, 255, 255, 0.06);
+  --border-strong: rgba(255, 255, 255, 0.10);
+  --divider: rgba(255, 255, 255, 0.05);
+
+  --text: #F6F8FB;
+  --text-secondary: #A3AEBF;
+  --text-muted: #8893A5;
+
+  --accent: #C8FF00;
+  --accent-hover: #B5E800;
+  --accent-soft: rgba(200, 255, 0, 0.12);
+  --accent-line: rgba(200, 255, 0, 0.30);
+  --accent-fg: #C8FF00;
+  --accent-text: #080A0D;
+
+  --card-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+}
+
+[data-theme="light"] {
+  --seg-bg: #E6EAF2;
+  --seg-active: #FFFFFF;
+  --seg-active-text: #0B0F17;
+  --divider: rgba(15, 23, 42, 0.06);
+}
+
 /* ---------- Base y reset ---------- */
 *,
 *::before,
@@ -48,6 +85,11 @@ button {
 a {
   text-decoration: none;
   color: inherit;
+}
+
+h1 {
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 input[type="number"]::-webkit-outer-spin-button,
@@ -117,13 +159,13 @@ input[type="number"] {
   width: 46px;
   height: 30px;
   border-radius: 9px;
-  background: #0C0D0E;
+  background: var(--card);
   padding: 4px 5px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   color: #FFFFFF;
 }
 
@@ -135,14 +177,14 @@ input[type="number"] {
 
 .brand-title {
   margin: 0;
-  font-size: 1.18rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  font-size: 1.16rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   line-height: 1;
 }
 
 .brand-accent {
-  color: #C8F53B;
+  color: var(--accent-fg);
 }
 
 [data-theme="light"] .brand-accent {
@@ -168,15 +210,16 @@ input[type="number"] {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  border: 1.5px solid var(--border-strong);
+  border: 1px solid var(--border-strong);
   background: var(--surface);
+  color: var(--text);
   padding: 0;
   overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: border-color 0.15s ease, transform 0.1s ease;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
 }
 
 .avatar-btn:active {
@@ -184,7 +227,12 @@ input[type="number"] {
 }
 
 .avatar-btn:hover {
-  border-color: var(--accent-fg);
+  background: var(--surface-hover);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+[data-theme="light"] .avatar-btn:hover {
+  border-color: var(--border-strong);
 }
 
 .avatar-btn img,
@@ -193,6 +241,24 @@ input[type="number"] {
   height: 100%;
   object-fit: cover;
   display: block;
+}
+
+.avatar-btn svg.avatar-fallback-icon {
+  width: 19px;
+  height: 19px;
+  object-fit: contain;
+  color: var(--text-secondary);
+}
+
+.avatar-initials {
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  color: var(--text);
+  text-transform: uppercase;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 /* ---------- Contenido principal ---------- */
@@ -266,9 +332,9 @@ body.is-nav-scrubbing .tab-view.is-active {
 
 .section-title {
   margin: 0;
-  font-size: 1.55rem;
-  font-weight: 800;
-  letter-spacing: -0.025em;
+  font-size: 1.58rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   line-height: 1.15;
 }
 
@@ -326,6 +392,37 @@ body.is-nav-scrubbing .tab-view.is-active {
   gap: 13px;
 }
 
+
+/* ---------- Degradado inferior global (Bottom Scrim detrás de .bottom-nav) ---------- */
+.app-shell::after {
+  content: "";
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 0;
+  width: 100%;
+  max-width: var(--max-w);
+  height: calc(var(--nav-h) + var(--nav-offset) + env(safe-area-inset-bottom) + 28px);
+  pointer-events: none;
+  z-index: 41;
+  background: linear-gradient(
+    180deg,
+    rgba(8, 10, 13, 0) 0%,
+    rgba(8, 10, 13, 0.56) 45%,
+    rgba(8, 10, 13, 0.90) 78%,
+    #080A0D 100%
+  );
+}
+
+[data-theme="light"] .app-shell::after {
+  background: linear-gradient(
+    180deg,
+    rgba(242, 244, 248, 0) 0%,
+    rgba(242, 244, 248, 0.62) 45%,
+    rgba(242, 244, 248, 0.93) 78%,
+    var(--bg) 100%
+  );
+}
 
 /* ---------- Navegación inferior flotante tipo píldora (v4.0.0 Premium) ---------- */
 .bottom-nav {
@@ -773,6 +870,10 @@ body.modal-open {
   .app-shell {
     border-left: 1px solid var(--border);
     border-right: 1px solid var(--border);
+  }
+
+  .app-shell::after {
+    max-width: calc(var(--max-w) - 2px);
   }
 
   .app-main {
