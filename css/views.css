@@ -2968,6 +2968,13 @@
   -webkit-overflow-scrolling: touch;
 }
 
+@media (max-width: 520px) {
+  .energy-week-selector {
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 32px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 32px), transparent 100%);
+  }
+}
+
 .energy-week-selector::-webkit-scrollbar {
   display: none;
 }
@@ -5988,6 +5995,20 @@
 .home-filter-bar.is-reordering-chips {
   touch-action: none;
   overflow-x: visible;
+}
+
+@media (max-width: 480px) {
+  .home-filter-bar {
+    padding: 2px 28px 2px 0;
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 28px), transparent 100%);
+  }
+
+  .home-filter-bar.is-reordering-chips {
+    padding-right: 0;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
 }
 
 .home-filter-pill {
