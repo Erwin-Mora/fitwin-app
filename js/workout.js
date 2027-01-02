@@ -25,6 +25,7 @@ import {
 } from './state.js';
 let thumbPhase = 0;
 let thumbIntervalId = null;
+const expandedNotesByEx = new Set();
 
 // Animación dedicada para el modal Ver técnica
 export const techAnim = {
@@ -478,16 +479,19 @@ export function updateTrainSummaryBars() {
       ? `${planTarget.dayTitle} · 0 / ${planTarget.plannedSets} series del plan`
       : (isToday ? 'Sin series registradas hoy' : 'Sin series registradas en esta fecha');
   }
-  document.getElementById('train-summary-text').textContent = summaryText;
-  document.getElementById('save-bar-sets').textContent = markedPhrase;
-  document.getElementById('save-bar-vol').textContent = `${formatVolume(totalVolKg)} volumen`;
+  const summaryEl = document.getElementById('train-summary-text');
+  if (summaryEl) summaryEl.textContent = summaryText;
+  const saveSetsEl = document.getElementById('save-bar-sets');
+  if (saveSetsEl) saveSetsEl.textContent = markedPhrase;
+  const saveVolEl = document.getElementById('save-bar-vol');
+  if (saveVolEl) saveVolEl.textContent = `${formatVolume(totalVolKg)} volumen`;
 
   const finishBtn = document.getElementById('btn-finish-workout');
   if (finishBtn) {
     const isDone = prog.status === 'completed' && prog.savedSets > 0;
     finishBtn.classList.toggle('is-completed', isDone);
     const labelSpan = finishBtn.querySelector('span');
-    if (labelSpan) labelSpan.textContent = isDone ? 'Entreno finalizado' : 'Finalizar entreno';
+    if (labelSpan) labelSpan.textContent = isDone ? 'Finalizado' : 'Finalizar';
   }
 
   const trainTodayBtn = document.getElementById('btn-train-today');
@@ -1398,8 +1402,11 @@ export function renderTrainView() {
       : `<img class="exercise-thumb-img" src="${fallbackImg}" alt="${escapeHtml(ex.name)}" loading="lazy">`;
 
     const isUni = Boolean(ex.unilateral);
+    const notesOpen = expandedNotesByEx.has(ex.id);
+    const anyNote = sets.some((st) => Boolean(st.note && String(st.note).trim()));
     const rowsHtml = sets.map((s, idx) => {
       const prev = prevSets ? (prevSets[idx] || prevSets[prevSets.length - 1]) : null;
+      const showNoteRow = notesOpen || Boolean(s.note && String(s.note).trim());
       if (isUni) {
         const hasPrevUni = Boolean(prev && prev.unilateral && ((prev.weightLeft > 0 || prev.repsLeft > 0) || (prev.weightRight > 0 || prev.repsRight > 0)));
         const hasPrevBi = Boolean(prev && !prev.unilateral && (prev.weight > 0 || prev.reps > 0));
@@ -1442,7 +1449,7 @@ export function renderTrainView() {
                 <span class="set-check-box" aria-hidden="true">${icon('check', 16)}</span>
               </label>
             </div>
-            <div class="set-note-row">
+            <div class="set-note-row"${showNoteRow ? '' : ' hidden'}>
               <input type="text" class="set-note-input" data-field="note" value="${escapeHtml(s.note)}" placeholder="Nota opcional..." maxlength="120" aria-label="Nota serie ${idx + 1}">
             </div>
           </div>
@@ -1475,7 +1482,7 @@ export function renderTrainView() {
               <span class="set-check-box" aria-hidden="true">${icon('check', 16)}</span>
             </label>
           </div>
-          <div class="set-note-row">
+          <div class="set-note-row"${showNoteRow ? '' : ' hidden'}>
             <input type="text" class="set-note-input" data-field="note" value="${escapeHtml(s.note)}" placeholder="Nota opcional..." maxlength="120" aria-label="Nota serie ${idx + 1}">
           </div>
         </div>
@@ -1514,6 +1521,7 @@ export function renderTrainView() {
             <div class="exercise-title-row">
               <h4 class="exercise-title">${escapeHtml(ex.name)}</h4>
               <div class="exercise-edit-btns">
+                <button type="button" class="icon-btn-tiny exercise-note-btn${notesOpen ? ' is-open' : ''}${anyNote ? ' has-note' : ''}" data-action="toggle-notes" data-ex-id="${escapeHtml(ex.id)}" aria-label="Mostrar u ocultar notas de ${escapeHtml(ex.name)}" aria-pressed="${notesOpen ? 'true' : 'false'}" title="Notas de series"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg></button>
                 <button type="button" class="icon-btn-tiny" data-action="edit-exercise" data-ex-id="${escapeHtml(ex.id)}" aria-label="Editar ${escapeHtml(ex.name)}">${icon('edit', 16)}</button>
                 <button type="button" class="icon-btn-tiny danger" data-action="delete-exercise" data-ex-id="${escapeHtml(ex.id)}" aria-label="Eliminar ${escapeHtml(ex.name)}">${icon('trash', 16)}</button>
               </div>
@@ -2519,6 +2527,12 @@ export function bindWorkoutEvents() {
       sets[idx].rirRight = Number.isFinite(rir) && rir >= 0 ? Math.round(rir) : null;
     } else if (field === 'note') {
       sets[idx].note = target.value;
+      const card = row.closest('[data-exercise-card]');
+      const noteBtn = card?.querySelector('[data-action="toggle-notes"]');
+      if (noteBtn) {
+        const hasAny = sets.some((st) => Boolean(st.note && String(st.note).trim()));
+        noteBtn.classList.toggle('has-note', hasAny);
+      }
     }
 
     saveState();
@@ -2610,6 +2624,23 @@ export function bindWorkoutEvents() {
     const exId = btn.dataset.exId;
     const ex = state.exercises.find((x) => x.id === exId);
     if (!ex) return;
+
+    if (action === 'toggle-notes') {
+      const card = btn.closest('[data-exercise-card]');
+      const nowOpen = !expandedNotesByEx.has(exId);
+      if (nowOpen) expandedNotesByEx.add(exId);
+      else expandedNotesByEx.delete(exId);
+      btn.classList.toggle('is-open', nowOpen);
+      btn.setAttribute('aria-pressed', nowOpen ? 'true' : 'false');
+      if (card) {
+        card.querySelectorAll('.set-note-row').forEach((noteRow) => {
+          const inp = noteRow.querySelector('.set-note-input');
+          const hasText = Boolean(inp && inp.value.trim());
+          noteRow.hidden = !nowOpen && !hasText;
+        });
+      }
+      return;
+    }
 
     if (action === 'view-technique') openTechniqueModal(exId);
     else if (action === 'edit-exercise') openExerciseEditModal(ex);

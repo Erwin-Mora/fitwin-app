@@ -1747,23 +1747,26 @@ dialog:focus-visible {
 .settings-accordion {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
 }
 
 .acc-item {
-  border-radius: 14px;
-  border: 1px solid transparent;
-  background: var(--surface);
+  border-radius: 0;
+  border: none;
+  background: transparent;
   overflow: hidden;
-  transition: border-color 0.16s ease;
 }
 
-.acc-item.is-open {
-  border-color: var(--border-strong);
+.acc-item + .acc-item {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
 
-[data-theme="light"] .acc-item.is-open {
-  border-color: var(--border-strong);
+[data-theme="light"] .acc-item + .acc-item {
+  border-top-color: var(--border);
 }
 
 .acc-trigger {
@@ -1891,14 +1894,20 @@ dialog.modal#modal-profile[open].is-drawer-open::backdrop {
   flex-shrink: 0;
 }
 
-#modal-profile .modal-sticky-footer {
-  background: rgba(18, 22, 28, 0.72);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+.profile-drawer-footer {
+  flex-shrink: 0;
+  padding: 12px 16px;
+  border-top: 1px solid var(--divider);
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--text-muted);
+  background: rgba(18, 22, 28, 0.56);
 }
 
-[data-theme="light"] #modal-profile .modal-sticky-footer {
-  background: rgba(255, 255, 255, 0.78);
+[data-theme="light"] .profile-drawer-footer {
+  background: rgba(255, 255, 255, 0.64);
 }
 
 @media (prefers-reduced-motion: reduce) {

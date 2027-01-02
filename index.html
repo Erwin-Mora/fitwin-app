@@ -446,19 +446,25 @@
           </button>
         </div>
 
-        <!-- Cronómetro de descanso compacto y colapsable (sticky sellado) -->
+        <!-- Barra superior sticky unificada: cronómetro de descanso + CTA Finalizar -->
         <div class="rest-sticky-wrap" id="rest-sticky-wrap">
-        <div class="rest-card" id="rest-card" aria-label="Cronómetro de descanso">
+        <div class="rest-card" id="rest-card" aria-label="Cronómetro de descanso y control de sesión">
           <div class="rest-row-top">
             <div class="rest-time-col">
-              <svg class="rest-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="13" x2="14.5" y2="14.5"/><line x1="9" y1="2" x2="15" y2="2"/></svg>
-              <span class="rest-time-big" id="rest-time">01:30</span>
-              <span class="rest-label">Descanso</span>
+              <svg class="rest-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="13" x2="14.5" y2="14.5"/><line x1="9" y1="2" x2="15" y2="2"/></svg>
+              <div class="rest-time-stack">
+                <span class="rest-time-big" id="rest-time">01:30</span>
+                <span class="rest-label">Descanso</span>
+              </div>
             </div>
             <div class="rest-btn-group">
-              <button type="button" class="btn btn-primary btn-sm rest-toggle-btn" id="btn-timer-toggle">Iniciar</button>
+              <button type="button" class="btn btn-secondary btn-sm rest-toggle-btn" id="btn-timer-toggle">Iniciar</button>
               <button type="button" class="icon-btn-tiny rest-expand-btn" id="btn-timer-expand" aria-expanded="false" aria-controls="rest-drawer" aria-label="Configurar temporizador" title="Ajustes de descanso">
-                <svg class="rest-expand-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                <svg class="rest-expand-chevron" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <button type="button" class="btn btn-primary btn-sm rest-finish-btn" id="btn-finish-workout" aria-label="Finalizar entreno">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>Finalizar</span>
               </button>
             </div>
           </div>
@@ -524,21 +530,15 @@
         <!-- Lista de ejercicios -->
         <div class="exercise-list" id="exercise-list"></div>
 
-        <!-- Barra de acción para guardar registro o finalizar entreno -->
-        <div class="save-session-bar">
-          <div class="save-session-meta">
-            <strong id="save-bar-sets">0 series</strong>
+        <!-- Pie natural de sesión para guardar avance sin barra flotante sobre el nav -->
+        <div class="session-end-footer">
+          <div class="session-end-meta">
+            <strong id="save-bar-sets">0 series marcadas</strong>
             <span id="save-bar-vol">0 kg volumen</span>
           </div>
-          <div class="save-session-actions">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-save-session">
-              <span>Guardar avance</span>
-            </button>
-            <button type="button" class="btn btn-primary btn-sm" id="btn-finish-workout">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-              <span>Finalizar entreno</span>
-            </button>
-          </div>
+          <button type="button" class="btn btn-secondary btn-sm session-save-btn" id="btn-save-session">
+            <span>Guardar avance</span>
+          </button>
         </div>
         </div>
 
@@ -1494,18 +1494,13 @@
                   <span>Limpiar todos los datos</span>
                 </button>
               </div>
-              <p class="settings-hint">FITWIN · Almacenamiento local offline. Los pesos se guardan internamente en kg y se convierten automáticamente entre kg y lb.</p>
-              <div class="app-version-footer" aria-label="Versión de la aplicación">
-                <span class="app-version-badge">FITWIN v4.0.0</span>
-              </div>
+              <p class="settings-hint">Los pesos se guardan internamente en kg y se convierten automáticamente entre kg y lb.</p>
             </div>
           </div>
         </div>
         </div>
-        <div class="modal-sticky-footer">
-          <div class="modal-footer">
-            <button type="button" class="btn btn-secondary btn-block" data-close-dialog>Cerrar</button>
-          </div>
+        <div class="profile-drawer-footer" aria-label="Versión y almacenamiento">
+          <span>FITWIN v4.0 · Almacenamiento local</span>
         </div>
       </div>
     </div>

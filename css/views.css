@@ -488,19 +488,19 @@
   position: sticky;
   top: calc(var(--header-h) + env(safe-area-inset-top) - 1px);
   z-index: 30;
-  margin: -6px -14px -4px;
-  padding: 6px 14px 6px;
+  margin: -4px -14px -2px;
+  padding: 5px 14px 5px;
   background: var(--bg);
 }
 
 @media (min-width: 680px) {
   .rest-sticky-wrap {
-    margin: -6px -20px -4px;
-    padding: 6px 20px 6px;
+    margin: -4px -20px -2px;
+    padding: 5px 20px 5px;
   }
 }
 
-/* Cronómetro superior compacto y colapsable */
+/* Barra superior sticky unificada: cronómetro + CTA Finalizar */
 .rest-card {
   position: static;
   background: var(--card);
@@ -509,7 +509,7 @@
   padding: 6px 10px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
 }
 
@@ -539,15 +539,23 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 
 .rest-time-col {
   display: flex;
   flex-direction: row;
-  align-items: baseline;
+  align-items: center;
   gap: 6px;
   line-height: 1;
+  min-width: 0;
+}
+
+.rest-time-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
 }
 
 .rest-icon {
@@ -561,10 +569,11 @@
 }
 
 .rest-time-big {
-  font-size: 1.625rem;
+  font-size: 1.32rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.025em;
+  line-height: 1.05;
 }
 
 .rest-card.is-running .rest-time-big {
@@ -572,17 +581,19 @@
 }
 
 .rest-label {
-  font-size: 0.66rem;
+  font-size: 0.58rem;
   font-weight: 700;
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
+  line-height: 1;
 }
 
 .rest-btn-group {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+  flex-shrink: 0;
 }
 
 .rest-step-btn {
@@ -592,9 +603,9 @@
 }
 
 .rest-toggle-btn {
-  padding: 0 13px;
-  font-size: 0.78rem;
-  min-height: 38px;
+  padding: 0 11px;
+  font-size: 0.76rem;
+  min-height: 40px;
   background: var(--seg-active);
   color: var(--seg-active-text);
   border-color: transparent;
@@ -618,9 +629,17 @@
 }
 
 .rest-expand-btn {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: 38px;
+  min-height: 40px;
   background: var(--surface);
+}
+
+.rest-finish-btn {
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 0.76rem;
+  gap: 5px;
+  white-space: nowrap;
 }
 
 .rest-expand-chevron {
@@ -719,9 +738,9 @@
 /* Carrusel de grupos con imágenes anatómicas reales */
 .groups-scroller {
   display: flex;
-  gap: 9px;
+  gap: 8px;
   overflow-x: auto;
-  padding-bottom: 4px;
+  padding-bottom: 2px;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
 }
@@ -731,31 +750,31 @@
 }
 
 .group-card {
-  width: 112px;
-  min-width: 112px;
+  width: 96px;
+  min-width: 96px;
   flex-shrink: 0;
   border: 1.5px solid var(--border);
   background: var(--card);
   color: var(--text);
-  border-radius: 14px;
-  padding: 7px;
+  border-radius: 13px;
+  padding: 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   text-align: center;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
 .group-card.is-active {
-  border-color: #C8F53B;
+  border-color: var(--accent);
   background: var(--accent-soft);
 }
 
 .group-card-img-wrap {
   width: 100%;
   aspect-ratio: 1 / 1;
-  border-radius: 10px;
+  border-radius: 9px;
   overflow: hidden;
   background: #101214;
   display: flex;
@@ -771,9 +790,9 @@
 }
 
 .group-card-name {
-  font-size: 0.76rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.18;
   max-width: 100%;
   white-space: normal;
   word-break: normal;
@@ -782,7 +801,7 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  min-height: 2.4em;
+  min-height: 2.2em;
 }
 
 .group-card-meta {
@@ -894,6 +913,26 @@
   margin-right: -6px;
 }
 
+.exercise-note-btn {
+  position: relative;
+}
+
+.exercise-note-btn.is-open,
+.exercise-note-btn.has-note {
+  color: var(--accent-fg);
+}
+
+.exercise-note-btn.has-note::after {
+  content: '';
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
 .exercise-meta-row {
   display: flex;
   align-items: center;
@@ -975,7 +1014,7 @@
 
 .set-row {
   border-radius: 12px;
-  padding: 5px 4px 4px;
+  padding: 4px 4px;
   transition: background 0.15s ease;
 }
 
@@ -1083,7 +1122,11 @@
 }
 
 .set-note-row {
-  padding: 2px 4px 2px 32px;
+  padding: 4px 4px 2px 32px;
+}
+
+.set-note-row[hidden] {
+  display: none;
 }
 
 .set-note-input {
@@ -1127,74 +1170,53 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Espacio inferior para que la última tarjeta nunca quede cubierta por la barra flotante */
+/* Pie natural de sesión al final del scroll (sin barra flotante sobre .bottom-nav) */
 #train-panel-fuerza {
-  padding-bottom: 118px;
+  padding-bottom: 4px;
 }
 
-/* Barra flotante compacta Guardar avance / Finalizar entreno sobre la píldora de navegación */
-.save-session-bar {
-  position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: calc(var(--nav-h) + var(--nav-offset) + env(safe-area-inset-bottom) + 10px);
-  width: calc(100% - 24px);
-  max-width: min(calc(var(--max-w) - 28px), 480px);
-  z-index: 42;
-  background: var(--nav-bg);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  border: 1px solid var(--nav-border);
-  border-radius: 18px;
-  padding: 8px 12px 9px;
+.session-end-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 2px 4px;
+  border-top: 1px solid var(--divider);
+  margin-top: 2px;
+}
+
+.session-end-meta {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  box-shadow: var(--nav-shadow);
-  margin-top: 0;
-}
-
-[data-theme="light"] .save-session-bar {
-  box-shadow: var(--nav-shadow);
-}
-
-.save-session-meta {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 0 2px;
-  line-height: 1.15;
+  gap: 2px;
+  min-width: 0;
   font-variant-numeric: tabular-nums;
 }
 
-.save-session-meta strong {
-  font-size: 0.74rem;
+.session-end-meta strong {
+  font-size: 0.78rem;
+  font-weight: 700;
   color: var(--text-secondary);
 }
 
-.save-session-meta span {
+.session-end-meta span {
   font-size: 0.72rem;
   color: var(--text-muted);
 }
 
-.save-session-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.save-session-actions .btn {
+.session-save-btn {
+  flex-shrink: 0;
   min-height: 44px;
-  padding: 0 10px;
-  font-size: 0.8rem;
+  padding: 0 14px;
+  font-size: 0.78rem;
   white-space: nowrap;
 }
 
 #btn-finish-workout.is-completed {
   background: var(--accent-soft);
   color: var(--accent-fg);
-  border: 1px solid rgba(200, 245, 59, 0.45);
+  border: 1px solid rgba(200, 255, 0, 0.42);
+  box-shadow: none;
 }
 
 /* ---------- 3. PROGRESO ---------- */
@@ -2670,17 +2692,17 @@
 
 /* ---------- v3.6.0: Cardio, Guía RIR y Búsqueda Online ---------- */
 .train-mode-switch {
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .train-mode-panel {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 9px;
 }
 
 #train-panel-fuerza {
-  padding-bottom: 118px;
+  padding-bottom: 4px;
 }
 
 .cardio-form {
@@ -3932,6 +3954,7 @@
 .groups-header-row {
   flex-wrap: wrap;
   gap: 6px;
+  margin-bottom: 6px;
 }
 
 .groups-header-left {
@@ -4937,11 +4960,11 @@
 /* ---------- v3.9.6: Etiqueta Tu rutina, chip PREVIA, filtro mes y guía editable ---------- */
 .routine-micro-label {
   display: block;
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-muted);
-  margin: 2px 0 -8px 2px;
+  margin: 0 0 -6px 2px;
 }
 
 .prev-btn.is-tappable {
