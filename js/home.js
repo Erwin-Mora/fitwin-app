@@ -120,8 +120,29 @@ function getHomeSectionOrder() {
   return normalizeHomeOrder(state.settings?.homeOrder);
 }
 
+const SECTION_TO_FILTER_MAP = {
+  session: 'entreno',
+  nutrition: 'nutricion',
+  hydration: 'hidratacion',
+  body: 'cuerpo',
+  progress: 'progreso',
+  week: 'progreso',
+  pr: 'progreso',
+  photos: 'progreso'
+};
+
 function getHomeFilterOrder() {
-  return normalizeHomeFilterOrder(state.settings?.homeFilterOrder);
+  const sectionOrder = getHomeSectionOrder();
+  const seen = new Set();
+  const derived = [];
+  for (const secKey of sectionOrder) {
+    const filterKey = SECTION_TO_FILTER_MAP[secKey];
+    if (filterKey && !seen.has(filterKey)) {
+      seen.add(filterKey);
+      derived.push(filterKey);
+    }
+  }
+  return normalizeHomeFilterOrder(derived);
 }
 
 function applyHomeSectionOrder() {
@@ -161,13 +182,9 @@ function applyHomeFilterOrder() {
 
 function saveHomeSectionOrder(nextOrder) {
   state.settings.homeOrder = normalizeHomeOrder(nextOrder);
+  state.settings.homeFilterOrder = getHomeFilterOrder();
   saveState();
   applyHomeSectionOrder();
-}
-
-function saveHomeFilterOrder(nextOrder) {
-  state.settings.homeFilterOrder = normalizeHomeFilterOrder(nextOrder);
-  saveState();
   applyHomeFilterOrder();
 }
 
@@ -177,8 +194,6 @@ function renderHomeReorderList() {
   const order = getHomeSectionOrder();
   const mods = getHomeModulesConfig();
   const gripSvg = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="9" x2="18" y2="9"/><line x1="6" y1="15" x2="18" y2="15"/></svg>';
-  const upSvg = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>';
-  const downSvg = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
 
   listEl.innerHTML = order.map((key, idx) => {
     const meta = HOME_SECTIONS_META[key];
@@ -187,13 +202,12 @@ function renderHomeReorderList() {
     const isVisible = mods[modKey] !== false;
     return `
       <div class="home-reorder-item${isVisible ? '' : ' is-hidden-section'}" role="listitem" data-section-key="${escapeHtml(key)}">
-        <button type="button" class="home-reorder-grip" data-reorder-grip aria-label="Arrastrar ${escapeHtml(meta.label)}">${gripSvg}</button>
+        <span class="home-reorder-grip" data-reorder-grip aria-hidden="true">${gripSvg}</span>
+        <span class="home-reorder-pos" data-reorder-pos>${idx + 1}</span>
         <div class="home-reorder-info">
           <span class="home-reorder-name">${escapeHtml(meta.label)}</span>
         </div>
         <div class="home-reorder-controls">
-          <button type="button" class="home-reorder-move-btn" data-reorder-move="up" data-reorder-idx="${idx}" aria-label="Subir ${escapeHtml(meta.label)}" ${idx === 0 ? 'disabled' : ''}>${upSvg}</button>
-          <button type="button" class="home-reorder-move-btn" data-reorder-move="down" data-reorder-idx="${idx}" aria-label="Bajar ${escapeHtml(meta.label)}" ${idx === order.length - 1 ? 'disabled' : ''}>${downSvg}</button>
           <button type="button" role="switch" class="home-reorder-switch${isVisible ? ' is-on' : ''}" data-reorder-toggle="${escapeHtml(modKey)}" aria-checked="${isVisible}" aria-label="${isVisible ? 'Ocultar' : 'Mostrar'} ${escapeHtml(meta.label)}">
             <span class="home-reorder-switch-track"><span class="home-reorder-switch-thumb"></span></span>
           </button>
@@ -971,137 +985,7 @@ export function bindHomeEvents() {
   };
 
   const filterBarEl = document.getElementById('home-filter-bar');
-  let chipHoldTimer = null;
-  let chipPressTarget = null;
-  let chipPressPointerId = null;
-  let chipPressStartX = 0;
-  let chipPressStartY = 0;
-  let chipDraggingEl = null;
-  let chipDragBaseX = 0;
-  let chipInitialOrderKey = '';
-  let suppressNextFilterClick = false;
-
-  const cancelChipHold = () => {
-    if (chipHoldTimer) {
-      clearTimeout(chipHoldTimer);
-      chipHoldTimer = null;
-    }
-    chipPressTarget = null;
-  };
-
-  const finishChipDrag = () => {
-    cancelChipHold();
-    if (!filterBarEl || !chipDraggingEl) return;
-    chipDraggingEl.classList.remove('is-dragging-chip');
-    chipDraggingEl.style.removeProperty('--chip-drag-x');
-    filterBarEl.classList.remove('is-reordering-chips');
-    const nextOrder = [...filterBarEl.querySelectorAll('[data-home-filter]')]
-      .map((el) => el.dataset.homeFilter)
-      .filter((key) => key && key !== 'todo');
-    const changed = nextOrder.join(',') !== chipInitialOrderKey;
-    chipDraggingEl = null;
-    chipPressPointerId = null;
-    if (nextOrder.length) {
-      saveHomeFilterOrder(nextOrder);
-      if (changed) showToast('Orden de filtros guardado');
-    }
-    setTimeout(() => { suppressNextFilterClick = false; }, 120);
-  };
-
-  filterBarEl?.addEventListener('contextmenu', (e) => {
-    e.preventDefault();
-  });
-
-  filterBarEl?.addEventListener('touchmove', (e) => {
-    if (chipDraggingEl) e.preventDefault();
-  }, { passive: false });
-
-  filterBarEl?.addEventListener('pointerdown', (e) => {
-    if (e.button && e.button !== 0) return;
-    const pill = e.target.closest('[data-home-filter]');
-    if (!pill || pill.dataset.homeFilter === 'todo') return;
-    cancelChipHold();
-    chipPressTarget = pill;
-    chipPressPointerId = e.pointerId;
-    chipPressStartX = e.clientX;
-    chipPressStartY = e.clientY;
-    chipHoldTimer = setTimeout(() => {
-      chipHoldTimer = null;
-      if (!chipPressTarget || !filterBarEl) return;
-      chipDraggingEl = chipPressTarget;
-      chipDragBaseX = chipPressStartX;
-      chipInitialOrderKey = getHomeFilterOrder().join(',');
-      suppressNextFilterClick = true;
-      filterBarEl.classList.add('is-reordering-chips');
-      chipDraggingEl.classList.add('is-dragging-chip');
-      chipDraggingEl.style.setProperty('--chip-drag-x', '0px');
-      try { filterBarEl.setPointerCapture(chipPressPointerId); } catch (_) { /* noop */ }
-      try { navigator.vibrate?.(12); } catch (_) { /* noop */ }
-    }, 260);
-  });
-
-  filterBarEl?.addEventListener('pointermove', (e) => {
-    if (e.pointerId !== chipPressPointerId) return;
-    if (!chipDraggingEl) {
-      if (chipHoldTimer) {
-        const movedX = Math.abs(e.clientX - chipPressStartX);
-        const movedY = Math.abs(e.clientY - chipPressStartY);
-        if (movedX > 10 || movedY > 10) cancelChipHold();
-      }
-      return;
-    }
-    e.preventDefault();
-    const dx = e.clientX - chipDragBaseX;
-    chipDraggingEl.style.setProperty('--chip-drag-x', `${dx}px`);
-    const movable = [...filterBarEl.querySelectorAll('[data-home-filter]:not([data-home-filter="todo"])')];
-    for (const sib of movable) {
-      if (sib === chipDraggingEl) continue;
-      const rect = sib.getBoundingClientRect();
-      const midX = rect.left + rect.width / 2;
-      const dragIdx = movable.indexOf(chipDraggingEl);
-      const sibIdx = movable.indexOf(sib);
-      if (dragIdx < sibIdx && e.clientX > midX) {
-        const beforeLeft = chipDraggingEl.getBoundingClientRect().left;
-        filterBarEl.insertBefore(chipDraggingEl, sib.nextSibling);
-        const afterLeft = chipDraggingEl.getBoundingClientRect().left;
-        chipDragBaseX += (afterLeft - beforeLeft);
-        chipDraggingEl.style.setProperty('--chip-drag-x', `${e.clientX - chipDragBaseX}px`);
-        break;
-      }
-      if (dragIdx > sibIdx && e.clientX < midX) {
-        const beforeLeft = chipDraggingEl.getBoundingClientRect().left;
-        filterBarEl.insertBefore(chipDraggingEl, sib);
-        const afterLeft = chipDraggingEl.getBoundingClientRect().left;
-        chipDragBaseX += (afterLeft - beforeLeft);
-        chipDraggingEl.style.setProperty('--chip-drag-x', `${e.clientX - chipDragBaseX}px`);
-        break;
-      }
-    }
-  });
-
-  filterBarEl?.addEventListener('pointerup', (e) => {
-    if (e.pointerId !== chipPressPointerId) return;
-    if (chipDraggingEl) finishChipDrag();
-    else cancelChipHold();
-  });
-  filterBarEl?.addEventListener('pointercancel', (e) => {
-    if (e.pointerId !== chipPressPointerId) return;
-    if (chipDraggingEl) finishChipDrag();
-    else cancelChipHold();
-  });
-  filterBarEl?.addEventListener('lostpointercapture', (e) => {
-    if (e.pointerId !== chipPressPointerId) return;
-    if (chipDraggingEl) finishChipDrag();
-    else cancelChipHold();
-  });
-
   filterBarEl?.addEventListener('click', (e) => {
-    if (suppressNextFilterClick) {
-      e.preventDefault();
-      e.stopPropagation();
-      suppressNextFilterClick = false;
-      return;
-    }
     const pill = e.target.closest('[data-home-filter]');
     if (!pill) return;
     const next = pill.dataset.homeFilter;
@@ -1144,37 +1028,31 @@ export function bindHomeEvents() {
   });
 
   const reorderListEl = document.getElementById('home-reorder-list');
+  const syncReorderPositionNumbers = () => {
+    if (!reorderListEl) return;
+    reorderListEl.querySelectorAll('.home-reorder-item').forEach((row, i) => {
+      const posEl = row.querySelector('[data-reorder-pos]');
+      if (posEl) posEl.textContent = String(i + 1);
+    });
+  };
+
   reorderListEl?.addEventListener('click', (e) => {
     const toggleBtn = e.target.closest('[data-reorder-toggle]');
-    if (toggleBtn) {
-      const modKey = toggleBtn.dataset.reorderToggle;
-      if (!modKey || !(modKey in DEFAULT_HOME_MODULES)) return;
-      const mods = getHomeModulesConfig();
-      const nextVal = !mods[modKey];
-      state.settings.homeModules = { ...mods, [modKey]: nextVal };
-      saveState();
-      toggleBtn.classList.toggle('is-on', nextVal);
-      toggleBtn.setAttribute('aria-checked', String(nextVal));
-      const itemEl = toggleBtn.closest('.home-reorder-item');
-      const sectionKey = itemEl?.dataset.sectionKey || modKey;
-      const label = HOME_SECTIONS_META[sectionKey]?.label || modKey;
-      toggleBtn.setAttribute('aria-label', `${nextVal ? 'Ocultar' : 'Mostrar'} ${label}`);
-      if (itemEl) itemEl.classList.toggle('is-hidden-section', !nextVal);
-      applyHomeFilterAndModules();
-      return;
-    }
-
-    const btn = e.target.closest('[data-reorder-move]');
-    if (!btn || btn.disabled) return;
-    const idx = Number(btn.dataset.reorderIdx);
-    const dir = btn.dataset.reorderMove === 'up' ? -1 : 1;
-    const order = getHomeSectionOrder();
-    const targetIdx = idx + dir;
-    if (!Number.isInteger(idx) || targetIdx < 0 || targetIdx >= order.length) return;
-    const [moved] = order.splice(idx, 1);
-    order.splice(targetIdx, 0, moved);
-    saveHomeSectionOrder(order);
-    renderHomeReorderList();
+    if (!toggleBtn) return;
+    const modKey = toggleBtn.dataset.reorderToggle;
+    if (!modKey || !(modKey in DEFAULT_HOME_MODULES)) return;
+    const mods = getHomeModulesConfig();
+    const nextVal = !mods[modKey];
+    state.settings.homeModules = { ...mods, [modKey]: nextVal };
+    saveState();
+    toggleBtn.classList.toggle('is-on', nextVal);
+    toggleBtn.setAttribute('aria-checked', String(nextVal));
+    const itemEl = toggleBtn.closest('.home-reorder-item');
+    const sectionKey = itemEl?.dataset.sectionKey || modKey;
+    const label = HOME_SECTIONS_META[sectionKey]?.label || modKey;
+    toggleBtn.setAttribute('aria-label', `${nextVal ? 'Ocultar' : 'Mostrar'} ${label}`);
+    if (itemEl) itemEl.classList.toggle('is-hidden-section', !nextVal);
+    applyHomeFilterAndModules();
   });
 
   let activeDragItem = null;
@@ -1192,7 +1070,7 @@ export function bindHomeEvents() {
     activeDragPointerId = null;
     if (nextOrder.length) {
       saveHomeSectionOrder(nextOrder);
-      renderHomeReorderList();
+      syncReorderPositionNumbers();
     }
   };
 
@@ -1206,7 +1084,7 @@ export function bindHomeEvents() {
 
   reorderListEl?.addEventListener('pointerdown', (e) => {
     if (e.button && e.button !== 0) return;
-    if (e.target.closest('[data-reorder-move], [data-reorder-toggle]')) return;
+    if (e.target.closest('[data-reorder-toggle]')) return;
     const item = e.target.closest('.home-reorder-item');
     if (!item) return;
     e.preventDefault();
@@ -1236,6 +1114,7 @@ export function bindHomeEvents() {
         const afterTop = activeDragItem.getBoundingClientRect().top;
         dragOffsetBaseY += (afterTop - beforeTop);
         activeDragItem.style.setProperty('--drag-y', `${e.clientY - dragOffsetBaseY}px`);
+        syncReorderPositionNumbers();
         break;
       }
       if (dragIdx > sibIdx && e.clientY < midY) {
@@ -1244,6 +1123,7 @@ export function bindHomeEvents() {
         const afterTop = activeDragItem.getBoundingClientRect().top;
         dragOffsetBaseY += (afterTop - beforeTop);
         activeDragItem.style.setProperty('--drag-y', `${e.clientY - dragOffsetBaseY}px`);
+        syncReorderPositionNumbers();
         break;
       }
     }

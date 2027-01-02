@@ -18,11 +18,11 @@
   <link rel="icon" type="image/png" sizes="512x512" href="icon-fw-512.png?v=399">
   <link rel="apple-touch-icon" sizes="192x192" href="icon-fw-192.png?v=399">
   <link rel="apple-touch-icon" sizes="512x512" href="icon-fw-512.png?v=399">
-  <link rel="stylesheet" href="css/tokens.css?v=407">
-  <link rel="stylesheet" href="css/base.css?v=407">
-  <link rel="stylesheet" href="css/components.css?v=407">
-  <link rel="stylesheet" href="css/onboarding.css?v=407">
-  <link rel="stylesheet" href="css/views.css?v=407">
+  <link rel="stylesheet" href="css/tokens.css?v=408">
+  <link rel="stylesheet" href="css/base.css?v=408">
+  <link rel="stylesheet" href="css/components.css?v=408">
+  <link rel="stylesheet" href="css/onboarding.css?v=408">
+  <link rel="stylesheet" href="css/views.css?v=408">
 </head>
 <body>
   <!-- ==================== SPLASH IN-APP (v3.8.7 SVG animado) ==================== -->
@@ -1089,7 +1089,7 @@
       </button>
     </nav>
 
-    <!-- Ancla superior bajo el header para el temporizador de descanso activo fuera de Entreno -->
+    <!-- Ancla superior unificada bajo el header para cronómetros activos (Descanso y Cardio) -->
     <div class="top-rest-anchor" id="top-rest-anchor">
       <div class="floating-rest-pill floating-rest-top" id="floating-rest-pill" role="region" aria-label="Descanso activo" hidden>
         <button type="button" class="floating-rest-main" id="btn-float-timer-open" aria-label="Volver a Entreno">
@@ -1107,31 +1107,27 @@
         </div>
         <span class="floating-rest-track" aria-hidden="true"><span class="floating-rest-bar" id="float-timer-bar"></span></span>
       </div>
+
+      <div class="floating-rest-pill floating-rest-top floating-cardio-pill" id="floating-cardio-pill" role="region" aria-label="Cronómetro de cardio activo" hidden>
+        <button type="button" class="floating-rest-main" id="btn-float-cardio-open" aria-label="Volver a Entreno Cardio">
+          <span class="floating-rest-dot" aria-hidden="true"></span>
+          <span class="floating-rest-label">Cardio</span>
+          <strong class="floating-rest-time" id="float-cardio-time">00:00</strong>
+        </button>
+        <div class="floating-rest-actions">
+          <button type="button" class="floating-rest-icon-btn" id="btn-float-cardio-toggle" aria-label="Pausar o reanudar cardio">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+          </button>
+          <button type="button" class="floating-rest-icon-btn" id="btn-float-cardio-stop" aria-label="Reiniciar cronómetro de cardio">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- Pila superior exclusiva de toasts y avisos globales (siempre debajo del header) -->
     <div class="toast-stack-top" id="toast-stack-top">
       <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-    </div>
-
-    <!-- Pila flotante inferior (cronómetro de cardio) -->
-    <div class="floating-stack" id="floating-stack">
-    <!-- Mini-barra flotante global del cronómetro de cardio (v3.9.18) -->
-    <div class="floating-rest-pill floating-cardio-pill" id="floating-cardio-pill" role="region" aria-label="Cronómetro de cardio activo" hidden>
-      <button type="button" class="floating-rest-main" id="btn-float-cardio-open" aria-label="Volver a Entreno Cardio">
-        <span class="floating-rest-dot" aria-hidden="true"></span>
-        <span class="floating-rest-label">Cardio</span>
-        <strong class="floating-rest-time" id="float-cardio-time">00:00</strong>
-      </button>
-      <div class="floating-rest-actions">
-        <button type="button" class="floating-rest-icon-btn" id="btn-float-cardio-toggle" aria-label="Pausar o reanudar cardio">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
-        </button>
-        <button type="button" class="floating-rest-icon-btn" id="btn-float-cardio-stop" aria-label="Reiniciar cronómetro de cardio">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
-      </div>
-    </div>
     </div>
   </div>
 
@@ -2964,7 +2960,7 @@
         </button>
       </div>
       <div class="modal-body">
-        <p class="modal-text">Arrastra o usa las flechas para ordenar tus tarjetas y activa o desactiva qué secciones aparecen en <strong>Todo</strong>.</p>
+        <p class="modal-text">Arrastra cualquier fila para ordenar tus tarjetas y activa o desactiva qué secciones aparecen en <strong>Todo</strong>.</p>
         <div class="home-reorder-list" id="home-reorder-list" role="list" aria-label="Orden de secciones de Inicio"></div>
         <div class="modal-footer home-reorder-footer">
           <button type="button" class="btn btn-secondary btn-sm" id="btn-home-reorder-reset">Restablecer</button>
@@ -2974,6 +2970,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="js/main.js?v=407"></script>
+  <script type="module" src="js/main.js?v=408"></script>
 </body>
 </html>

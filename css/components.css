@@ -1601,11 +1601,11 @@ dialog:focus-visible {
 }
 
 .floating-cardio-pill {
-  border-color: rgba(56, 189, 248, 0.55);
+  border-color: rgba(56, 189, 248, 0.48);
 }
 
 [data-theme="light"] .floating-cardio-pill {
-  border-color: #0284C7;
+  border-color: rgba(2, 132, 199, 0.44);
 }
 
 .floating-cardio-pill .floating-rest-dot {
@@ -1613,9 +1613,31 @@ dialog:focus-visible {
   box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.2);
 }
 
+[data-theme="light"] .floating-cardio-pill .floating-rest-dot {
+  background: #0284C7;
+  box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.16);
+}
+
+.floating-cardio-pill .floating-rest-time {
+  color: #38BDF8;
+}
+
+[data-theme="light"] .floating-cardio-pill .floating-rest-time {
+  color: #0369A1;
+}
+
 .floating-cardio-pill.is-paused .floating-rest-dot {
   background: var(--text-muted);
   box-shadow: none;
+}
+
+body.has-floating-dual .top-rest-anchor .floating-rest-pill {
+  padding: 4px 6px 4px 12px;
+}
+
+body.has-floating-dual .top-rest-anchor .floating-rest-icon-btn {
+  width: 34px;
+  height: 34px;
 }
 
 /* El orden lo resuelve la pila flexible: sin desplazamientos manuales */

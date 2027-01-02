@@ -203,6 +203,105 @@ export function playBeep() {
   playTimerSound();
 }
 
+const REST_TIMER_STORAGE_KEY = 'fitwin_rest_timer_v1';
+
+export function persistRestTimer() {
+  try {
+    const isPartiallyElapsed = restTimer.remaining > 0 && restTimer.remaining < restTimer.total - 0.1;
+    if (!restTimer.running && !isPartiallyElapsed) {
+      localStorage.removeItem(REST_TIMER_STORAGE_KEY);
+      return;
+    }
+    localStorage.setItem(REST_TIMER_STORAGE_KEY, JSON.stringify({
+      running: Boolean(restTimer.running),
+      endTime: restTimer.running && restTimer.endAt ? restTimer.endAt : null,
+      remaining: Math.max(0, Number(restTimer.remaining) || 0),
+      total: Math.max(1, Number(restTimer.total) || restTimer.preset || 90),
+      preset: Math.max(5, Number(restTimer.preset) || state.settings.restPreset || 90)
+    }));
+  } catch (_err) { /* ignorar */ }
+}
+
+function startRestTimerTickInterval() {
+  stopTimerInterval();
+  restTimer.intervalId = setInterval(() => {
+    const left = (restTimer.endAt - Date.now()) / 1000;
+    if (left <= 0) {
+      restTimer.remaining = 0;
+      restTimer.running = false;
+      restTimer.endAt = null;
+      stopTimerInterval();
+      persistRestTimer();
+      updateTimerUI();
+      onRestTimerComplete();
+    } else {
+      restTimer.remaining = left;
+      updateTimerUI();
+    }
+  }, 200);
+}
+
+export function restoreRestTimer() {
+  try {
+    const raw = localStorage.getItem(REST_TIMER_STORAGE_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (!saved || typeof saved !== 'object') return;
+    const preset = Math.max(5, Number(saved.preset) || state.settings.restPreset || 90);
+    const total = Math.max(1, Number(saved.total) || preset);
+    const endTime = Number(saved.endTime) || 0;
+    if (saved.running && endTime > 0) {
+      const left = (endTime - Date.now()) / 1000;
+      if (left > 0.2) {
+        restTimer.preset = preset;
+        restTimer.total = Math.max(total, left);
+        restTimer.remaining = left;
+        restTimer.running = true;
+        restTimer.endAt = endTime;
+        startRestTimerTickInterval();
+      } else {
+        restTimer.preset = preset;
+        restTimer.total = preset;
+        restTimer.remaining = preset;
+        restTimer.running = false;
+        restTimer.endAt = null;
+        localStorage.removeItem(REST_TIMER_STORAGE_KEY);
+      }
+      return;
+    }
+    const rem = Number(saved.remaining) || 0;
+    if (rem > 0 && rem < total - 0.1) {
+      restTimer.preset = preset;
+      restTimer.total = total;
+      restTimer.remaining = rem;
+      restTimer.running = false;
+      restTimer.endAt = null;
+    } else {
+      localStorage.removeItem(REST_TIMER_STORAGE_KEY);
+    }
+  } catch (_err) { /* ignorar */ }
+}
+
+export function resetRestTimer() {
+  stopTimerInterval();
+  restTimer.running = false;
+  restTimer.endAt = null;
+  restTimer.remaining = restTimer.preset;
+  restTimer.total = restTimer.preset;
+  persistRestTimer();
+  updateTimerUI();
+}
+
+function syncTopFloatingBannersState() {
+  const restPill = document.getElementById('floating-rest-pill');
+  const cardioPill = document.getElementById('floating-cardio-pill');
+  const restVisible = Boolean(restPill && !restPill.hidden);
+  const cardioVisible = Boolean(cardioPill && !cardioPill.hidden);
+  const count = (restVisible ? 1 : 0) + (cardioVisible ? 1 : 0);
+  document.body.classList.toggle('has-floating-rest', count >= 1);
+  document.body.classList.toggle('has-floating-dual', count >= 2);
+}
+
 export function syncRestTimerFromClock() {
   if (!restTimer.running || !restTimer.endAt) return;
   const left = (restTimer.endAt - Date.now()) / 1000;
@@ -211,10 +310,12 @@ export function syncRestTimerFromClock() {
     restTimer.running = false;
     restTimer.endAt = null;
     stopTimerInterval();
+    persistRestTimer();
     updateTimerUI();
     onRestTimerComplete();
   } else {
     restTimer.remaining = left;
+    if (!restTimer.intervalId) startRestTimerTickInterval();
     updateTimerUI();
   }
 }
@@ -249,7 +350,6 @@ export function updateTimerUI() {
     const showPill = activeTab !== 'entrenar' && (restTimer.running || isPartiallyElapsed);
     floatPill.hidden = !showPill;
     floatPill.classList.toggle('is-paused', !restTimer.running);
-    document.body.classList.toggle('has-floating-rest', showPill);
     if (floatTime) floatTime.textContent = formatted;
     if (floatBar) {
       const ratio = restTimer.total > 0 ? clamp(restTimer.remaining / restTimer.total, 0, 1) : 0;
@@ -278,6 +378,7 @@ export function pauseRestTimer() {
   restTimer.running = false;
   restTimer.endAt = null;
   stopTimerInterval();
+  persistRestTimer();
   updateTimerUI();
 }
 
@@ -296,23 +397,8 @@ export function startRestTimer(forceSeconds = null) {
 
   restTimer.running = true;
   restTimer.endAt = Date.now() + restTimer.remaining * 1000;
-  stopTimerInterval();
-
-  restTimer.intervalId = setInterval(() => {
-    const left = (restTimer.endAt - Date.now()) / 1000;
-    if (left <= 0) {
-      restTimer.remaining = 0;
-      restTimer.running = false;
-      restTimer.endAt = null;
-      stopTimerInterval();
-      updateTimerUI();
-      onRestTimerComplete();
-    } else {
-      restTimer.remaining = left;
-      updateTimerUI();
-    }
-  }, 200);
-
+  persistRestTimer();
+  startRestTimerTickInterval();
   updateTimerUI();
 }
 
@@ -376,6 +462,7 @@ export function setTimerPreset(seconds) {
   restTimer.remaining = seconds;
   state.settings.restPreset = seconds;
   saveState();
+  persistRestTimer();
   updateTimerUI();
 }
 
@@ -387,6 +474,7 @@ export function adjustTimerSeconds(delta) {
   if (restTimer.running && restTimer.endAt) {
     restTimer.endAt = Date.now() + next * 1000;
   }
+  persistRestTimer();
   updateTimerUI();
 }
 
@@ -1097,6 +1185,7 @@ export function renderCardioStopwatch() {
         : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
     }
   }
+  syncTopFloatingBannersState();
 }
 
 export function syncCardioStopwatchFromClock() {

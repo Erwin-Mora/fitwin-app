@@ -5984,6 +5984,7 @@
   border-radius: 0;
   padding: 2px 0;
   overflow-x: auto;
+  touch-action: pan-x;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
 }
@@ -6324,6 +6325,25 @@
 .home-reorder-grip:active {
   cursor: grabbing;
   color: var(--accent-fg);
+}
+
+.home-reorder-pos {
+  min-width: 20px;
+  text-align: center;
+  font-size: 0.74rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: color 0.15s ease;
+}
+
+.home-reorder-item.is-dragging .home-reorder-pos {
+  color: var(--accent-fg);
+}
+
+.home-reorder-item.is-hidden-section .home-reorder-pos {
+  opacity: 0.5;
 }
 
 .home-reorder-info {

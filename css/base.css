@@ -291,6 +291,10 @@ body.has-floating-rest .app-main {
   padding-top: 68px;
 }
 
+body.has-floating-dual .app-main {
+  padding-top: 118px;
+}
+
 .tab-view {
   display: flex;
   flex-direction: column;
@@ -612,7 +616,7 @@ body.is-nav-scrubbing .tab-view.is-active {
   outline-offset: -3px;
 }
 
-/* ---------- Ancla superior del temporizador de descanso (debajo del header) ---------- */
+/* ---------- Ancla superior unificada de cronómetros activos (Descanso y Cardio) ---------- */
 .top-rest-anchor {
   position: fixed;
   left: 50%;
@@ -623,6 +627,7 @@ body.is-nav-scrubbing .tab-view.is-active {
   display: flex;
   flex-direction: column;
   align-items: stretch;
+  gap: 6px;
   pointer-events: none;
 }
 
@@ -648,6 +653,10 @@ body.is-nav-scrubbing .tab-view.is-active {
 
 body.has-floating-rest .toast-stack-top {
   top: calc(var(--header-h) + env(safe-area-inset-top) + 64px);
+}
+
+body.has-floating-dual .toast-stack-top {
+  top: calc(var(--header-h) + env(safe-area-inset-top) + 114px);
 }
 
 .toast-stack-top > * {
@@ -924,6 +933,10 @@ body.modal-open {
 
   body.has-floating-rest .app-main {
     padding-top: 72px;
+  }
+
+  body.has-floating-dual .app-main {
+    padding-top: 122px;
   }
 }
 

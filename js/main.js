@@ -20,7 +20,7 @@ import {
 import { renderHomeView, syncDatesToToday, syncDraftDateToTodayIfClean, refreshTimeSensitiveUI, bindHomeEvents } from './home.js';
 import {
   renderTrainView, setTrainMode, renderCardioPanel, updateTimerUI, setTimerPreset,
-  pauseRestTimer, startRestTimer, stopTimerInterval, syncRestTimerFromClock, playTimerSound,
+  pauseRestTimer, startRestTimer, resetRestTimer, restoreRestTimer, stopTimerInterval, syncRestTimerFromClock, playTimerSound,
   sendTimerNotification, updateTrainSummaryBars, startGlobalThumbAnimator, stopTechAnimInterval,
   openRoutineGuideModal, openEditCardioModal, openTechniqueModal, bindWorkoutEvents,
   renderCardioStopwatch, toggleCardioStopwatch, resetCardioStopwatch, syncCardioStopwatchFromClock
@@ -550,12 +550,7 @@ function bindGlobalEvents() {
     else startRestTimer();
   });
   document.getElementById('btn-float-timer-stop')?.addEventListener('click', () => {
-    stopTimerInterval();
-    restTimer.running = false;
-    restTimer.endAt = null;
-    restTimer.remaining = restTimer.preset;
-    restTimer.total = restTimer.preset;
-    updateTimerUI();
+    resetRestTimer();
   });
 
   // Mini-barra flotante global del cronómetro de cardio (v3.9.18)
@@ -799,6 +794,7 @@ function init() {
     setupDialogs();
     setupNumericGuards();
     bindGlobalEvents();
+    restoreRestTimer();
     updateTimerUI();
     renderCardioStopwatch();
     startGlobalThumbAnimator();
