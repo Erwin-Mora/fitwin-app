@@ -106,7 +106,7 @@ const HOME_SECTIONS_META = {
   nutrition: { id: 'home-nutrition-card', label: 'Nutrición', moduleKey: 'nutrition' },
   hydration: { id: 'home-water-card', label: 'Hidratación', moduleKey: 'hydration' },
   body: { id: 'home-body-card', label: 'Cuerpo (Recuperación)', moduleKey: 'body' },
-  progress: { id: 'home-progress-card', label: 'Progreso diario', moduleKey: 'progress' },
+  progress: { id: 'home-progress-card', label: 'Racha y Progreso', moduleKey: 'progress' },
   week: { id: 'home-week-activity-card', label: 'Actividad semanal', moduleKey: 'week' },
   pr: { id: 'home-pr-card', label: 'Último récord (PR)', moduleKey: 'pr' },
   photos: { id: 'home-photos-card', label: 'Fotos de progreso', moduleKey: 'photos' }
@@ -186,6 +186,7 @@ function saveHomeSectionOrder(nextOrder) {
   saveState();
   applyHomeSectionOrder();
   applyHomeFilterOrder();
+  syncBentoGridSpans(activeHomeFilter === 'todo');
 }
 
 function renderHomeReorderList() {
@@ -217,9 +218,41 @@ function renderHomeReorderList() {
   }).join('');
 }
 
+function syncBentoGridSpans(isBentoMode) {
+  const stack = document.getElementById('home-sections-stack');
+  if (!stack) return;
+  stack.classList.toggle('is-bento-grid', isBentoMode);
+  const children = [...stack.children];
+  children.forEach((el) => el.classList.remove('is-bento-span-full'));
+  if (!isBentoMode) return;
+
+  const visible = children.filter((el) => !el.hidden);
+  let colCursor = 0;
+  let prevSingle = null;
+
+  for (const el of visible) {
+    const isHero = el.id === 'home-session-card';
+    if (isHero) {
+      if (colCursor === 1 && prevSingle) {
+        prevSingle.classList.add('is-bento-span-full');
+      }
+      el.classList.add('is-bento-span-full');
+      colCursor = 0;
+      prevSingle = null;
+    } else {
+      prevSingle = el;
+      colCursor = (colCursor + 1) % 2;
+    }
+  }
+  if (colCursor === 1 && prevSingle) {
+    prevSingle.classList.add('is-bento-span-full');
+  }
+}
+
 export function applyHomeFilterAndModules() {
   const mods = getHomeModulesConfig();
   const isHydrationView = activeHomeFilter === 'hidratacion';
+  const isAllView = activeHomeFilter === 'todo';
   applyHomeFilterOrder();
   document.querySelectorAll('#home-filter-bar [data-home-filter]').forEach((btn) => {
     const isAct = btn.dataset.homeFilter === activeHomeFilter;
@@ -227,7 +260,6 @@ export function applyHomeFilterAndModules() {
     btn.setAttribute('aria-selected', String(isAct));
   });
 
-  const kpisEl = document.getElementById('home-kpis');
   const greetEl = document.getElementById('home-greeting');
   const quoteEl = document.getElementById('home-quote');
   const todoBar = document.getElementById('home-todo-bar');
@@ -241,16 +273,9 @@ export function applyHomeFilterAndModules() {
   const photosCard = document.getElementById('home-photos-card');
   const customBtn = document.getElementById('btn-home-customize-modules');
 
-  const isAllView = activeHomeFilter === 'todo';
   applyHomeSectionOrder();
   syncWaterGyroState();
   if (waterCard) waterCard.classList.toggle('is-expanded', isHydrationView);
-  if (kpisEl) {
-    kpisEl.hidden = false;
-    kpisEl.classList.toggle('is-collapsed', !isAllView);
-    kpisEl.setAttribute('aria-hidden', String(!isAllView));
-    if ('inert' in kpisEl) kpisEl.inert = !isAllView;
-  }
   if (quoteEl) quoteEl.hidden = false;
   if (todoBar) todoBar.hidden = !isAllView;
   if (greetEl) {
@@ -278,21 +303,28 @@ export function applyHomeFilterAndModules() {
   if (activeHomeFilter === 'entreno') {
     hideAllCards();
     if (sessionCard) sessionCard.hidden = false;
+    syncBentoGridSpans(false);
+    renderHomeWidgets(toLocalISODate(), new Date(), { skipFilterApply: true });
     return;
   }
   if (activeHomeFilter === 'nutricion') {
     hideAllCards();
     if (nutritionCard) nutritionCard.hidden = false;
+    syncBentoGridSpans(false);
+    renderHomeNutritionCard(toLocalISODate());
     return;
   }
   if (isHydrationView) {
     hideAllCards();
     if (waterCard) waterCard.hidden = false;
+    syncBentoGridSpans(false);
     return;
   }
   if (activeHomeFilter === 'cuerpo') {
     hideAllCards();
     if (bodyCard) bodyCard.hidden = false;
+    syncBentoGridSpans(false);
+    renderHomeBodyCard();
     return;
   }
   if (activeHomeFilter === 'progreso') {
@@ -301,10 +333,11 @@ export function applyHomeFilterAndModules() {
     if (weekCard) weekCard.hidden = false;
     if (prCard) prCard.hidden = false;
     if (photosCard) photosCard.hidden = false;
+    syncBentoGridSpans(false);
     return;
   }
 
-  // Vista Todo: respeta switches de visibilidad guardados en localStorage
+  // Vista Todo (Bento Cockpit): respeta switches de visibilidad guardados en localStorage
   if (sessionCard) sessionCard.hidden = !mods.session;
   if (nutritionCard) nutritionCard.hidden = !mods.nutrition;
   if (waterCard) waterCard.hidden = !mods.hydration;
@@ -314,14 +347,71 @@ export function applyHomeFilterAndModules() {
   if (prCard) prCard.hidden = !mods.pr;
   if (photosCard) photosCard.hidden = !mods.photos;
 
-  const hiddenCount = Object.values(mods).filter((v) => !v).length;
+  syncBentoGridSpans(true);
+  renderHomeNutritionCard(toLocalISODate());
+
+  const visibleCount = Object.values(mods).filter(Boolean).length;
   if (customBtn) {
-    customBtn.hidden = hiddenCount === 0;
+    customBtn.hidden = visibleCount > 0;
     const span = customBtn.querySelector('span');
-    if (span && hiddenCount > 0) {
-      span.textContent = hiddenCount === 1 ? 'Mostrar 1 sección oculta' : `Mostrar secciones ocultas (${hiddenCount})`;
+    if (span && visibleCount === 0) {
+      span.textContent = 'Activar secciones en Reordenar';
     }
   }
+}
+
+export function computeWorkoutDayStreak(todayISO = toLocalISODate()) {
+  const activeDates = new Set();
+  for (const ses of (state.sessions || [])) {
+    if (!ses || !ses.date) continue;
+    const hasSets = Array.isArray(ses.entries) && ses.entries.some((en) => Array.isArray(en.sets) && en.sets.length > 0);
+    if (hasSets) activeDates.add(ses.date);
+  }
+  for (const c of (state.cardioSessions || [])) {
+    if (c && c.date) activeDates.add(c.date);
+  }
+  for (const [d, done] of Object.entries(state.completedWorkoutDates || {})) {
+    if (done) activeDates.add(d);
+  }
+  if (activeDates.size === 0) return 0;
+
+  const base = parseISODate(todayISO);
+  const cursor = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+  if (!activeDates.has(toLocalISODate(cursor))) {
+    cursor.setDate(cursor.getDate() - 1);
+    if (!activeDates.has(toLocalISODate(cursor))) return 0;
+  }
+
+  let streakDays = 0;
+  let safety = 0;
+  while (activeDates.has(toLocalISODate(cursor)) && safety < 1500) {
+    streakDays += 1;
+    cursor.setDate(cursor.getDate() - 1);
+    safety += 1;
+  }
+  return streakDays;
+}
+
+export function renderHomeStreakBento(todayISO = toLocalISODate()) {
+  const valEl = document.getElementById('home-bento-streak-val');
+  const subEl = document.getElementById('home-bento-streak-sub');
+  const barEl = document.getElementById('home-bento-streak-bar');
+  if (!valEl && !subEl && !barEl) return;
+
+  const dayStreak = computeWorkoutDayStreak(todayISO);
+  const weeklyStreak = computeWeeklyStreak();
+  const trainProg = getWorkoutProgressForDate(todayISO);
+  const weekPct = weeklyStreak.goal > 0
+    ? clamp((weeklyStreak.currentWeekDone / weeklyStreak.goal) * 100, 0, 100)
+    : 0;
+  const visualPct = weekPct > 0 ? Math.max(12, weekPct) : (trainProg.totalSets > 0 ? 10 : 0);
+
+  if (valEl) valEl.textContent = `${dayStreak} ${dayStreak === 1 ? 'día' : 'días'}`;
+  if (subEl) {
+    const setsTxt = `${trainProg.totalSets} ${trainProg.totalSets === 1 ? 'serie' : 'series'}`;
+    subEl.textContent = `${weeklyStreak.currentWeekDone}/${weeklyStreak.goal} semana · ${setsTxt}`;
+  }
+  if (barEl) barEl.style.width = `${visualPct}%`;
 }
 
 export function renderHomeView() {
@@ -335,20 +425,7 @@ export function renderHomeView() {
   document.getElementById('home-date-label').textContent = formatDateLong(todayISO);
   document.getElementById('home-quote').textContent = DAILY_QUOTES[sessionQuoteIndex] || DAILY_QUOTES[0];
 
-  const trainProg = getWorkoutProgressForDate(todayISO);
-  const kcalToday = computeDayNutritionTotals(todayISO).kcal;
-  const goalKcal = state.nutritionGoal.kcal || 2400;
-  const weeklyStreak = computeWeeklyStreak();
-
-  document.getElementById('home-kpi-sets').textContent = String(trainProg.totalSets);
-  document.getElementById('home-kpi-kcal').textContent = fmtNum(kcalToday, 0);
-  const kcalSubEl = document.getElementById('home-kpi-kcal-sub');
-  if (kcalSubEl) kcalSubEl.textContent = `${fmtNum(kcalToday, 0)} / ${goalKcal} kcal`;
-  document.getElementById('home-kpi-streak').textContent = String(weeklyStreak.weeks);
-  const streakSubEl = document.getElementById('home-kpi-streak-sub');
-  if (streakSubEl) streakSubEl.textContent = `${weeklyStreak.currentWeekDone} de ${weeklyStreak.goal} esta semana`;
-  document.getElementById('home-kpi-week').textContent = `${weeklyStreak.currentWeekDone}/${weeklyStreak.goal}`;
-
+  renderHomeStreakBento(todayISO);
   renderHomeProgressRing(todayISO, now);
   renderHomeWeekBars(todayISO);
   renderHomeWidgets(todayISO, now);
@@ -723,6 +800,8 @@ export function renderHomeNutritionCard(todayISO = toLocalISODate()) {
   const goalKcal = Math.max(1, Number(goal.kcal) || 2400);
   const kcalPct = Math.round((totals.kcal / goalKcal) * 100);
   const diff = goalKcal - totals.kcal;
+  const isDetail = activeHomeFilter === 'nutricion'
+    || Boolean(document.getElementById('home-nutrition-card')?.classList.contains('is-bento-span-full'));
 
   const metaEl = document.getElementById('home-nutr-meta');
   const remEl = document.getElementById('home-nutr-rem');
@@ -730,8 +809,14 @@ export function renderHomeNutritionCard(todayISO = toLocalISODate()) {
   const ringEl = document.getElementById('home-nutr-ring-fill');
 
   if (metaEl) metaEl.textContent = `${fmtNum(totals.kcal, 0)} / ${fmtNum(goalKcal, 0)} kcal`;
-  if (remEl) remEl.textContent = diff >= 0 ? fmtNum(diff, 0) : `+${fmtNum(Math.abs(diff), 0)}`;
-  if (remLblEl) remLblEl.textContent = diff >= 0 ? 'restantes' : 'excedidas';
+  if (remEl) {
+    remEl.textContent = totals.kcal > 0
+      ? (diff >= 0 ? fmtNum(diff, 0) : `+${fmtNum(Math.abs(diff), 0)}`)
+      : fmtNum(goalKcal, 0);
+  }
+  if (remLblEl) {
+    remLblEl.textContent = diff >= 0 ? 'kcal rest.' : 'excedidas';
+  }
   if (ringEl) {
     const circ = 2 * Math.PI * 35; // 219.91
     const offset = circ * (1 - clamp(kcalPct, 0, 100) / 100);
@@ -746,7 +831,11 @@ export function renderHomeNutritionCard(todayISO = toLocalISODate()) {
     const pct = safeTarget > 0 ? clamp((consumed / safeTarget) * 100, 0, 100) : 0;
     const valEl = document.getElementById(valId);
     const barEl = document.getElementById(barId);
-    if (valEl) valEl.textContent = `${fmtNum(consumed, 0)} / ${fmtNum(safeTarget, 0)} g`;
+    if (valEl) {
+      valEl.textContent = isDetail
+        ? `${fmtNum(consumed, 0)} / ${fmtNum(safeTarget, 0)} g`
+        : `${fmtNum(consumed, 0)}g`;
+    }
     if (barEl) barEl.style.width = `${pct}%`;
   };
 
@@ -758,13 +847,35 @@ export function renderHomeNutritionCard(todayISO = toLocalISODate()) {
 export function renderHomeBodyCard() {
   const pillEl = document.getElementById('home-body-ready-pill');
   const contentEl = document.getElementById('home-body-content');
-  if (!pillEl && !contentEl) return;
+  const bentoNumEl = document.getElementById('home-body-bento-num');
+  const bentoFootEl = document.getElementById('home-body-bento-foot');
+  const figureEl = document.getElementById('home-body-figure');
 
   const snap = computeMuscleRecoverySnapshot(Date.now());
   if (pillEl) {
     pillEl.textContent = `${snap.readyCount}/${snap.totalCount} listos`;
     pillEl.classList.toggle('is-done', snap.readyCount === snap.totalCount);
   }
+  if (bentoNumEl) {
+    bentoNumEl.textContent = `${snap.readyCount}/${snap.totalCount}`;
+  }
+  if (figureEl) {
+    figureEl.classList.remove('is-ready', 'is-mid', 'is-low');
+    const ratio = snap.totalCount > 0 ? snap.readyCount / snap.totalCount : 1;
+    figureEl.classList.add(ratio >= 0.75 ? 'is-ready' : (ratio >= 0.45 ? 'is-mid' : 'is-low'));
+  }
+
+  if (bentoFootEl) {
+    if (snap.fatigued.length === 0) {
+      bentoFootEl.innerHTML = '<span class="home-body-status-ok">Todos recuperados</span>';
+    } else {
+      const topTwo = snap.fatigued.slice(0, 2);
+      const worstCls = topTwo[0].pct < 40 ? 'is-low' : (topTwo[0].pct < 80 ? 'is-mid' : 'is-ready');
+      const summary = topTwo.map((it) => `${escapeHtml(it.label)} ${it.pct}%`).join(' · ');
+      bentoFootEl.innerHTML = `<span class="home-body-status-fatigued ${worstCls}"><i class="hb-mini-dot" aria-hidden="true"></i><span>${summary}</span></span>`;
+    }
+  }
+
   if (!contentEl) return;
 
   if (snap.fatigued.length === 0) {
@@ -778,7 +889,7 @@ export function renderHomeBodyCard() {
     return;
   }
 
-  const topFatigued = snap.fatigued.slice(0, 3);
+  const topFatigued = snap.fatigued.slice(0, 4);
   contentEl.innerHTML = `
     <div class="home-body-fatigue-list">
       ${topFatigued.map((it) => {
@@ -798,7 +909,8 @@ export function renderHomeBodyCard() {
   `;
 }
 
-export function renderHomeWidgets(todayISO, now) {
+export function renderHomeWidgets(todayISO, now, options = {}) {
+  const { skipFilterApply = false } = options;
   // 1. Tu sesión de hoy (reactiva al estado real: idle / in_progress / completed / descanso)
   const info = getTodayRoutineSessionInfo(now);
   const prog = getWorkoutProgressForDate(todayISO);
@@ -807,6 +919,9 @@ export function renderHomeWidgets(todayISO, now) {
   const subEl = document.getElementById('home-session-sub');
   const musclesEl = document.getElementById('home-session-muscles');
   const startBtn = document.getElementById('btn-home-start-session');
+  const startLabelEl = document.getElementById('btn-home-start-label');
+  const ctaColEl = document.getElementById('home-session-cta-col');
+  const inlineVolEl = document.getElementById('home-session-inline-vol');
   const sessionCardEl = document.getElementById('home-session-card');
   const restActionsEl = document.getElementById('home-rest-actions');
   const doneRowEl = document.getElementById('home-session-done-row');
@@ -888,10 +1003,20 @@ export function renderHomeWidgets(todayISO, now) {
   if (doneSummaryEl && isCompletedToday) {
     doneSummaryEl.textContent = volText;
   }
+  if (inlineVolEl) {
+    inlineVolEl.hidden = !isInProgressToday;
+    if (isInProgressToday) inlineVolEl.textContent = formatVolume(prog.totalVolKg || 0);
+  }
+  const showStartCta = !(isCompletedToday || (info.isRest && !isInProgressToday));
+  if (ctaColEl) ctaColEl.hidden = !showStartCta;
   if (startBtn) {
-    startBtn.hidden = isCompletedToday || (info.isRest && !isInProgressToday);
-    const span = startBtn.querySelector('span');
-    if (span) span.textContent = isInProgressToday ? 'Continuar sesión' : 'Empezar sesión';
+    startBtn.hidden = !showStartCta;
+    const isDetailEntreno = activeHomeFilter === 'entreno';
+    if (startLabelEl) {
+      startLabelEl.textContent = isInProgressToday
+        ? (isDetailEntreno ? 'Continuar sesión' : 'Continuar')
+        : (isDetailEntreno ? 'Empezar sesión' : 'Empezar');
+    }
   }
   if (restActionsEl) restActionsEl.hidden = !(info.isRest && !hasSavedSetsToday);
   setLastHomeSessionGroupId((trainedDifferentFromPlan && actualGroups[0]?.id) ? actualGroups[0].id : (info.firstGroupId || ''));
@@ -927,20 +1052,13 @@ export function renderHomeWidgets(todayISO, now) {
   }
 
   // 5. Aplicar filtro de píldoras y configuración de módulos
-  applyHomeFilterAndModules();
+  if (!skipFilterApply) {
+    applyHomeFilterAndModules();
+  }
 }
 
-
 export function bindHomeEvents() {
-  // Tira superior de 4 métricas rápidas en Inicio (v3.9.16)
-  document.getElementById('home-kpis')?.addEventListener('click', (e) => {
-    const card = e.target.closest('[data-home-nav]');
-    if (!card) return;
-    const targetTab = card.dataset.homeNav;
-    if (targetTab) hooks.switchTab(targetTab);
-  });
-
-  // Barra de píldoras de filtro en Inicio (v3.9.17 + reordenación táctil v4.0.0)
+  // Barra de píldoras de filtro en Inicio (sincronizada con Reordenar)
   const triggerHomeFilterAnimation = (isHydrationEnter = false) => {
     if (isReducedMotion()) return;
     const cards = [
@@ -1175,10 +1293,37 @@ export function bindHomeEvents() {
       hooks.switchTab('nutricion');
     }
   });
+  document.getElementById('btn-home-open-nutr-tab')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setNutritionDate(toLocalISODate());
+    hooks.switchTab('nutricion');
+  });
   document.getElementById('home-body-card')?.addEventListener('click', () => {
     setActiveProgressTab('cuerpo');
     hooks.switchTab('progreso');
   });
+  const openProgressFromStreakBento = () => {
+    if (activeHomeFilter !== 'todo') return;
+    hooks.switchTab('progreso');
+  };
+  document.getElementById('home-streak-bento')?.addEventListener('click', openProgressFromStreakBento);
+  document.getElementById('home-streak-bento')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openProgressFromStreakBento();
+    }
+  });
+  const openHydrationDetailFromBento = (e) => {
+    if (activeHomeFilter !== 'todo') return;
+    if (e.target.closest('button')) return;
+    activeHomeFilter = 'hidratacion';
+    requestGyroPermissionIfNeeded();
+    applyHomeFilterAndModules();
+    triggerHomeFilterAnimation(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  document.getElementById('home-water-bento-trigger')?.addEventListener('click', openHydrationDetailFromBento);
+  document.getElementById('water-bento-gauge')?.addEventListener('click', openHydrationDetailFromBento);
 
   // Widgets de Inicio (Tu sesión de hoy, Hidratación, Último PR)
   document.getElementById('btn-home-start-session').addEventListener('click', () => {

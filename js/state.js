@@ -266,17 +266,17 @@ export const DEFAULT_HOME_MODULES = {
   hydration: true,
   body: true,
   progress: true,
-  week: true,
-  pr: true,
-  photos: true
+  week: false,
+  pr: false,
+  photos: false
 };
 const LEGACY_HOME_ORDER_V40 = 'session,progress,hydration,week,pr,photos';
 
 export function normalizeHomeModules(rawMods) {
   const src = rawMods && typeof rawMods === 'object' ? rawMods : {};
   const out = {};
-  for (const key of Object.keys(DEFAULT_HOME_MODULES)) {
-    out[key] = src[key] !== false;
+  for (const [key, defVal] of Object.entries(DEFAULT_HOME_MODULES)) {
+    out[key] = typeof src[key] === 'boolean' ? src[key] : defVal;
   }
   return out;
 }
@@ -338,6 +338,7 @@ export function createDefaultState() {
       timerSound: 'classic',
       timerCustomSoundName: '',
       timerNotify: false,
+      homeBentoReady: true,
       homeModules: { ...DEFAULT_HOME_MODULES },
       homeOrder: [...DEFAULT_HOME_ORDER],
       homeFilterOrder: [...DEFAULT_HOME_FILTER_ORDER]
@@ -517,7 +518,17 @@ export function sanitizeState(raw) {
     timerSound: validSounds.has(rawSound) ? rawSound : 'classic',
     timerCustomSoundName: typeof raw.settings?.timerCustomSoundName === 'string' ? raw.settings.timerCustomSoundName.trim().slice(0, 80) : '',
     timerNotify: Boolean(raw.settings?.timerNotify),
-    homeModules: normalizeHomeModules(raw.settings?.homeModules),
+    homeBentoReady: true,
+    homeModules: raw.settings?.homeBentoReady
+      ? normalizeHomeModules(raw.settings?.homeModules)
+      : {
+          ...DEFAULT_HOME_MODULES,
+          session: raw.settings?.homeModules?.session !== false,
+          nutrition: raw.settings?.homeModules?.nutrition !== false,
+          hydration: raw.settings?.homeModules?.hydration !== false,
+          body: raw.settings?.homeModules?.body !== false,
+          progress: raw.settings?.homeModules?.progress !== false
+        },
     homeOrder: normalizeHomeOrder(raw.settings?.homeOrder),
     homeFilterOrder: normalizeHomeFilterOrder(raw.settings?.homeFilterOrder)
   };

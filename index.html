@@ -18,11 +18,11 @@
   <link rel="icon" type="image/png" sizes="512x512" href="icon-fw-512.png?v=399">
   <link rel="apple-touch-icon" sizes="192x192" href="icon-fw-192.png?v=399">
   <link rel="apple-touch-icon" sizes="512x512" href="icon-fw-512.png?v=399">
-  <link rel="stylesheet" href="css/tokens.css?v=408">
-  <link rel="stylesheet" href="css/base.css?v=408">
-  <link rel="stylesheet" href="css/components.css?v=408">
-  <link rel="stylesheet" href="css/onboarding.css?v=408">
-  <link rel="stylesheet" href="css/views.css?v=408">
+  <link rel="stylesheet" href="css/tokens.css?v=409">
+  <link rel="stylesheet" href="css/base.css?v=409">
+  <link rel="stylesheet" href="css/components.css?v=409">
+  <link rel="stylesheet" href="css/onboarding.css?v=409">
+  <link rel="stylesheet" href="css/views.css?v=409">
 </head>
 <body>
   <!-- ==================== SPLASH IN-APP (v3.8.7 SVG animado) ==================== -->
@@ -120,37 +120,6 @@
           <button type="button" class="home-quote" id="home-quote" title="Toca para ver otra frase" aria-label="Frase motivacional, toca para cambiar">Consistencia diaria, resultados reales.</button>
         </div>
 
-        <div class="home-kpi-strip" id="home-kpis" role="group" aria-label="Resumen rápido de hoy">
-          <button type="button" class="kpi-mini-card" data-home-nav="entrenar" aria-label="Series hoy, ir a Entreno">
-            <span class="kpi-mini-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 3 3 7.5 12 12 21 7.5 12 3"/><polyline points="3 12 12 16.5 21 12"/><polyline points="3 16.5 12 21 21 16.5"/></svg>
-            </span>
-            <strong class="kpi-mini-value" id="home-kpi-sets">0</strong>
-            <span class="kpi-mini-label">Series</span>
-          </button>
-          <button type="button" class="kpi-mini-card" data-home-nav="nutricion" aria-label="Calorías consumidas hoy, ir a Nutrición">
-            <span class="kpi-mini-icon icon-amber" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c.8 3.6 4.5 5.8 4.5 10.2a4.5 4.5 0 1 1-9 0c0-2.6 1.5-4.7 2.4-6.3.7 1.2 1.6 2 2.1 2.2 0-2 0-4.2 0-6.1z"/></svg>
-            </span>
-            <strong class="kpi-mini-value" id="home-kpi-kcal">0</strong>
-            <span class="kpi-mini-label">kcal</span>
-          </button>
-          <button type="button" class="kpi-mini-card" data-home-nav="progreso" aria-label="Racha semanal, ir a Progreso">
-            <span class="kpi-mini-icon icon-amber" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 4.5 13.5 11.5 13.5 10.5 22 19.5 10.5 12.5 10.5 13 2"/></svg>
-            </span>
-            <strong class="kpi-mini-value" id="home-kpi-streak">0</strong>
-            <span class="kpi-mini-label">Racha</span>
-          </button>
-          <button type="button" class="kpi-mini-card" data-home-nav="calendario" aria-label="Entrenos de esta semana, ir a Calendario">
-            <span class="kpi-mini-icon icon-purple" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M9 15.5l2 2 4-4"/></svg>
-            </span>
-            <strong class="kpi-mini-value" id="home-kpi-week">0</strong>
-            <span class="kpi-mini-label">Semana</span>
-          </button>
-        </div>
-
         <div class="home-filter-bar" id="home-filter-bar" role="tablist" aria-label="Filtrar módulos de Inicio">
           <button type="button" class="home-filter-pill is-active" role="tab" aria-selected="true" data-home-filter="todo">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
@@ -186,140 +155,117 @@
           </button>
         </div>
 
-        <div class="home-sections-stack" id="home-sections-stack">
-        <div class="card home-session-card" id="home-session-card" data-home-section="session">
-          <div class="card-row-header">
-            <span class="home-widget-eyebrow">Tu sesión de hoy</span>
-            <span class="mini-pill" id="home-session-badge">Hoy</span>
+        <div class="home-sections-stack is-bento-grid" id="home-sections-stack">
+        <!-- Hero superior (ancho completo en Bento): Tu sesión de hoy -->
+        <div class="card home-session-card is-bento-span-full" id="home-session-card" data-home-section="session">
+          <div class="home-session-hero-row">
+            <div class="home-session-copy">
+              <span class="home-widget-eyebrow">Tu sesión de hoy</span>
+              <h3 class="home-session-title" id="home-session-title">Cargando sesión...</h3>
+              <p class="muted-text home-session-sub" id="home-session-sub" hidden></p>
+              <div class="home-session-badges-row">
+                <span class="mini-pill home-session-routine-pill" id="home-session-badge">Hoy</span>
+                <span class="home-session-inline-vol" id="home-session-inline-vol" hidden></span>
+              </div>
+            </div>
+            <div class="home-session-cta-col" id="home-session-cta-col">
+              <button type="button" class="btn btn-primary btn-sm home-session-start-btn" id="btn-home-start-session">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                <span id="btn-home-start-label">Empezar</span>
+              </button>
+            </div>
           </div>
-          <h3 class="home-session-title" id="home-session-title">Cargando sesión...</h3>
-          <p class="muted-text home-session-sub" id="home-session-sub" hidden></p>
-          <div class="home-session-muscles" id="home-session-muscles"></div>
-          <button type="button" class="btn btn-primary btn-sm btn-block" id="btn-home-start-session">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-            <span>Empezar sesión</span>
-          </button>
+          <div class="home-session-muscles home-detail-only" id="home-session-muscles"></div>
           <div class="home-session-done-row" id="home-session-done-row" hidden>
             <span class="home-session-done-summary" id="home-session-done-summary">0 series · 0 kg</span>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-home-view-session">Ver / editar sesión</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-home-view-session">Ver / editar</button>
           </div>
           <div class="home-rest-actions two-col-grid" id="home-rest-actions" hidden>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-home-rest-cardio">Registrar cardio suave</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-home-rest-cardio">Cardio suave</button>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-home-rest-train">Entrenar igual</button>
           </div>
         </div>
 
+        <!-- Bento Tile: Nutrición -->
         <div class="card home-nutrition-card" id="home-nutrition-card" data-home-section="nutrition">
-          <div class="card-row-header home-nutr-head">
-            <div class="home-nutr-head-left" data-home-nutr-open>
-              <span class="kpi-tile-icon home-nutr-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z"/><path d="M10 2c1 .5 2 2 2 5"/></svg>
-              </span>
-              <div class="home-nutr-title-wrap">
-                <h3 class="card-title">Nutrición</h3>
-                <span class="home-nutr-meta" id="home-nutr-meta">0 / 2400 kcal</span>
-              </div>
-            </div>
-            <button type="button" class="btn btn-secondary btn-xs home-nutr-add-btn" id="btn-home-add-meal" aria-label="Registrar alimento hoy">+ Comida</button>
+          <div class="home-bento-head" data-home-nutr-open>
+            <span class="home-bento-icon is-coral" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z"/><path d="M10 2c1 .5 2 2 2 5"/></svg>
+            </span>
+            <h3 class="home-bento-title">Nutrición</h3>
+            <span class="home-nutr-meta home-detail-only" id="home-nutr-meta">0 / 2400 kcal</span>
           </div>
           <div class="home-nutr-body" data-home-nutr-open>
             <div class="home-nutr-ring-wrap">
-              <svg class="ring-svg home-nutr-ring-svg" viewBox="0 0 84 84" width="76" height="76" aria-hidden="true">
+              <svg class="ring-svg home-nutr-ring-svg" viewBox="0 0 84 84" width="58" height="58" aria-hidden="true">
                 <circle class="ring-track home-nutr-ring-track" cx="42" cy="42" r="35"/>
                 <circle class="ring-fill home-nutr-ring-fill" id="home-nutr-ring-fill" cx="42" cy="42" r="35" stroke-dasharray="219.91" stroke-dashoffset="219.91"/>
               </svg>
               <div class="ring-center home-nutr-ring-center">
                 <strong class="home-nutr-rem" id="home-nutr-rem">2400</strong>
-                <span class="home-nutr-rem-lbl" id="home-nutr-rem-lbl">restantes</span>
+                <span class="home-nutr-rem-lbl" id="home-nutr-rem-lbl">kcal</span>
               </div>
             </div>
             <div class="home-nutr-macros">
               <div class="home-macro-row is-protein">
                 <div class="home-macro-top">
                   <span class="home-macro-name">Proteína</span>
-                  <span class="home-macro-val" id="home-nutr-p-val">0 / 160 g</span>
+                  <span class="home-macro-val" id="home-nutr-p-val">0g</span>
                 </div>
                 <div class="home-macro-track"><div class="home-macro-fill is-protein" id="home-nutr-p-bar" style="width:0%"></div></div>
               </div>
               <div class="home-macro-row is-carbs">
                 <div class="home-macro-top">
                   <span class="home-macro-name">Carbos</span>
-                  <span class="home-macro-val" id="home-nutr-c-val">0 / 260 g</span>
+                  <span class="home-macro-val" id="home-nutr-c-val">0g</span>
                 </div>
                 <div class="home-macro-track"><div class="home-macro-fill is-carbs" id="home-nutr-c-bar" style="width:0%"></div></div>
               </div>
               <div class="home-macro-row is-fat">
                 <div class="home-macro-top">
                   <span class="home-macro-name">Grasas</span>
-                  <span class="home-macro-val" id="home-nutr-f-val">0 / 75 g</span>
+                  <span class="home-macro-val" id="home-nutr-f-val">0g</span>
                 </div>
                 <div class="home-macro-track"><div class="home-macro-fill is-fat" id="home-nutr-f-bar" style="width:0%"></div></div>
               </div>
             </div>
           </div>
-        </div>
-
-        <button type="button" class="card home-body-card" id="home-body-card" data-home-section="body" aria-label="Recuperación muscular, ir a Progreso Cuerpo">
-          <div class="card-row-header home-body-head">
-            <div class="home-body-head-left">
-              <span class="kpi-tile-icon home-body-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-              </span>
-              <span class="card-title">Cuerpo</span>
-            </div>
-            <div class="home-body-head-right">
-              <span class="mini-pill home-body-ready-pill" id="home-body-ready-pill">13/13 listos</span>
-              <svg class="home-body-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
-            </div>
-          </div>
-          <div class="home-body-content" id="home-body-content"></div>
-        </button>
-
-        <div class="card card-ring" id="home-progress-card" data-home-section="progress">
-          <div class="ring-wrap">
-            <svg class="ring-svg" viewBox="0 0 120 120" width="112" height="112" aria-hidden="true">
-              <circle class="ring-track" cx="60" cy="60" r="50"/>
-              <circle class="ring-fill" id="home-ring-fill" cx="60" cy="60" r="50" stroke-dasharray="314.16" stroke-dashoffset="314.16"/>
-            </svg>
-            <div class="ring-center">
-              <strong class="ring-pct" id="home-ring-pct">0%</strong>
-              <span class="ring-sub">Hoy</span>
-            </div>
-          </div>
-          <div class="ring-info">
-            <h3 class="card-title">Progreso diario</h3>
-            <p class="muted-text" id="home-ring-msg">Registra un entreno o tus comidas de hoy para avanzar.</p>
-            <div class="ring-pills">
-              <span class="mini-pill" id="home-pill-train">Sin iniciar</span>
-              <span class="mini-pill" id="home-pill-food">0 / 2400 kcal</span>
-              <span class="mini-pill" id="home-pill-water">Agua: 0 / 2.5 L</span>
-              <span class="mini-pill is-done" id="home-pill-extra" hidden></span>
-            </div>
+          <div class="home-nutr-foot">
+            <button type="button" class="home-bento-action-btn" id="btn-home-add-meal" aria-label="Registrar alimento hoy">+ Comida</button>
+            <button type="button" class="btn btn-secondary btn-sm home-detail-only" id="btn-home-open-nutr-tab">Ir a Nutrición</button>
           </div>
         </div>
 
+        <!-- Bento Tile: Hidratación (Bento compacto en Todo / Vista 3D completa en chip Hidratación) -->
         <div class="card home-water-card" id="home-water-card" data-home-section="hydration">
           <div class="card-row-header water-compact-head">
-            <div class="home-water-head">
-              <span class="kpi-tile-icon icon-blue water-drop-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5C12 2.5 5.5 10.1 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 10.1 12 2.5 12 2.5z"/><path d="M9.2 15.2a3.3 3.3 0 0 0 2.3 2.5"/></svg>
+            <div class="home-water-head" id="home-water-bento-trigger">
+              <span class="home-bento-icon is-water" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5C12 2.5 5.5 10.1 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 10.1 12 2.5 12 2.5z"/><path d="M9.2 15.2a3.3 3.3 0 0 0 2.3 2.5"/></svg>
               </span>
-              <h3 class="card-title">Hidratación</h3>
-              <button type="button" class="help-dot" id="btn-hydration-help" aria-label="Guía rápida de medidas de agua" title="Medidas aproximadas">?</button>
+              <h3 class="home-bento-title">Hidratación</h3>
+              <button type="button" class="help-dot water-expanded-only" id="btn-hydration-help" aria-label="Guía rápida de medidas de agua" title="Medidas aproximadas">?</button>
             </div>
-            <div class="home-water-right">
-              <strong class="water-val-text" id="home-water-val">0 / 2.5 L</strong>
+            <div class="home-water-right water-expanded-only">
               <button type="button" class="water-goal-btn" id="btn-water-edit-goal" aria-expanded="false" aria-controls="water-goal-editor">Meta</button>
             </div>
           </div>
+
+          <strong class="water-val-text water-compact-only" id="home-water-val">0.0 / 2.5 L</strong>
+
+          <div class="water-bento-gauge water-compact-only" id="water-bento-gauge" aria-hidden="true">
+            <div class="water-bento-gauge-fill" id="home-water-bar" style="width:0%"></div>
+            <svg class="water-bento-wave-svg" viewBox="0 0 160 24" preserveAspectRatio="none">
+              <path class="water-bento-wave-area" d="M0 11 Q 20 5, 40 11 T 80 11 T 120 11 T 160 11 V24 H0 Z"/>
+              <path class="water-bento-wave-line" d="M0 11 Q 20 5, 40 11 T 80 11 T 120 11 T 160 11"/>
+            </svg>
+          </div>
+
           <div class="water-goal-editor" id="water-goal-editor" hidden>
             <label class="sr-only" for="water-goal-input">Meta diaria de agua en ml</label>
             <input type="number" inputmode="numeric" step="100" min="500" max="8000" data-int id="water-goal-input" class="input input-num" placeholder="2500">
             <span class="muted-text" style="font-size:0.78rem;">ml</span>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-water-save-goal">Guardar</button>
-          </div>
-          <div class="progress-track water-track water-compact-only">
-            <div class="progress-fill water-progress-fill" id="home-water-bar" style="width:0%"></div>
           </div>
 
           <!-- v4.0.0: Anillo de fluido 3D (vista detalle del filtro Hidratación) -->
@@ -387,14 +333,14 @@
               <span class="water-btn-amt">+500 ml</span>
               <span class="water-btn-lbl">Botella</span>
             </button>
-            <button type="button" class="water-quick-btn water-container-btn" data-water-add="750" data-water-label="Termo" aria-label="Sumar un termo de 750 ml">
+            <button type="button" class="water-quick-btn water-container-btn water-extra-action" data-water-add="750" data-water-label="Termo" aria-label="Sumar un termo de 750 ml">
               <span class="water-btn-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="6" width="10" height="15.5" rx="2.5"/><path d="M9 2.5h6V6H9z"/><path d="M7 10.5h10"/><path d="M17 9.5h1.5a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1-1.5 1.5H17"/></svg>
               </span>
               <span class="water-btn-amt">+750 ml</span>
               <span class="water-btn-lbl">Termo</span>
             </button>
-            <button type="button" class="water-quick-btn water-container-btn is-other" id="btn-water-custom" aria-label="Sumar otra cantidad de agua en ml">
+            <button type="button" class="water-quick-btn water-container-btn is-other water-extra-action" id="btn-water-custom" aria-label="Sumar otra cantidad de agua en ml">
               <span class="water-btn-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><line x1="12" y1="5.5" x2="12" y2="18.5"/><line x1="5.5" y1="12" x2="18.5" y2="12"/></svg>
               </span>
@@ -425,10 +371,76 @@
               </div>
             </div>
           </div>
-          <button type="button" class="water-detail-btn water-compact-only" id="btn-water-detail">
-            <span>Ver detalle de hidratación</span>
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
-          </button>
+        </div>
+
+        <!-- Bento Tile: Cuerpo (Recuperación) -->
+        <button type="button" class="card home-body-card" id="home-body-card" data-home-section="body" aria-label="Recuperación muscular, ir a Progreso Cuerpo">
+          <div class="home-bento-head">
+            <span class="home-bento-icon is-lime" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            </span>
+            <span class="home-bento-title">Cuerpo</span>
+            <span class="mini-pill home-body-ready-pill home-detail-only" id="home-body-ready-pill">13/13 listos</span>
+            <svg class="home-body-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+          </div>
+          <div class="home-body-bento-main home-bento-only" id="home-body-bento-main">
+            <span class="home-body-figure is-ready" id="home-body-figure" aria-hidden="true">
+              <svg viewBox="0 0 32 56" width="28" height="48" fill="currentColor">
+                <circle cx="16" cy="6.2" r="4.2"/>
+                <path d="M10.2 12.6h11.6c2.1 0 3.7 1.5 4.2 3.6l1.7 8.4a1.7 1.7 0 0 1-3.3.7l-1.3-6.3h-.8l.7 11.4-1.6 18.8a1.9 1.9 0 0 1-3.8 0L16.4 33h-.8l-1.2 16.2a1.9 1.9 0 0 1-3.8 0L9 30.4l.7-11.4h-.8l-1.3 6.3a1.7 1.7 0 0 1-3.3-.7l1.7-8.4c.5-2.1 2.1-3.6 4.2-3.6Z"/>
+              </svg>
+            </span>
+            <div class="home-body-bento-copy">
+              <strong class="home-body-bento-num" id="home-body-bento-num">13/13</strong>
+              <span class="home-body-bento-sub">listos</span>
+            </div>
+          </div>
+          <div class="home-body-bento-foot home-bento-only" id="home-body-bento-foot">
+            <span class="home-body-status-ok">Todos recuperados</span>
+          </div>
+          <div class="home-body-content home-detail-only" id="home-body-content"></div>
+        </button>
+
+        <!-- Bento Tile: Racha y Progreso (Bento en Todo / Anillo Progreso diario en chip Progreso) -->
+        <div class="card card-ring home-progress-card" id="home-progress-card" data-home-section="progress">
+          <!-- Vista Bento (Todo) -->
+          <div class="home-streak-bento home-bento-only" id="home-streak-bento" role="button" tabindex="0" aria-label="Racha y Progreso, ir a Progreso">
+            <div class="home-bento-head">
+              <span class="home-bento-icon is-amber" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c.8 3.6 4.5 5.8 4.5 10.2a4.5 4.5 0 1 1-9 0c0-2.6 1.5-4.7 2.4-6.3.7 1.2 1.6 2 2.1 2.2 0-2 0-4.2 0-6.1z"/></svg>
+              </span>
+              <span class="home-bento-title">Racha y Progreso</span>
+            </div>
+            <div class="home-streak-bento-mid">
+              <strong class="home-streak-big" id="home-bento-streak-val">0 días</strong>
+              <span class="home-streak-meta" id="home-bento-streak-sub">0/4 semana · 0 series hoy</span>
+            </div>
+            <div class="home-streak-track" aria-hidden="true">
+              <div class="home-streak-fill" id="home-bento-streak-bar" style="width:0%"></div>
+            </div>
+          </div>
+
+          <!-- Vista Detallada (chip Progreso) -->
+          <div class="ring-wrap home-detail-only">
+            <svg class="ring-svg" viewBox="0 0 120 120" width="112" height="112" aria-hidden="true">
+              <circle class="ring-track" cx="60" cy="60" r="50"/>
+              <circle class="ring-fill" id="home-ring-fill" cx="60" cy="60" r="50" stroke-dasharray="314.16" stroke-dashoffset="314.16"/>
+            </svg>
+            <div class="ring-center">
+              <strong class="ring-pct" id="home-ring-pct">0%</strong>
+              <span class="ring-sub">Hoy</span>
+            </div>
+          </div>
+          <div class="ring-info home-detail-only">
+            <h3 class="card-title">Progreso diario</h3>
+            <p class="muted-text" id="home-ring-msg">Registra un entreno o tus comidas de hoy para avanzar.</p>
+            <div class="ring-pills">
+              <span class="mini-pill" id="home-pill-train">Sin iniciar</span>
+              <span class="mini-pill" id="home-pill-food">0 / 2400 kcal</span>
+              <span class="mini-pill" id="home-pill-water">Agua: 0 / 2.5 L</span>
+              <span class="mini-pill is-done" id="home-pill-extra" hidden></span>
+            </div>
+          </div>
         </div>
 
         <div class="card" id="home-week-activity-card" data-home-section="week">
@@ -2970,6 +2982,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="js/main.js?v=408"></script>
+  <script type="module" src="js/main.js?v=409"></script>
 </body>
 </html>
